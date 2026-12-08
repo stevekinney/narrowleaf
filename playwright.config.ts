@@ -8,6 +8,9 @@ const baseURL = `http://localhost:${String(port)}`;
 export default defineConfig({
   testDir: "tests",
   fullyParallel: true,
+  forbidOnly: !!process.env.CI,
+  retries: 0,
+  reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
   use: { baseURL },
   projects: [
     {
