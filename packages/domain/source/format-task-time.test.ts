@@ -13,14 +13,14 @@ function label(timestamp: string, nowText?: string, zone = newYork): string {
 
 describe("formatTaskTime", () => {
   it("reads just now under a minute, and for the future", () => {
-    expect(formatTaskTime(now - 30_000, now, newYork)).toBe("just now");
-    expect(formatTaskTime(now + 300_000, now, newYork)).toBe("just now");
+    expect(label("2026-12-08T17:29:30Z")).toBe("just now");
+    expect(label("2026-12-08T17:35:00Z")).toBe("just now");
   });
 
   it("counts whole minutes up to an hour", () => {
     expect(label("2026-12-08T17:29:00Z")).toBe("1 min ago");
     expect(label("2026-12-08T17:28:00Z")).toBe("2 min ago");
-    expect(formatTaskTime(now - 3_599_000, now, newYork)).toBe("59 min ago");
+    expect(label("2026-12-08T16:30:01Z")).toBe("59 min ago");
   });
 
   it("switches to the calendar rules at exactly an hour", () => {
