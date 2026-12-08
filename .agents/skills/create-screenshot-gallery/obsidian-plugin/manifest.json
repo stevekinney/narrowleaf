@@ -1,0 +1,9 @@
+{
+  "id": "narrowleaf-screenshots",
+  "name": "Narrowleaf screenshots",
+  "version": "1.0.0",
+  "minAppVersion": "1.5.0",
+  "description": "Shows a screenshot from a screenshot code block, with buttons to open it in CleanShot X, show it in Finder and copy it.",
+  "author": "Narrowleaf",
+  "isDesktopOnly": true
+}

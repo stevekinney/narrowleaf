@@ -1,0 +1,27 @@
+.narrowleaf-screenshot {
+  margin: 0;
+}
+
+.narrowleaf-screenshot img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+}
+
+.narrowleaf-screenshot-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-4-2);
+  margin-top: var(--size-4-2);
+}
+
+.narrowleaf-screenshot-button {
+  min-height: 32px;
+  font-size: var(--font-ui-small);
+}
+
+.narrowleaf-screenshot-missing {
+  color: var(--text-error);
+}
