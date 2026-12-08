@@ -1,7 +1,33 @@
 import { isbot } from "isbot";
 import { renderToReadableStream } from "react-dom/server";
-import type { EntryContext } from "react-router";
+import type { EntryContext, HandleErrorFunction } from "react-router";
 import { ServerRouter } from "react-router";
+import { requestIdContext } from "./library/context.ts";
+import { log } from "./library/log.ts";
+import { deriveRequestId } from "./library/request-log.ts";
+
+function requestIdFor(
+  request: Request,
+  context: Parameters<HandleErrorFunction>[1]["context"],
+): string {
+  try {
+    return context.get(requestIdContext);
+  } catch {
+    return deriveRequestId(request);
+  }
+}
+
+export const handleError: HandleErrorFunction = (
+  error,
+  { request, context },
+) => {
+  if (request.signal.aborted) return;
+  log("request_failed", {
+    requestId: requestIdFor(request, context),
+    status: 500,
+    message: error instanceof Error ? error.message : String(error),
+  });
+};
 
 export default async function handleRequest(
   request: Request,
