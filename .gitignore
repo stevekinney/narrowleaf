@@ -22,7 +22,6 @@ CLAUDE.local.md
 # Test output
 test-results/
 playwright-report/
-playwright-report/
 blob-report/
 coverage/
 
