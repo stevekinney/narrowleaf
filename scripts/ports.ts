@@ -9,6 +9,7 @@ type Ports = {
   inspector: number;
   endToEnd: number;
   preview: number;
+  previewUnguarded: number;
 };
 
 const fnvOffsetBasis = 2166136261;
@@ -29,6 +30,7 @@ export function portsForPath(path: string): Ports {
     inspector: base + 4000,
     endToEnd: base + 1000,
     preview: base + 2000,
+    previewUnguarded: base + 3000,
   };
 }
 

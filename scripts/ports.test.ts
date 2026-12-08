@@ -8,6 +8,7 @@ describe("portsForPath", () => {
       inspector: 9683,
       endToEnd: 6683,
       preview: 7683,
+      previewUnguarded: 8683,
     });
   });
 
@@ -19,6 +20,7 @@ describe("portsForPath", () => {
       expect(ports.inspector).toBe(ports.dev + 4000);
       expect(ports.endToEnd).toBe(ports.dev + 1000);
       expect(ports.preview).toBe(ports.dev + 2000);
+      expect(ports.previewUnguarded).toBe(ports.dev + 3000);
     }
   });
 });

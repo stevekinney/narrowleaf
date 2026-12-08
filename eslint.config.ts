@@ -64,6 +64,8 @@ const thirdPartyNames = {
   appDirectory: true,
   // Cloudflare's global `Cloudflare.Env`, augmented in packages/storage/source/test-environment.d.ts
   Env: true,
+  // React Router's `params` (route and error handler arguments)
+  params: true,
 };
 
 const nameReplacements = Object.fromEntries(
@@ -117,6 +119,20 @@ export default defineConfig(
       "max-params": ["error", 3],
 
       // Banned constructs.
+      // React Router throws responses by design.
+      "@typescript-eslint/only-throw-error": [
+        "error",
+        {
+          allow: [
+            { from: "lib", name: "Response" },
+            {
+              from: "package",
+              package: "react-router",
+              name: "DataWithResponseInit",
+            },
+          ],
+        },
+      ],
       "no-nested-ternary": "error",
       "no-restricted-syntax": [
         "error",
