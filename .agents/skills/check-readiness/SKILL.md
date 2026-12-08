@@ -24,6 +24,7 @@ Checks one `NL` issue or project against `documentation/definition-of-ready.md` 
    - No open questions left in the body or comments.
    - Prerequisites are native relations, not prose.
    - A complete "Groomed against" section: commit, date, unmerged work and paths.
+   - A recorded junior engineer pass (`Junior engineer: passed, …`). This skill reports whether the line is there. It doesn't run the reviewer.
 3. **Blockers:** list each "blocked by" issue and its status.
 4. **Staleness**, when "Groomed against" exists:
 
@@ -40,4 +41,4 @@ Checks one `NL` issue or project against `documentation/definition-of-ready.md` 
 
 ## Project
 
-Read the project, its milestones and its issues. Check the outcome, why it matters, the sequence, the non-goals, the milestones, that every story maps to issues with relations set, and that at least one issue is Ready with no open blocker. Report each item as pass or fail, then list the issues that aren't Ready.
+Read the project, its milestones and its issues. Check the outcome, why it matters, the sequence, the non-goals, the milestones, that every story maps to issues with relations set, that at least one issue is Ready with no open blocker, and that the description ends with a junior engineer pass. Report each item as pass or fail, then list the issues that aren't Ready.

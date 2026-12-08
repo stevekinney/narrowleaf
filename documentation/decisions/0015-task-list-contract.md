@@ -1,7 +1,7 @@
 # 0015. Task lists page by key, writes carry their own ids, and titles follow one set of input rules
 
 - Date: 2026-12-08
-- Status: Proposed
+- Status: Accepted
 
 ## Choice
 

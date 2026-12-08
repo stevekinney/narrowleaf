@@ -1,6 +1,6 @@
 ---
 name: groom-backlog
-description: Use when the owner wants to groom Narrowleaf Linear issues toward Ready, either a pass through every ungroomed Backlog issue in NL or one named issue, or to re-groom a Ready issue that went stale. Asks the owner each open question as it comes up, writes the answers into the issue, records what it was groomed against, and moves an issue to Ready only when the owner agrees.
+description: Use when the owner wants to groom Narrowleaf Linear issues toward Ready, either a pass through every ungroomed Backlog issue in NL or one named issue, or to re-groom a Ready issue that went stale. Asks the owner each open question as it comes up, writes the answers into the issue, loops with the junior-engineer agent until it has no more questions, records what the issue was groomed against, and moves an issue to Ready only when the owner agrees.
 ---
 
 # Groom the backlog
@@ -13,6 +13,8 @@ Takes `NL` issues to Ready, one at a time, by working through `documentation/def
 - **Ask as you go, not at the end.** Use `AskUserQuestion` (in Codex, ask the owner directly) for each open question: two to four options, the recommendation first and marked "(Recommended)", and the cost of each. Batch the related questions for one issue into one call. Write each answer into the issue before going on. Don't ask about anything a decision record or `CLAUDE.md` already settles.
 - **No decision issues.** A question gets settled inside the issue that needs it.
 - **Record only what you read.** "Groomed against" lists the paths the research actually relied on, decision records included. A path you didn't open doesn't go in it.
+- **The junior engineer blocks Ready.** Don't offer to move an issue to Ready until a fresh `junior-engineer` has passed the finished issue. Its last line is either `N open questions` or `Passes: …`, and anything other than `Passes` is a no.
+- **Answer before you ask.** Answer the junior engineer's questions yourself when the repository, a decision record or the mockup settles them, and write the answer into the issue. Bring the owner only real choices.
 - **Edit in place.** Use `save_issue` with `patch` so the owner's own text survives. Relations are append-only, so remove a wrong edge with `removeBlocks` or `removeBlockedBy`.
 
 ## Steps
@@ -25,7 +27,13 @@ Takes `NL` issues to Ready, one at a time, by working through `documentation/def
    4. If it won't fit one pull request, propose a split, and create the new issues in Backlog with relations once the owner agrees.
    5. **Prototype.** For a change to a screen, capture each relevant screen or state from the canvas with a browser tool, upload it (`prepare_file_upload`) and embed it under "Prototype". If you can't capture it, ask the owner to attach it. Write "None" when no screen changes.
    6. **Relations.** Add any missing `blocks` and `blocked by` edges, including one to the issue behind any unmerged work the research relied on.
-   7. **Groomed against.** Write the commit, today's date, any unmerged work and the paths. On a re-groom, replace the section.
-   8. Show the finished issue and ask: "Move NL-x to Ready?" Move it only on a yes. If it has an open blocker, say so: it can still be Ready.
-3. **Re-grooming a stale issue:** read the diff from its recorded commit, ask only about what changed, update the issue, and rewrite "Groomed against". It stays Ready if it still fits. If it doesn't, ask whether to move it back to Backlog.
+   7. **Groomed against.** Write the commit, today's date, any unmerged work and the paths. Leave "Junior engineer" empty. On a re-groom, replace the whole section.
+   8. **Junior engineer loop.** Follow "The junior engineer review" in the definition of ready:
+      1. Save the screenshots under `tmp/`. Spawn `junior-engineer` with the draft, the context packet (the "blocks" and "blocked by" issues with their states, the project's outcome and milestones, recent comments) and the screenshot paths.
+      2. For each question, answer it from the repository if you can. Otherwise ask the owner with `AskUserQuestion`. Write every answer into the issue.
+      3. Send the revised draft to the same reviewer with `SendMessage` (in Codex, resume the same agent thread). Repeat until it passes.
+      4. Spawn a fresh `junior-engineer` on the finished issue. If it asks anything, go back to step 2 with that reviewer.
+      5. Count every round, the fresh pass included. After five rounds without a pass, stop. Show the owner the open questions and ask whether to keep going, split the issue or leave it in Backlog.
+   9. On a pass, write `Junior engineer: passed, <N> rounds, <today>` into "Groomed against". Show the finished issue and ask: "Move NL-x to Ready?" Move it only on a yes. If it has an open blocker, say so: it can still be Ready.
+3. **Re-grooming a stale issue:** read the diff from its recorded commit, ask only about what changed, update the issue, rewrite "Groomed against", and run the junior engineer loop again. It stays Ready if it still fits. If it doesn't, ask whether to move it back to Backlog.
 4. **Report the pass:** the issues moved to Ready, the ones still in Backlog and why, any splits, and the next issue in the queue.

@@ -27,27 +27,32 @@ A record's "Reopen when" line is a tripwire. If the work you're planning trips o
 | [0008](0008-per-worktree-local-state.md)                 | Every worktree has its own local data, ports and test state                                     | Accepted           |
 | [0009](0009-test-stack.md)                               | Vite for builds, Vitest inside workerd, Playwright end to end                                   | Accepted           |
 | [0010](0010-design-for-a-remote-mcp-server.md)           | Design now for a remote MCP server with OAuth                                                   | Accepted           |
-| [0011](0011-kebab-case-names-and-full-words.md)          | Every name is kebab-case on disk, spelled out in full words, and never versioned                | Proposed           |
-| [0012](0012-lint-limits-for-readable-code.md)            | Lint holds every file and function to fixed size, complexity and escape-hatch limits            | Proposed           |
-| [0014](0014-lefthook-runs-checks-before-every-commit.md) | Lefthook runs the name check, ESLint and Prettier before every commit                           | Proposed           |
-| [0015](0015-task-list-contract.md)                       | Task lists page by key, writes carry their own ids, titles follow one set of input rules        | Proposed           |
-| [0016](0016-error-contract-and-request-ids.md)           | Every route answers errors the same way, with a request id that matches the logs                | Proposed           |
-| [0017](0017-additive-transactional-schema-migrations.md) | Schema changes run in a transaction, only add, and survive a Worker rollback                    | Proposed           |
-| [0018](0018-change-versions-before-sync.md)              | Every write bumps a per-person version, so pages notice changes before sync exists              | Proposed           |
-| [0019](0019-each-person-has-a-time-zone.md)              | Each person has a stored time zone, and the server renders dates in it                          | Proposed           |
+| [0011](0011-kebab-case-names-and-full-words.md)          | Every name is kebab-case on disk, spelled out in full words, and never versioned                | Accepted           |
+| [0012](0012-lint-limits-for-readable-code.md)            | Lint holds every file and function to fixed size, complexity and escape-hatch limits            | Accepted           |
+| [0014](0014-lefthook-runs-checks-before-every-commit.md) | Lefthook runs the name check, ESLint and Prettier before every commit                           | Accepted           |
+| [0015](0015-task-list-contract.md)                       | Task lists page by key, writes carry their own ids, titles follow one set of input rules        | Accepted           |
+| [0016](0016-error-contract-and-request-ids.md)           | Every route answers errors the same way, with a request id that matches the logs                | Accepted           |
+| [0017](0017-additive-transactional-schema-migrations.md) | Schema changes run in a transaction, only add, and survive a Worker rollback                    | Accepted           |
+| [0018](0018-change-versions-before-sync.md)              | Every write bumps a per-person version, so pages notice changes before sync exists              | Accepted           |
+| [0019](0019-each-person-has-a-time-zone.md)              | Each person has a stored time zone, and the server renders dates in it                          | Accepted           |
 | [0020](0020-source-layout.md)                            | Source lives in `application/` and `workers/`, beside `scripts/`, `tests/` and `documentation/` | Superseded by 0023 |
 | [0021](0021-pnpm-with-pinned-dependencies.md)            | pnpm installs dependencies, and every version is pinned exactly                                 | Accepted           |
 | [0022](0022-tests-with-every-change.md)                  | Every change ships with the tests that prove it                                                 | Accepted           |
 | [0023](0023-pnpm-workspace.md)                           | The repository is a pnpm 12 workspace with one application and a few source-only packages       | Accepted           |
-| [0024](0024-accessibility-target-and-checks.md)          | Every screen meets WCAG 2.2 AA, works from the keyboard, and is checked by axe in every journey | Proposed           |
+| [0024](0024-accessibility-target-and-checks.md)          | Every screen meets WCAG 2.2 AA, works from the keyboard, and is checked by axe in every journey | Accepted           |
 | [0025](0025-definition-of-ready.md)                      | A Linear issue is Ready only when it is groomed against a recorded commit and can prove itself  | Accepted           |
+| [0026](0026-junior-engineer-review-gates-ready.md)       | A junior engineer review on Sonnet must pass an issue before it can be Ready                    | Accepted           |
+| [0027](0027-hand-written-sessions.md)                    | Sessions are hand-written and live in each person's own object                                  | Accepted           |
+| [0028](0028-sign-up-needs-an-invite-code.md)             | Creating an account needs an invite code                                                        | Accepted           |
+| [0029](0029-recovery-is-a-second-passkey.md)             | Account recovery is a second passkey, managed in Profile                                        | Accepted           |
+| [0030](0030-no-service-worker-yet.md)                    | The MVP has no service worker; offline is a banner                                              | Accepted           |
 
-## Still open
+## Settled from the old open list
 
-- **Hand-written sessions or an auth library?** The recommendation is hand-written: a few tables and a couple of hundred visible lines. Better Auth expects one shared database, which conflicts with [0004](0004-durable-object-per-person.md). Write a record once this is settled.
-- **Account recovery.** Someone who loses every passkey has no way back in. Options: several synced passkeys, recovery codes, or linking a second provider ([0005](0005-passkeys-behind-a-provider-seam.md)). Whatever is chosen, Profile must never let someone remove their last sign-in method.
-- **Who can sign up.** Open sign-up lets any visitor create a Durable Object. For the MVP, consider an allow-list or invite codes, plus the sign-up rate limit in [0016](0016-error-contract-and-request-ids.md).
-- **Offline or installable.** Loading the application with no connection needs a service worker, which nobody has decided on.
+- Sessions are hand-written: [0027](0027-hand-written-sessions.md).
+- Account recovery is a second passkey in Profile: [0029](0029-recovery-is-a-second-passkey.md).
+- Sign-up needs an invite code: [0028](0028-sign-up-needs-an-invite-code.md).
+- No service worker yet; offline is a banner: [0030](0030-no-service-worker-yet.md).
 
 ## Writing a record
 

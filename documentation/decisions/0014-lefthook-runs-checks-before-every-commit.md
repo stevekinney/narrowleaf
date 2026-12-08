@@ -1,7 +1,7 @@
 # 0014. Lefthook runs the name check, ESLint and Prettier before every commit
 
 - Date: 2026-12-08
-- Status: Proposed
+- Status: Accepted
 
 ## Choice
 

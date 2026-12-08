@@ -1,7 +1,7 @@
 # 0017. Each object's schema changes run in a transaction, only add, and survive a rollback of the Worker
 
 - Date: 2026-12-08
-- Status: Proposed
+- Status: Accepted
 
 ## Choice
 

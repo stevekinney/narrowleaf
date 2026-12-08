@@ -1,7 +1,7 @@
 # 0024. Every screen meets WCAG 2.2 AA, works from the keyboard, and is checked automatically in the end-to-end tests
 
 - Date: 2026-12-08
-- Status: Proposed
+- Status: Accepted
 
 ## Choice
 

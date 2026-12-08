@@ -88,18 +88,17 @@ Work is tracked in the Linear team `NL`. New issues start in Backlog and move to
 
 Use the skills in `.agents/skills/`: `plan-work` to break work into a project and issues, `groom-backlog` to take issues to Ready, and `check-readiness` to check one issue or project.
 
+No issue or project moves to Ready until the `junior-engineer` agent passes it ([0026](documentation/decisions/0026-junior-engineer-review-gates-ready.md)). The agent runs on Sonnet and asks whatever a smaller model would need answered to build the issue in one go.
+
 ## Git
 
 - One branch per change. Never commit to `main`.
 - Commit only when the user asks.
 - Changes reach `main` through a pull request whose checks pass. Merging to `main` deploys to production.
 
-## Still open: ask before building into these
+## Settled since the first draft
 
-- Hand-written sessions or an auth library (the recommendation is hand-written).
-- How someone gets back in after losing every passkey.
-- Who can sign up: open, an allow-list or invite codes.
-- Whether the app works offline or can be installed.
+Sessions are hand-written ([0027](documentation/decisions/0027-hand-written-sessions.md)). Sign-up needs an invite code ([0028](documentation/decisions/0028-sign-up-needs-an-invite-code.md)). Recovery is a second passkey in Profile ([0029](documentation/decisions/0029-recovery-is-a-second-passkey.md)). There's no service worker yet, and offline is a banner ([0030](documentation/decisions/0030-no-service-worker-yet.md)).
 
 ## Scratch space
 

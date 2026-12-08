@@ -1,7 +1,7 @@
 # 0018. Every write bumps a per-person version, so pages notice changes from elsewhere before sync exists
 
 - Date: 2026-12-08
-- Status: Proposed
+- Status: Accepted
 
 ## Choice
 
@@ -9,7 +9,7 @@
 - **A version on each task.** Each task carries a `version` column, set to the counter's value at its last write.
 - **`getVersion()`** returns the counter. It's one indexed read.
 - **`changesSince(version)`** returns tasks whose `version` is greater than the one given. It powers "3 new tasks from another device" and "completed from Claude".
-- **When pages check.** A page records the version it rendered at. It checks again when the tab becomes visible or regains focus, and on a slow timer of about 60 seconds. If the version moved, it shows the change without moving rows under the reader, and revalidates when they choose to.
+- **When pages check** (not in the steel thread, which builds only the counter, the task versions, `getVersion()` and `changesSince()`). A page records the version it rendered at. It checks again when the tab becomes visible or regains focus, and on a slow timer of about 60 seconds. If the version moved, it shows the change without moving rows under the reader, and revalidates when they choose to.
 
 Every source of writes bumps the same counter: routes, MCP tools ([0010](0010-design-for-a-remote-mcp-server.md)), and later email capture.
 

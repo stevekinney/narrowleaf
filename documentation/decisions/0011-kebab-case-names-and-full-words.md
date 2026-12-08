@@ -1,7 +1,7 @@
 # 0011. Every name is kebab-case on disk, spelled out in full words, and never versioned
 
 - Date: 2026-12-08
-- Status: Proposed
+- Status: Accepted
 
 ## Choice
 

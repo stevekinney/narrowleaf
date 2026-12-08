@@ -4,7 +4,7 @@ Narrowleaf's work lives in the Linear team **Narrowleaf** (`NL`). A new issue st
 
 Three skills in `.agents/skills/` (linked from `.claude/skills/`) do this work: `plan-work` breaks a body of work into a project, milestones and Backlog issues; `check-readiness` checks one issue or project and reports; `groom-backlog` takes issues to Ready with the owner.
 
-The decision behind this is [0025](decisions/0025-definition-of-ready.md). The issue and project bodies to paste into Linear are in [`linear-templates.md`](linear-templates.md).
+The decisions behind this are [0025](decisions/0025-definition-of-ready.md) and [0026](decisions/0026-junior-engineer-review-gates-ready.md). The issue and project bodies to paste into Linear are in [`linear-templates.md`](linear-templates.md). The [ticket flow diagram](https://claude.ai/artifact/4jRPWXpuJfCfFv1Wmzphop) shows the whole path on one page.
 
 ## An issue is ready when
 
@@ -17,6 +17,7 @@ The decision behind this is [0025](decisions/0025-definition-of-ready.md). The i
 5. **Every open question is settled in the issue.** Questions are answered during grooming and the answers are written into the issue. They don't become separate decision issues. An issue with an open question stays in Backlog.
 6. **Its relations are native.** Every prerequisite is a Linear "blocked by" relation, and every issue it unblocks is a "blocks" relation. A dependency that is only described in prose doesn't count.
 7. **It records what it was groomed against.** See the next section.
+8. **The junior engineer has passed it.** A read-only reviewer running on Sonnet agrees that the issue meets this checklist and that a smaller model could build it in one go without asking anything. See [The junior engineer review](#the-junior-engineer-review).
 
 ## The "Groomed against" section
 
@@ -28,6 +29,7 @@ Every Ready issue ends with this section:
 - Commit: `<full SHA of origin/main>`
 - Date: YYYY-MM-DD
 - Unmerged work relied on: none | <branch or pull request>
+- Junior engineer: passed, <N> rounds, YYYY-MM-DD
 - Paths:
   - `documentation/decisions/0004-durable-object-per-person.md`
   - `packages/storage/source/owner-store.ts`
@@ -36,6 +38,8 @@ Every Ready issue ends with this section:
 - **Commit** is `git rev-parse origin/main` after `git fetch`, at the time of grooming.
 - **Paths** lists every file, folder and decision record that the research read and relied on. List decision records here too, because the staleness check uses this list to notice when a record changes.
 - **Unmerged work.** If the research relied on a branch or pull request that hasn't merged yet, name it and add a "blocked by" relation to its issue. Once it merges, pickup counts the issue as stale and re-grooms it against the new `main`.
+
+- **Junior engineer** is written only once the final review passes. Re-grooming replaces the whole section, so a re-groomed issue is reviewed again.
 
 Re-grooming replaces this section. Linear's description history keeps the earlier versions.
 
@@ -70,8 +74,22 @@ A Linear project groups the issues that deliver one outcome. It moves from Backl
 5. **Milestones.** The issues are grouped into milestones in delivery order, and each milestone ends in something that can be checked.
 6. **Stories map to issues.** Every user story the project promises is covered by at least one issue, with "blocks" and "blocked by" relations set between the issues.
 7. **One issue can start.** At least one issue is Ready and has no open blocker.
+8. **The junior engineer has passed the project body.** The pass is recorded as a last line in the description: `Junior engineer: passed, <N> rounds, YYYY-MM-DD`.
 
 Open questions are settled while the issues are groomed. They don't become decision issues.
+
+## The junior engineer review
+
+The `junior-engineer` agent (`.claude/agents/junior-engineer.md`, with its Codex twin in `.codex/agents/`) reads a draft the way the model that builds it will: it runs on Sonnet, has no Linear access and can't ask follow-up questions. It reads the repository and a context packet from the groomer, and ends every reply with either `N open questions` or `Passes: meets the definition of ready, and I have no more questions.`
+
+1. When the groomer thinks an issue is ready, it sends the junior engineer the draft and a context packet: the "blocks" and "blocked by" issues with their states, the project's outcome and milestones, recent comments, and the screenshots saved under `tmp/`.
+2. For each question, the groomer answers it from the repository, the decision records or the mockup if they settle it, and writes the answer into the issue. A question that needs a real choice goes to the owner through `AskUserQuestion`, and the answer goes into the issue.
+3. The groomer sends the revised draft back to the **same** junior engineer, which re-checks only what changed.
+4. Once that reviewer passes the issue, a **fresh** junior engineer reviews the finished issue from scratch, so the sign-off isn't anchored on the earlier rounds. If it raises questions, go back to step 2 with the fresh reviewer.
+5. After **five rounds** without a pass, stop. Show the owner what's still open and ask whether to keep going, split the issue or leave it in Backlog.
+6. On a pass, write the "Junior engineer" line and ask the owner whether to move the issue to Ready.
+
+`plan-work` runs one round on each drafted issue before its preview, so obvious gaps are fixed before anything is created. The full loop happens at grooming. A project body gets the same loop before the project moves to Ready.
 
 ## How grooming runs
 

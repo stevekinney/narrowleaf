@@ -1,7 +1,7 @@
 # 0012. Lint holds every file and function to fixed size, complexity and escape-hatch limits
 
 - Date: 2026-12-08
-- Status: Proposed
+- Status: Accepted
 
 ## Choice
 

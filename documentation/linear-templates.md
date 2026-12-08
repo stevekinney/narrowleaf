@@ -45,6 +45,7 @@ As someone who …, I can … so that ….
 - Commit:
 - Date:
 - Unmerged work relied on: none
+- Junior engineer:
 - Paths:
 ```
 
@@ -79,4 +80,6 @@ What this unlocks, and what goes wrong without it.
 | Story | Issues |
 | ----- | ------ |
 |       |        |
+
+Junior engineer:
 ```

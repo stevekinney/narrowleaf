@@ -1,7 +1,7 @@
 # 0016. Every route action answers errors the same way, with a request id that matches the logs
 
 - Date: 2026-12-08
-- Status: Proposed
+- Status: Accepted
 
 ## Choice
 
@@ -31,7 +31,7 @@
 - A call that fails with an error whose `retryable` flag is true and whose `overloaded` flag is false is retried once. Anything else becomes a 503 (overloaded) or a 500.
 - Retrying a write is safe because writes carry their own ids ([0015](0015-task-list-contract.md)). A write that timed out may still have committed; the retry then finds it.
 
-**Sign-in errors.** `finish` returns a code the page can act on: `attempt_expired`, `attempt_missing` (already used, or no attempt cookie), `unknown_credential`, `verification_failed` or `rate_limited`. In the browser, WebAuthn throws `NotAllowedError` both when the prompt is cancelled and when there's no passkey for this host. It does this on purpose, for privacy, so the page shows one message for both. It adds a hint that passkeys made on preview don't work in production ([0005](0005-passkeys-behind-a-provider-seam.md)). A browser without `PublicKeyCredential`, or with JavaScript off, is told that passkeys need a browser that supports them.
+**Sign-in errors.** `finish` returns a code the page can act on: `attempt_expired`, `attempt_missing` (already used, or no attempt cookie), `unknown_credential`, `verification_failed` or `rate_limited`. In the browser, WebAuthn throws `NotAllowedError` both when the prompt is cancelled and when there's no passkey for this host. It does this on purpose, for privacy, so the page shows one message for both. It adds a hint that passkeys made on preview don't work in production ([0005](0005-passkeys-behind-a-provider-seam.md)). A browser without `PublicKeyCredential` is told that passkeys need a browser that supports them. With JavaScript off, a `<noscript>` message asks the person to turn JavaScript on, since the passkey prompt needs it. These are two different messages, as the sign-in mockups show.
 
 **Return paths.** A `return` path is used only if it starts with a single `/` (not `//` and not `/\`) and resolves to the application's own origin. Otherwise it's silently replaced with `/inbox`.
 
