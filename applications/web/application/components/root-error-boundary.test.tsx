@@ -37,6 +37,17 @@ async function render(
   return (await new Response(stream).text()).replaceAll("&#x27;", "'");
 }
 
+/** The `href` of the anchor whose text is `label`, or undefined. */
+function actionLink(html: string, label: string): string | undefined {
+  for (const [, attributes, text] of html.matchAll(
+    /<a ([^>]*)>([^<]*)<\/a>/g,
+  )) {
+    const href = /href="([^"]*)"/.exec(attributes ?? "")?.[1];
+    if (text === label) return href;
+  }
+  return undefined;
+}
+
 function throwing(value: unknown): () => never {
   return () => {
     throw value;
@@ -49,7 +60,7 @@ test("a thrown 429 shows its page, a reload link and no reference", async () => 
   );
   expect(html).toContain(errorPageContent[429].heading);
   expect(html).toContain(errorPageContent[429].body);
-  expect(html).toContain('href="/"');
+  expect(actionLink(html, "Try again")).toBe("/");
   expect(html).not.toContain("mention this reference");
 });
 
@@ -88,27 +99,68 @@ test("a thrown 503 shows the 503 page", async () => {
   expect(html).toContain("<code>req abc1</code>");
 });
 
-test("errorPageContent has the exact copy", () => {
-  expect(errorPageContent[404].heading).toBe("We couldn't find that");
-  expect(errorPageContent[403].heading).toBe(
-    "That request didn't come from Narrowleaf",
-  );
-  expect(errorPageContent[500].body).toBe(
-    "Your tasks are safe. This page couldn't load, so try again in a moment.",
-  );
-  expect(errorPageContent[429].body).toBe(
-    "That's a lot of requests in a short time. Wait a minute, then try again.",
-  );
-  expect(errorPageContent[503].body).toBe(
-    "We're not taking requests right now. Nothing you've captured is lost. Check back shortly.",
-  );
-  expect(errorPageContent[404].body).toBe(
-    "The page or task may have been completed, or the link is wrong. Tasks only ever show up for the person who captured them.",
-  );
-  expect(errorPageContent[403].body).toBe(
-    "For your safety we only accept changes made from this site. Go back to your Inbox and try again from there.",
-  );
-});
+const copy = [
+  {
+    status: 500,
+    heading: "Something went wrong on our side",
+    body: "Your tasks are safe. This page couldn't load, so try again in a moment.",
+    actionLabel: "Try again",
+    actionPath: "/",
+    reference: true,
+  },
+  {
+    status: 404,
+    heading: "We couldn't find that",
+    body: "The page or task may have been completed, or the link is wrong. Tasks only ever show up for the person who captured them.",
+    actionLabel: "Go to your Inbox",
+    actionPath: "/inbox",
+    reference: false,
+  },
+  {
+    status: 503,
+    heading: "Narrowleaf is unavailable",
+    body: "We're not taking requests right now. Nothing you've captured is lost. Check back shortly.",
+    actionLabel: "Try again",
+    actionPath: "/",
+    reference: true,
+  },
+  {
+    status: 403,
+    heading: "That request didn't come from Narrowleaf",
+    body: "For your safety we only accept changes made from this site. Go back to your Inbox and try again from there.",
+    actionLabel: "Go to your Inbox",
+    actionPath: "/inbox",
+    reference: false,
+  },
+  {
+    status: 429,
+    heading: "Slow down a little",
+    body: "That's a lot of requests in a short time. Wait a minute, then try again.",
+    actionLabel: "Try again",
+    actionPath: "/",
+    reference: false,
+  },
+] as const;
+
+test.each(copy)(
+  "the $status page has exactly its copy, action and reference",
+  async ({ status, heading, body, actionLabel, actionPath, reference }) => {
+    const html = await render(
+      throwing(data({ requestId: "8f3a91c24be7aa01-IAD" }, { status })),
+    );
+    expect(html).toContain(`>${String(status)}</span>`);
+    expect(html).toContain(`>${heading}</h1>`);
+    expect(html).toContain(`>${body}</p>`);
+    expect(actionLink(html, actionLabel)).toBe(actionPath);
+    expect(html.includes("<code>req 8f3a-91c2-4be7</code>")).toBe(reference);
+    expect(errorPageContent[status]).toMatchObject({
+      heading,
+      body,
+      actionLabel,
+      showReference: reference,
+    });
+  },
+);
 
 test("hasRequestId", () => {
   expect(hasRequestId("abc")).toBe(false);

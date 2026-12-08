@@ -9,7 +9,10 @@ afterEach(() => {
 });
 
 function lines(spy: { mock: { calls: unknown[][] } }): unknown[] {
-  return spy.mock.calls.map((call) => JSON.parse(String(call[0])) as unknown);
+  return spy.mock.calls.map((call) => {
+    const parsed: unknown = JSON.parse(String(call[0]));
+    return parsed;
+  });
 }
 
 test("an unexpected error logs one request_failed line without a stack", () => {

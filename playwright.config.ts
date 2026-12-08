@@ -1,6 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 import { derivePorts } from "./scripts/ports.ts";
 import { endToEndStateDirectory } from "./tests/support/end-to-end-state.ts";
+import { guardedOrigin } from "./tests/support/production-build.ts";
 
 const ports = derivePorts();
 const port = ports.endToEnd;
@@ -38,7 +39,7 @@ export default defineConfig({
     {
       name: "production-build",
       testMatch: "**/*.production-build.spec.ts",
-      use: { baseURL: `http://localhost:${String(ports.preview)}` },
+      use: { baseURL: guardedOrigin },
     },
   ],
   globalSetup: "./tests/support/global-setup.ts",
