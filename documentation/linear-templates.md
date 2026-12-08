@@ -49,6 +49,28 @@ As someone who …, I can … so that ….
 - Paths:
 ```
 
+## Fast-path issue body
+
+For an issue that took [the fast path](definition-of-ready.md#the-fast-path-for-small-issues). Paste it over the issue template's body; it doesn't need its own Linear template.
+
+```markdown
+## Outcome
+
+One sentence.
+
+## Verification
+
+-
+
+## Groomed against
+
+- Commit:
+- Date:
+- Unmerged work relied on: none
+- Fast path:
+- Paths:
+```
+
 ## Project template
 
 Name: **Narrowleaf project**. Default status: Backlog.

@@ -13,7 +13,10 @@
     "lint": "pnpm run lint:names && pnpm run lint:code",
     "lint:names": "node scripts/check-names.ts",
     "lint:code": "eslint .",
-    "typecheck": "tsc -p ."
+    "typecheck": "tsc -p .",
+    "test": "vitest run",
+    "classify-issue-size": "node scripts/classify-issue-size.ts",
+    "probe-issue-size": "node scripts/probe-issue-size.ts"
   },
   "devDependencies": {
     "@eslint-community/eslint-plugin-eslint-comments": "4.8.1",
@@ -28,6 +31,7 @@
     "lefthook": "2.3.2",
     "prettier": "3.10.2",
     "typescript": "6.0.3",
-    "typescript-eslint": "8.75.0"
+    "typescript-eslint": "8.75.0",
+    "vitest": "5.1.2"
   }
 }
