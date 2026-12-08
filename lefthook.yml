@@ -8,7 +8,7 @@ pre-commit:
 
     - name: eslint
       glob: "*.{ts,tsx}"
-      run: pnpm exec eslint --fix --no-warn-ignored {staged_files}
+      run: pnpm --filter @narrowleaf/web run --silent generate-types && pnpm exec eslint --fix --no-warn-ignored {staged_files}
       stage_fixed: true
 
     - name: formatting

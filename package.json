@@ -12,8 +12,10 @@
     "format:check": "prettier --check .",
     "lint": "pnpm run lint:names && pnpm run lint:code",
     "lint:names": "node scripts/check-names.ts",
-    "lint:code": "eslint .",
-    "typecheck": "tsc -p .",
+    "lint:code": "pnpm --filter @narrowleaf/web run generate-types && eslint .",
+    "typecheck": "tsc -p . && pnpm -r --if-present run typecheck",
+    "dev": "node scripts/dev.ts",
+    "build": "pnpm --filter @narrowleaf/web run build",
     "test": "vitest run",
     "classify-issue-size": "node scripts/classify-issue-size.ts",
     "probe-issue-size": "node scripts/probe-issue-size.ts"
@@ -22,7 +24,7 @@
     "@eslint-community/eslint-plugin-eslint-comments": "4.8.1",
     "@eslint/js": "10.0.1",
     "@types/estree": "1.0.11",
-    "@types/node": "24.19.4",
+    "@types/node": "catalog:",
     "eslint": "10.16.0",
     "eslint-plugin-import-x": "4.19.0",
     "eslint-plugin-sonarjs": "4.2.3",
@@ -30,7 +32,7 @@
     "jiti": "2.7.0",
     "lefthook": "2.3.2",
     "prettier": "3.10.2",
-    "typescript": "6.0.3",
+    "typescript": "catalog:",
     "typescript-eslint": "8.75.0",
     "vitest": "5.1.2"
   }
