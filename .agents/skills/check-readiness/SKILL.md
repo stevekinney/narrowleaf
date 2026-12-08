@@ -28,11 +28,11 @@ Checks one `NL` issue or project against `documentation/definition-of-ready.md` 
 
    An issue whose "Groomed against" has a `Fast path: approved by owner, …` line took the fast path instead. Check only the light checklist from "The fast path for small issues" in the definition of ready: an outcome sentence, exact verification commands, "blocked by" relations for any prerequisite, and a complete "Groomed against" section with the `Fast path` line. Report it as a fast-path issue. Don't fail it for a missing story, prototype or junior engineer line.
 
-3. **Mechanical checks.** Run these rather than judging them by eye, and report each as pass or fail:
-   - The "Before you start" `git grep` prints something on `origin/main`, so the contract commit it relies on has merged.
+3. **Mechanical checks.** Run these rather than judging them by eye, and report each as pass or fail. A check whose section the issue doesn't have, because it took the fast path or its project has no contract, is reported as not applicable, never as a fail:
+   - If the issue has a "Before you start" check, its `git grep … origin/main -- …` prints something, so the contract commit it relies on has merged.
    - The commit under "Groomed against" is on `main`: `git merge-base --is-ancestor <commit> origin/main`.
    - Nothing in the body or comments names a `tmp/` path. Builders never see `tmp/`.
-   - The header's "Blocked by" and "Blocks" match the issue's Linear relations in both directions.
+   - If the issue has a `Blocked by` / `Blocks` header line, it matches the issue's Linear relations in both directions. Either way, check that every prerequisite named in the body is a native relation.
    - Every path under "Paths" exists on `main`, apart from those on the `Created by blockers:` line.
    - Linear's copy kept what the draft meant: no `\u` escape turned into a raw character, no broken code span, no reference turned into a link it shouldn't be. If the draft file is in `tmp/`, diff it against `get_issue`'s description.
 

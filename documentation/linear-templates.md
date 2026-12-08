@@ -9,7 +9,7 @@ Name: **Narrowleaf issue**. Default status: Backlog.
 ```markdown
 ## Before you start
 
-- [ ] `git grep -n <a name only this issue adds> documentation/<project>-contract.md` prints a line on `origin/main`. If it prints nothing, the contract commit hasn't merged: stop.
+- [ ] After `git fetch origin`, `git grep -n <a name only this issue adds> origin/main -- documentation/<project>-contract.md` prints a line. If it prints nothing, the contract commit hasn't merged: stop.
 
 <!-- Remove this section for an issue in a project without a contract. -->
 

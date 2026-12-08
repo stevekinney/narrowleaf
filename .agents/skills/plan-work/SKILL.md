@@ -31,7 +31,7 @@ Turns a body of work into a Linear project in the team `NL`: a contract, an outc
 5. **Draft the issues** against that commit, using the issue template. For each one:
    - A user story and a named Playwright spec if it's user-facing. Otherwise, the exact commands that prove it.
    - Binary acceptance criteria, its milestone, and, where it helps, what's in and out of scope.
-   - The template's "Before you start" check: `git grep -n <a name only this issue adds> documentation/<project>-contract.md` prints something on `main`. Add the criterion that the diff doesn't touch the contract.
+   - The template's "Before you start" check: `git grep -n <a name only this issue adds> origin/main -- documentation/<project>-contract.md` prints something, so it checks the merged contract rather than the working tree. Add the criterion that the diff doesn't touch the contract.
    - Its `blocks` and `blocked by` edges, and a `Created by blockers:` line for paths its blockers create.
    - **Split it now** if the draft runs past about 250 lines, builds more than two screens, or `pnpm run --silent classify-issue-size` gives reasons it won't fit one pull request.
    - Fill in the sections you can, and leave "Groomed against" empty. Grooming fills that in.

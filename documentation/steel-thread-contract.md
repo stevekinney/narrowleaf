@@ -1,6 +1,6 @@
 # Steel thread contract
 
-The names every steel-thread issue shares: files, routes, tables, `OwnerStore` and `Directory` methods, bindings, scripts and test setup. Each issue in the Linear project "Steel thread" builds part of this. When an issue's work needs a name that isn't here, add it here in the same pull request.
+The names every steel-thread issue shares: files, routes, tables, `OwnerStore` and `Directory` methods, bindings, scripts and test setup. Each issue in the Linear project "Steel thread" builds part of this, cites the commit that added it, and never edits it. When an issue needs a name that isn't here, stop and report it. The name goes into a new contract commit that lists the issues it reopens.
 
 The decision records are the reasons. This file is the shape. If the two disagree, the record wins and this file is fixed.
 

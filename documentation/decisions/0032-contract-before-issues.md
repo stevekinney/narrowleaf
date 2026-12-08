@@ -8,7 +8,7 @@
 Before `plan-work` drafts a project's issues, it writes `documentation/<project>-contract.md` and merges it to `main`.
 
 - **What the contract holds:** every shared file, export, route, context key, table, binding and test helper the issues will touch, each with the issue that creates it. It also holds the project's **stack facts**: each library behaviour the plan relies on, with the package version and the source file or probe it was checked against.
-- **How issues use it:** every issue is drafted against the contract's merge commit. It starts with a "Before you start" `git grep` that stops the build if the contract hasn't merged, and it has a criterion that its diff doesn't touch the contract. An issue never edits the contract.
+- **How issues use it:** every issue is drafted against the contract's merge commit. It starts with a "Before you start" `git grep` against `origin/main` that stops the build if the contract hasn't merged, and it has a criterion that its diff doesn't touch the contract. An issue never edits the contract.
 - **How it changes:** a name grooming needs that the contract lacks goes into a new contract commit, which lists the issues it reopens.
 - **Splits come first:** a draft over about 250 lines, or one that builds more than two screens, is split while planning, before the first review.
 - **One answer, every issue:** an answer that touches several issues is recorded once in the project's "Owner decisions" and written into every affected draft in the same step, before any goes back for review.
