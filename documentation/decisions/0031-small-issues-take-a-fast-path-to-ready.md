@@ -1,7 +1,7 @@
 # 0031. Small issues that Jev classifies and the owner approves take a fast path to Ready
 
 - Date: 2026-12-08
-- Status: Proposed
+- Status: Accepted
 
 ## Choice
 
