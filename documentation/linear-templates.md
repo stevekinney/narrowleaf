@@ -7,6 +7,12 @@ These are the bodies of the `NL` issue and project templates. The Linear connect
 Name: **Narrowleaf issue**. Default status: Backlog.
 
 ```markdown
+## Before you start
+
+- [ ] After `git fetch origin`, `git grep -n <a name only this issue adds> origin/main -- documentation/<project>-contract.md` prints a line. If it prints nothing, the contract commit hasn't merged: stop.
+
+<!-- Remove this section for an issue in a project without a contract. -->
+
 ## Story
 
 As someone who …, I can … so that ….
@@ -20,6 +26,7 @@ As someone who …, I can … so that ….
 ## Acceptance criteria
 
 - [ ]
+- [ ] The diff doesn't touch `documentation/<project>-contract.md`.
 
 ## Verification
 
@@ -47,6 +54,7 @@ As someone who …, I can … so that ….
 - Unmerged work relied on: none
 - Junior engineer:
 - Paths:
+- Created by blockers:
 ```
 
 ## Fast-path issue body

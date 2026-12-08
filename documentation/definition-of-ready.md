@@ -8,7 +8,7 @@ The decisions behind this are [0025](decisions/0025-definition-of-ready.md), [00
 
 ## An issue is ready when
 
-1. **It fits one pull request.** One branch and one pull request, reviewable in one sitting. Larger work is split into several issues or becomes a project.
+1. **It fits one pull request.** One branch and one pull request, reviewable in one sitting. Larger work is split into several issues or becomes a project. Split while planning, before the first review: a draft over about 250 lines, or one that builds more than two screens, is too big.
 2. **It proves itself in one of two ways.**
    - **User-facing work** (it changes what a person sees or does in the browser) has a user story, "As someone who …, I can … so that …", and names the Playwright spec that will prove the story from start to finish.
    - **Other work** (scaffolding, CI, deployment, migrations, tooling) names the exact commands or checks that prove it's done, such as `pnpm exec vitest run …`, a CI job or a production smoke check.
@@ -18,6 +18,8 @@ The decisions behind this are [0025](decisions/0025-definition-of-ready.md), [00
 6. **Its relations are native.** Every prerequisite is a Linear "blocked by" relation, and every issue it unblocks is a "blocks" relation. A dependency that is only described in prose doesn't count.
 7. **It records what it was groomed against.** See the next section.
 8. **The junior engineer has passed it.** A read-only reviewer running on Sonnet agrees that the issue meets this checklist and that a smaller model could build it in one go without asking anything. See [The junior engineer review](#the-junior-engineer-review).
+
+An issue in a project with a contract also starts with a "Before you start" check that the contract commit is on `main`, and has a criterion that its diff doesn't touch the contract ([0032](decisions/0032-contract-before-issues.md)).
 
 A small issue can take [the fast path](#the-fast-path-for-small-issues) instead.
 
@@ -41,6 +43,7 @@ Every Ready issue ends with this section:
 - **Paths** lists every file, folder and decision record that the research read and relied on. List decision records here too, because the staleness check uses this list to notice when a record changes.
 - **Unmerged work.** If the research relied on a branch or pull request that hasn't merged yet, name it and add a "blocked by" relation to its issue. Once it merges, pickup counts the issue as stale and re-grooms it against the new `main`.
 
+- **Created by blockers** lists paths the issue relies on that its blockers create. At pickup, a change to one of them made by those blockers is expected, not staleness.
 - **Junior engineer** is written only once the final review passes. Re-grooming replaces the whole section, so a re-groomed issue is reviewed again.
 - **Fast path** replaces the "Junior engineer" line on an issue that took [the fast path](#the-fast-path-for-small-issues).
 
@@ -114,10 +117,10 @@ Open questions are settled while the issues are groomed. They don't become decis
 
 The `junior-engineer` agent (`.claude/agents/junior-engineer.md`, with its Codex twin in `.codex/agents/`) reads a draft the way the model that builds it will: it runs on Sonnet, has no Linear access and can't ask follow-up questions. It reads the repository and a context packet from the groomer, and ends every reply with either `N open questions` or `Passes: meets the definition of ready, and I have no more questions.`
 
-1. When the groomer thinks an issue is ready, it sends the junior engineer the draft and a context packet: the "blocks" and "blocked by" issues with their states, the project's outcome and milestones, recent comments, and the screenshots saved under `tmp/`.
-2. For each question, the groomer answers it from the repository, the decision records or the mockup if they settle it, and writes the answer into the issue. A question that needs a real choice goes to the owner through `AskUserQuestion`, and the answer goes into the issue.
+1. When the groomer thinks an issue is ready, it sends the junior engineer the draft and a context packet: the "blocks" and "blocked by" issues with their states, the project's outcome, milestones and owner decisions, recent comments, the paths of the project's contract and the records the issue cites, and the screenshots saved under `tmp/`.
+2. The reviewer tags each question `answered` (settled elsewhere; add the pointer), `missing` (a detail with one defensible answer) or `decision` (the owner's choice). Only `missing` and `decision` questions block a pass. The groomer answers `missing` ones from the repository, the contract, the records or the mockup, and sends `decision` ones to the owner through `AskUserQuestion`. Every answer goes into the issue, and into every other draft it touches, before any of them goes back for review.
 3. The groomer sends the revised draft back to the **same** junior engineer, which re-checks only what changed.
-4. Once that reviewer passes the issue, a **fresh** junior engineer reviews the finished issue from scratch, so the sign-off isn't anchored on the earlier rounds. If it raises questions, go back to step 2 with the fresh reviewer. (Waived for the remaining steel-thread issues on 2026-12-08; see the amendment to [0026](decisions/0026-junior-engineer-review-gates-ready.md).)
+4. **Only for an issue that touches authorization or isolation**, once that reviewer passes it, a **fresh** junior engineer reviews the finished issue from scratch, so the sign-off isn't anchored on the earlier rounds. If it raises questions, go back to step 2 with the fresh reviewer. Every other issue passes on the first reviewer's pass ([0026](decisions/0026-junior-engineer-review-gates-ready.md), amended 2026-12-08).
 5. After **five rounds** without a pass, stop. Show the owner what's still open and ask whether to keep going, split the issue or leave it in Backlog.
 6. On a pass, write the "Junior engineer" line and ask the owner whether to move the issue to Ready.
 
