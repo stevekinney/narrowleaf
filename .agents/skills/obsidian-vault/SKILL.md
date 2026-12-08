@@ -39,14 +39,15 @@ type: research
 
 ## Layout
 
-| Folder       | Holds                                                | Default `type`   |
-| ------------ | ---------------------------------------------------- | ---------------- |
-| `Inbox/`     | Anything captured before it has a home               | any              |
-| `Notes/`     | Working notes and ideas                              | `note`           |
-| `Research/`  | Spikes, comparisons and findings, with their sources | `research`       |
-| `Meetings/`  | Conversations and the decisions or actions from them | `meeting`        |
-| `Reference/` | Facts to look up later: settings, commands, how-tos  | `reference`      |
-| `Templates/` | One template per type, used by `create template=`    | the one it makes |
+| Folder         | Holds                                                              | Default `type`   |
+| -------------- | ------------------------------------------------------------------ | ---------------- |
+| `Inbox/`       | Anything captured before it has a home                             | any              |
+| `Notes/`       | Working notes and ideas                                            | `note`           |
+| `Research/`    | Spikes, comparisons and findings, with their sources               | `research`       |
+| `Meetings/`    | Conversations and the decisions or actions from them               | `meeting`        |
+| `Reference/`   | Facts to look up later: settings, commands, how-tos                | `reference`      |
+| `Screenshots/` | Issue screenshots, videos and their gallery notes, named `NL-12 …` | `reference`      |
+| `Templates/`   | One template per type, used by `create template=`                  | the one it makes |
 
 Folders go at most two levels deep. File names are readable titles, such as `Passkey sign-in research.md`. Don't use kebab-case or date prefixes. The vault root also holds `+index.md`, `Home.base` (a dashboard) and `CLAUDE.md`.
 
