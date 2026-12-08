@@ -1,0 +1,43 @@
+---
+name: check-readiness
+description: Use to check whether one Narrowleaf Linear issue (NL-123) or project passes the definition of ready, or whether a Ready issue has gone stale since it was groomed, for example before picking it up. Report only; it changes nothing in Linear. Not for fixing what it finds (use groom-backlog).
+---
+
+# Check readiness
+
+Checks one `NL` issue or project against `documentation/definition-of-ready.md` and reports what passes and what doesn't. Read that file first. This skill only reads and reports. It never writes to Linear.
+
+## Gotchas
+
+- **Ready doesn't mean unblocked.** Report open blockers separately: a groomed issue that is still blocked passes readiness, but it can't be picked up.
+- **Staleness needs the current `main`.** Run `git fetch` before any diff. A rename shows as `D` because the new path isn't in the list.
+- **The mockup check is a visual comparison.** Open the canvas, look at the screens the screenshots show, and say whether they look different. Don't claim it as a mechanical check.
+
+## Issue
+
+1. Read the issue with its relations, comments and images (`get_issue` with `includeRelations`, `list_comments`, and `extract_images` for the screenshots).
+2. Check each item and mark it pass or fail, with the reason:
+   - Fits one pull request.
+   - A user story and a named Playwright spec if it's user-facing; otherwise, exact verification commands.
+   - Requirements, and binary acceptance criteria.
+   - A prototype screenshot, or "None" when no screen changes.
+   - No open questions left in the body or comments.
+   - Prerequisites are native relations, not prose.
+   - A complete "Groomed against" section: commit, date, unmerged work and paths.
+3. **Blockers:** list each "blocked by" issue and its status.
+4. **Staleness**, when "Groomed against" exists:
+
+   ```sh
+   git fetch
+   git log --oneline <commit>..origin/main -- <paths>
+   git diff --name-status <commit>..origin/main -- <paths>
+   git log --oneline <commit>..origin/main -- documentation/decisions/
+   ```
+
+   The issue is stale if a listed path changed or moved, a relevant decision record changed or was added, the named unmerged work has since merged, the mockup looks different, or the date is more than 14 days ago.
+
+5. **Report:** whether the issue is ready, whether it's blocked and whether it's stale. List each failing item and each stale signal with its evidence, such as the commits that touched each path. End with the next step: "groom it", "re-groom it", "wait for NL-x" or "pick it up".
+
+## Project
+
+Read the project, its milestones and its issues. Check the outcome, why it matters, the sequence, the non-goals, the milestones, that every story maps to issues with relations set, and that at least one issue is Ready with no open blocker. Report each item as pass or fail, then list the issues that aren't Ready.
