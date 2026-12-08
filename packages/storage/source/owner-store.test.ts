@@ -69,6 +69,7 @@ describe("OwnerStore", () => {
   it("writes the profile and the passkey in one version", async () => {
     const store = freshStore();
     await store.initializeOwner(owner, passkey({ lastUsedAt: 123 }));
+    expect(await store.getProfile()).toEqual(owner);
     expect(await count(store, "passkeys")).toBe(1);
     expect(await store.getVersion()).toBe(1);
     const row = await runInDurableObject(store, (_instance, state) =>
