@@ -5,17 +5,17 @@
 
 ## Choice
 
-Passkeys (WebAuthn, using `@simplewebauthn/server` and `@simplewebauthn/browser`) until they hurt. Every sign-in provider is one module in `app/lib/auth/providers/` with two calls:
+Passkeys (WebAuthn, using `@simplewebauthn/server` and `@simplewebauthn/browser`) until they hurt. Every sign-in provider is one module in `application/lib/auth/providers/` with two calls:
 
 ```ts
 type VerifiedIdentity = {
-  provider: 'passkey' | 'github' | 'dev';
+  provider: "passkey" | "github" | "dev";
   subject: string;
   displayName?: string;
 };
 
 interface SignInProvider {
-  id: VerifiedIdentity['provider'];
+  id: VerifiedIdentity["provider"];
   start(request: Request, env: Env): Promise<Response>;
   finish(request: Request, env: Env): Promise<VerifiedIdentity>;
 }
@@ -38,7 +38,7 @@ The passkey relying party ID is the host name, so a passkey made on preview won'
 
 ## Where it applies
 
-`app/lib/auth/`, the `/auth/*` routes, the directory object.
+`application/lib/auth/`, the `/auth/*` routes, the directory object.
 
 ## Reopen when
 

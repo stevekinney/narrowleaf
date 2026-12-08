@@ -1,0 +1,17 @@
+# Git hooks, installed by `pnpm install` through the `prepare` script.
+# See documentation/decisions/0014-lefthook-runs-checks-before-every-commit.md.
+# Jobs run in order: names first, then ESLint's fixes, then Prettier formats the result.
+pre-commit:
+  jobs:
+    - name: file names
+      run: pnpm run --silent lint:names
+
+    - name: eslint
+      glob: "*.{ts,tsx}"
+      run: pnpm exec eslint --fix --no-warn-ignored {staged_files}
+      stage_fixed: true
+
+    - name: formatting
+      glob: "*"
+      run: pnpm exec prettier --write --ignore-unknown {staged_files}
+      stage_fixed: true

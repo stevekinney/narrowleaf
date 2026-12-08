@@ -5,7 +5,7 @@
 
 ## Choice
 
-Tailwind CSS 4 with CSS-first configuration in the app stylesheet; there is no `tailwind.config` file. Components come from the shadcn CLI using a Base UI style (`base-nova` in `components.json`), so generated components import `@base-ui/react`. They're copied into `app/components/ui` and owned by this repository, not installed as a package.
+Tailwind CSS 4 with CSS-first configuration in the app stylesheet; there is no `tailwind.config` file. Components come from the shadcn CLI using a Base UI style (`base-nova` in `components.json`), so generated components import `@base-ui/react`. They're copied into `application/components/ui` and owned by this repository, not installed as a package.
 
 ## Why
 
@@ -17,7 +17,7 @@ Updates from shadcn are re-generated and merged by hand.
 
 ## Where it applies
 
-`app/components/ui`, `components.json`, the app stylesheet.
+`application/components/ui`, `components.json`, the app stylesheet.
 
 ## Reopen when
 

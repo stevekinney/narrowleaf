@@ -1,0 +1,12 @@
+# See documentation/decisions/0023-pnpm-workspace.md and 0021-pnpm-with-pinned-dependencies.md.
+packages:
+  - applications/*
+  - packages/*
+
+# Write exact versions, never ^ or ~.
+savePrefix: ""
+
+# Install scripts are blocked unless listed here. Lefthook's own postinstall
+# isn't needed: the `prepare` script runs `lefthook install`.
+allowBuilds:
+  lefthook: false

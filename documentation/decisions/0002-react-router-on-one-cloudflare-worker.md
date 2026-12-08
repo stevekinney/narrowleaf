@@ -17,7 +17,7 @@ Everything is bound to the Workers runtime: Node-only libraries need `nodejs_com
 
 ## Where it applies
 
-`workers/app.ts`, `app/root.tsx`, every route module, `vite.config.ts`, `wrangler.jsonc`.
+`workers/app.ts`, `application/root.tsx`, every route module, `vite.config.ts`, `wrangler.jsonc`.
 
 ## Reopen when
 

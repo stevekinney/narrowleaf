@@ -5,7 +5,7 @@
 
 ## Choice
 
-Every architectural choice gets a numbered record in `docs/decisions/`, listed in its index. Anyone planning or scoping work, a person or an agent, reads the index first and checks the plan against the accepted records. A plan that conflicts with one either changes or comes with a new record that supersedes it.
+Every architectural choice gets a numbered record in `documentation/decisions/`, listed in its index. Anyone planning or scoping work, a person or an agent, reads the index first and checks the plan against the accepted records. A plan that conflicts with one either changes or comes with a new record that supersedes it.
 
 ## Why
 

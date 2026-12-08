@@ -25,7 +25,7 @@ There's a code path that exists only in development, and the 503 guard has to be
 
 ## Where it applies
 
-The session middleware, `app/lib/auth/providers/dev.server.ts`, `.dev.vars`, the seed script.
+The session middleware, `application/lib/auth/providers/dev.server.ts`, `.dev.vars`, the seed script.
 
 ## Reopen when
 
