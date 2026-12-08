@@ -10,7 +10,8 @@
     "./normalize-title": "./source/normalize-title.ts",
     "./normalize-display-name": "./source/normalize-display-name.ts",
     "./time-zone": "./source/time-zone.ts",
-    "./cursor": "./source/cursor.ts"
+    "./cursor": "./source/cursor.ts",
+    "./format-task-time": "./source/format-task-time.ts"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "catalog:",
