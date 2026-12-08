@@ -1,0 +1,36 @@
+# Dependencies
+node_modules/
+
+# Builds and generated types
+build/
+.react-router/
+worker-configuration.d.ts
+
+# Local Cloudflare state: Durable Object storage, per worktree
+.wrangler/
+
+# Local secrets and the development user
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+.env
+.env.*
+!.env.example
+
+# Test output
+test-results/
+playwright-report/
+blob-report/
+coverage/
+
+# Scratch space: per-worktree notes and checklists. Only the README is tracked.
+# The first line re-includes the folder in case a global ignore file excludes tmp/.
+!/tmp/
+/tmp/*
+!/tmp/README.md
+
+# Editors and operating systems
+.DS_Store
+.vscode/*
+!.vscode/extensions.json
+.idea/
