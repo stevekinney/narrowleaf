@@ -23,6 +23,8 @@ const defaultExportFiles = [
   "applications/web/application/routes/**",
   "applications/web/workers/application.ts",
   "**/*.config.ts",
+  "tests/support/global-setup.ts",
+  "tests/support/global-teardown.ts",
 ];
 
 const skipBlankLinesAndComments = { skipBlankLines: true, skipComments: true };
@@ -183,6 +185,31 @@ export default defineConfig(
     rules: {
       // React Router calls handleRequest with four positional parameters.
       "max-params": "off",
+    },
+  },
+  {
+    // Third-party option names: Playwright's testDir and webServer.env, and the Vitest plugin's wrangler.configPath.
+    files: [
+      "eslint.config.ts",
+      "playwright.config.ts",
+      "applications/web/vitest.config.ts",
+    ],
+    rules: {
+      "unicorn/name-replacements": [
+        "error",
+        {
+          checkProperties: true,
+          checkFilenames: false,
+          extendDefaultReplacements: false,
+          replacements: nameReplacements,
+          allowList: {
+            ...thirdPartyNames,
+            testDir: true,
+            env: true,
+            configPath: true,
+          },
+        },
+      ],
     },
   },
   {
