@@ -86,7 +86,7 @@ From [0022](documentation/decisions/0022-tests-with-every-change.md):
 
 Work is tracked in the Linear team `NL`. New issues start in Backlog and move to Ready only when they pass [the definition of ready](documentation/definition-of-ready.md) and the owner agrees ([0025](documentation/decisions/0025-definition-of-ready.md)). Groom with a direct question to the owner as each question comes up, and write the answer into the issue. Before starting a Ready issue, run its staleness check and skip it if anything blocks it.
 
-Use the skills in `.agents/skills/`: `plan-work` to break work into a project and issues, `groom-backlog` to take issues to Ready, and `check-readiness` to check one issue or project.
+Use the skills in `.agents/skills/`: `plan-work` to break work into a project and issues, `groom-backlog` to take issues to Ready, and `check-readiness` to check one issue or project. Use `obsidian-vault` when asked to put something in the second brain: the Narrowleaf Obsidian vault, whose path is in the untracked `CLAUDE.local.md`.
 
 No issue or project moves to Ready until the `junior-engineer` agent passes it ([0026](documentation/decisions/0026-junior-engineer-review-gates-ready.md)). The agent runs on Sonnet and asks whatever a smaller model would need answered to build the issue in one go.
 

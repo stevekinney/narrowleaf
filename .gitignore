@@ -9,7 +9,8 @@ worker-configuration.d.ts
 # Local Cloudflare state: Durable Object storage, per worktree
 .wrangler/
 
-# Local secrets and the development user
+# Local secrets, the development user and machine-specific agent notes
+CLAUDE.local.md
 .dev.vars
 .dev.vars.*
 !.dev.vars.example

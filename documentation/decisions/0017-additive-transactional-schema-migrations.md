@@ -11,7 +11,7 @@ This extends [0006](0006-sql-without-an-orm.md), which says each object applies 
 - **Automatic retry.** A constructor that throws fails that request with a 500 and is tried again on the object's next request. A step that only failed because of something temporary heals itself.
 - **Additive and forward-only.** A deploy may add tables, columns and indexes. It never renames or drops what the previous deploy's code reads. Removing something happens in a later deploy, once no deployed code uses it (expand, then contract). This keeps `wrangler rollback` to the previous Worker version safe against the newer schema.
 - **No down migrations.** The way back from a bad step is a fixed forward step in a new deploy.
-- **Logged and alerted.** A failed step logs a structured `migration_failed` event with the class, the step number and the request id ([0016](0016-error-contract-and-request-ids.md)), and that event alerts. Whether the alert comes from a Tail Worker or a log-based alert is decided when observability is set up.
+- **Logged and alerted.** A failed step logs a structured `migration_failed` event with the class, the step number and the request id ([0016](0016-error-contract-and-request-ids.md)), and Workers Logs can be searched for it. The alert on that event is deferred: it's built with the first schema change after the steel thread, since the steel thread's first migration runs on objects that start empty.
 - **Rehearsed.** A test applies every step to an empty object, and to an object populated at the previous schema version.
 
 ## Why
