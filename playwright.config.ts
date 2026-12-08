@@ -47,7 +47,8 @@ export default defineConfig({
   webServer: [
     {
       command: `pnpm --filter @narrowleaf/web exec vite dev --port ${String(port)} --strictPort`,
-      url: `${baseURL}/`,
+      // `/` redirects to a 404 page until sign-in exists; the root route's data URL answers 202.
+      url: `${baseURL}/_.data`,
       env: {
         CLOUDFLARE_ENV: "end-to-end",
         NARROWLEAF_STATE_DIRECTORY: endToEndStateDirectory(),

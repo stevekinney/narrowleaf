@@ -5,7 +5,8 @@ import { unguardedOrigin } from "./support/production-build.ts";
 test("a production build with the development user set answers 503", async ({
   page,
 }) => {
-  const response = await page.goto("/");
+  // `/` has no component, so its errors are raw data; the 404 route renders the error page.
+  const response = await page.goto("/no-such-page");
   expect(response?.status()).toBe(503);
   await expect(page.locator("h1")).toHaveText("Narrowleaf is unavailable");
   await expect(page).toHaveTitle("Narrowleaf is unavailable · Narrowleaf");

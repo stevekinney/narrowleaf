@@ -1,14 +1,12 @@
-import { Button } from "@narrowleaf/components/button";
+import { redirect } from "react-router";
+import type { Route } from "./+types/home";
+import { ownerIdContext, sessionEndedContext } from "../library/context.ts";
 
-export function meta() {
-  return [{ title: "Narrowleaf" }];
-}
-
-export default function Home() {
-  return (
-    <main>
-      <h1>Narrowleaf</h1>
-      <Button disabled>Theme check</Button>
-    </main>
-  );
+// No component: `/` only decides where to send the visitor.
+export function loader({ context }: Route.LoaderArgs) {
+  if (context.get(ownerIdContext) !== null) return redirect("/inbox");
+  if (context.get(sessionEndedContext)) {
+    return redirect("/sign-in?notice=session-ended");
+  }
+  return redirect("/sign-in");
 }

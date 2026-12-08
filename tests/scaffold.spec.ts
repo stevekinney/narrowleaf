@@ -5,11 +5,11 @@ import { tabTo } from "./support/keyboard.ts";
 const content =
   '<button>First</button><button>Second</button><p id="plain">Plain</p>';
 
-test("home page has its heading and no serious violations", async ({
+test("not-found page has its heading and no serious violations", async ({
   page,
 }) => {
-  await page.goto("/");
-  await expect(page.locator("h1")).toHaveText("Narrowleaf");
+  await page.goto("/no-such-page");
+  await expect(page.locator("h1")).toHaveText("We couldn't find that");
   await expectNoSeriousViolations(page);
 });
 

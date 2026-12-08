@@ -8,6 +8,7 @@ afterEach(() => {
 test("one request_finished line is logged per request", async () => {
   const spy = vi.spyOn(console, "log").mockImplementation(() => {});
   await exports.default.fetch("http://example.com/?q=1", {
+    redirect: "manual",
     headers: { "cf-ray": "abc-LHR" },
   });
   const lines = spy.mock.calls

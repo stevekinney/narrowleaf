@@ -1,6 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { expectNoSeriousViolations } from "./support/accessibility.ts";
 
+// `/` redirects to sign in, which is the 404 page until the sign-in issue, so this file checks the
+// themed 404 page directly.
+const notFoundPath = "/no-such-page";
 const lightBackground = "oklch(1 0 0)";
 const darkBackground = "oklch(0.145 0.0192 267.96)";
 
@@ -25,7 +28,7 @@ test("light theme, self-hosted fonts and no Google requests", async ({
   page.on("response", (response) => {
     if (response.url().includes(".woff2")) fontResponses.push(response.url());
   });
-  await page.goto("/");
+  await page.goto(notFoundPath);
   await page.evaluate(() => document.fonts.ready);
 
   const heading = page.getByRole("heading", { level: 1 });
@@ -64,7 +67,7 @@ test("light theme, self-hosted fonts and no Google requests", async ({
 
 test("dark theme", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
-  await page.goto("/");
+  await page.goto(notFoundPath);
   const body = page.locator("body");
   const background = await body.evaluate(
     (node) => getComputedStyle(node).backgroundColor,
@@ -76,17 +79,17 @@ test("dark theme", async ({ page }) => {
 
 test("reduced motion turns transitions off", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/");
-  const button = page.getByRole("button", { name: "Theme check" });
+  await page.goto(notFoundPath);
+  const button = page.getByRole("link", { name: "Go to your Inbox" });
   expect(
     await button.evaluate((node) => getComputedStyle(node).transitionDuration),
   ).toBe("0s");
 });
 
-test("the default button meets the target size", async ({ page }, testInfo) => {
-  await page.goto("/");
+test("the page's action meets the target size", async ({ page }, testInfo) => {
+  await page.goto(notFoundPath);
   const box = await page
-    .getByRole("button", { name: "Theme check" })
+    .getByRole("link", { name: "Go to your Inbox" })
     .boundingBox();
   const minimum = testInfo.project.name === "phone" ? 44 : 36;
   expect(box?.height ?? 0).toBeGreaterThanOrEqual(minimum);

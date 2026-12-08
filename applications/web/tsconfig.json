@@ -4,6 +4,7 @@
     ".react-router/types/**/*",
     "application/**/*",
     "workers/**/*",
+    "test-support/**/*",
     "worker-configuration.d.ts",
     "vite.config.ts",
     "vitest.config.ts",
