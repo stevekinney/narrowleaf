@@ -25,6 +25,9 @@ Checks one `NL` issue or project against `documentation/definition-of-ready.md` 
    - Prerequisites are native relations, not prose.
    - A complete "Groomed against" section: commit, date, unmerged work and paths.
    - A recorded junior engineer pass (`Junior engineer: passed, …`). This skill reports whether the line is there. It doesn't run the reviewer.
+
+   An issue whose "Groomed against" has a `Fast path: approved by owner, …` line took the fast path instead. Check only the light checklist from "The fast path for small issues" in the definition of ready: an outcome sentence, exact verification commands, "blocked by" relations for any prerequisite, and a complete "Groomed against" section with the `Fast path` line. Report it as a fast-path issue. Don't fail it for a missing story, prototype or junior engineer line.
+
 3. **Blockers:** list each "blocked by" issue and its status.
 4. **Staleness**, when "Groomed against" exists:
 

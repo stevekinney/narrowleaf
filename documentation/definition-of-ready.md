@@ -4,7 +4,7 @@ Narrowleaf's work lives in the Linear team **Narrowleaf** (`NL`). A new issue st
 
 Three skills in `.agents/skills/` (linked from `.claude/skills/`) do this work: `plan-work` breaks a body of work into a project, milestones and Backlog issues; `check-readiness` checks one issue or project and reports; `groom-backlog` takes issues to Ready with the owner.
 
-The decisions behind this are [0025](decisions/0025-definition-of-ready.md) and [0026](decisions/0026-junior-engineer-review-gates-ready.md). The issue and project bodies to paste into Linear are in [`linear-templates.md`](linear-templates.md). The [ticket flow diagram](https://claude.ai/artifact/4jRPWXpuJfCfFv1Wmzphop) shows the whole path on one page.
+The decisions behind this are [0025](decisions/0025-definition-of-ready.md), [0026](decisions/0026-junior-engineer-review-gates-ready.md) and [0031](decisions/0031-small-issues-take-a-fast-path-to-ready.md). The issue and project bodies to paste into Linear are in [`linear-templates.md`](linear-templates.md). The [ticket flow diagram](https://claude.ai/artifact/4jRPWXpuJfCfFv1Wmzphop) shows the whole path on one page.
 
 ## An issue is ready when
 
@@ -18,6 +18,8 @@ The decisions behind this are [0025](decisions/0025-definition-of-ready.md) and 
 6. **Its relations are native.** Every prerequisite is a Linear "blocked by" relation, and every issue it unblocks is a "blocks" relation. A dependency that is only described in prose doesn't count.
 7. **It records what it was groomed against.** See the next section.
 8. **The junior engineer has passed it.** A read-only reviewer running on Sonnet agrees that the issue meets this checklist and that a smaller model could build it in one go without asking anything. See [The junior engineer review](#the-junior-engineer-review).
+
+A small issue can take [the fast path](#the-fast-path-for-small-issues) instead.
 
 ## The "Groomed against" section
 
@@ -40,8 +42,38 @@ Every Ready issue ends with this section:
 - **Unmerged work.** If the research relied on a branch or pull request that hasn't merged yet, name it and add a "blocked by" relation to its issue. Once it merges, pickup counts the issue as stale and re-grooms it against the new `main`.
 
 - **Junior engineer** is written only once the final review passes. Re-grooming replaces the whole section, so a re-groomed issue is reviewed again.
+- **Fast path** replaces the "Junior engineer" line on an issue that took [the fast path](#the-fast-path-for-small-issues).
 
 Re-grooming replaces this section. Linear's description history keeps the earlier versions.
+
+## The fast path for small issues
+
+A copy edit, a version bump, a piece of development tooling or a small tweak doesn't need the whole checklist ([0031](decisions/0031-small-issues-take-a-fast-path-to-ready.md)).
+
+1. **Classify it.** After reading the issue, pipe its identifier, title and description to the classifier:
+
+   ```sh
+   printf '%s' '{"identifier":"NL-12","title":"…","description":"…"}' | pnpm run --silent classify-issue-size
+   ```
+
+   It needs `TYPESAFE_API_KEY`. It prints `path` (`fast` or `full`), `qualifiedBy`, `reasons`, Jev's `answers` and the exact `request`. Save the output under `tmp/`. If the call fails, the issue takes the full path.
+
+2. **The owner approves.** Show the verdict and its reasons. The issue takes the fast path only when the classifier says `fast` and the owner agrees. The owner can send any issue to the full path.
+3. **The light checklist.** A fast-path issue needs:
+   - one sentence on the outcome;
+   - the exact commands that prove it, including the Vitest test or Playwright spec that [0022](decisions/0022-tests-with-every-change.md) asks for if behavior changes;
+   - "blocked by" relations only if it has a prerequisite;
+   - a "Groomed against" section, with this line in place of "Junior engineer":
+
+     ```markdown
+     - Fast path: approved by owner, <qualifiedBy> (<model>), YYYY-MM-DD
+     ```
+
+   It skips the story, the prototype and the junior engineer review.
+
+4. **Ready.** Ask the owner whether to move it to Ready.
+
+Projects always take the full path. If grooming turns up anything the classifier missed, such as an open question or a second change, drop the issue back to the full path.
 
 ## Checking an issue at pickup
 

@@ -37,7 +37,7 @@ A pnpm workspace ([0023](documentation/decisions/0023-pnpm-workspace.md)):
 
 - **pnpm 12** through Corepack (`corepack pnpm …` if `pnpm` isn't 12), with every dependency pinned to an exact version: no `^` or `~`, shared versions in the workspace catalog, and `pnpm-lock.yaml` committed. Use `pnpm exec`, not `npx`. Install scripts are blocked unless `allowBuilds` in `pnpm-workspace.yaml` allows them. Node 24 or later ([0021](documentation/decisions/0021-pnpm-with-pinned-dependencies.md)).
 - **Lefthook** runs the name check, Prettier and ESLint on every commit ([0014](documentation/decisions/0014-lefthook-runs-checks-before-every-commit.md)). Never skip it with `--no-verify`; fix what it reports.
-- **Scripts:** `pnpm run lint` and `pnpm run format`. Add new checks as scripts, so the hook and CI run the same command.
+- **Scripts:** `pnpm run lint`, `pnpm run format` and `pnpm run test`. Add new checks as scripts, so the hook and CI run the same command.
 - **Builds and tests:** Vite, Vitest inside workerd, and Playwright ([0009](documentation/decisions/0009-test-stack.md)).
 
 ## Rules the code keeps
@@ -88,7 +88,7 @@ Work is tracked in the Linear team `NL`. New issues start in Backlog and move to
 
 Use the skills in `.agents/skills/`: `plan-work` to break work into a project and issues, `groom-backlog` to take issues to Ready, and `check-readiness` to check one issue or project. Use `obsidian-vault` when asked to put something in the second brain: the Narrowleaf Obsidian vault, whose path is in the untracked `CLAUDE.local.md`.
 
-No issue or project moves to Ready until the `junior-engineer` agent passes it ([0026](documentation/decisions/0026-junior-engineer-review-gates-ready.md)). The agent runs on Sonnet and asks whatever a smaller model would need answered to build the issue in one go.
+No issue or project moves to Ready until the `junior-engineer` agent passes it ([0026](documentation/decisions/0026-junior-engineer-review-gates-ready.md)). The agent runs on Sonnet and asks whatever a smaller model would need answered to build the issue in one go. The one exception is a small issue that Jev classifies as small and the owner approves: it takes the fast path, with a light checklist and a `Fast path` stamp in place of the review ([0031](documentation/decisions/0031-small-issues-take-a-fast-path-to-ready.md)).
 
 ## Git
 
