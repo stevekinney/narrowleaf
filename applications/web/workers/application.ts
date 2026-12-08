@@ -6,6 +6,9 @@ import {
 import { cloudflareContext } from "../application/library/context.ts";
 import { logRequest } from "../application/library/request-log.ts";
 
+export { Directory } from "@narrowleaf/storage/directory";
+export { OwnerStore } from "@narrowleaf/storage/owner-store";
+
 const handleRequest = createRequestHandler(
   () => import("virtual:react-router/server-build") as Promise<ServerBuild>,
   import.meta.env.MODE,

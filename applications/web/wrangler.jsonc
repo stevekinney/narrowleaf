@@ -5,12 +5,40 @@
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
   "observability": { "enabled": true },
+  "durable_objects": {
+    "bindings": [
+      { "name": "OWNER_STORE", "class_name": "OwnerStore" },
+      { "name": "DIRECTORY", "class_name": "Directory" },
+    ],
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["OwnerStore", "Directory"] },
+  ],
   "env": {
     "preview": {
       "name": "narrowleaf-preview",
       "workers_dev": true,
       "observability": { "enabled": true },
+      "durable_objects": {
+        "bindings": [
+          { "name": "OWNER_STORE", "class_name": "OwnerStore" },
+          { "name": "DIRECTORY", "class_name": "Directory" },
+        ],
+      },
+      "migrations": [
+        { "tag": "v1", "new_sqlite_classes": ["OwnerStore", "Directory"] },
+      ],
     },
-    "end-to-end": {},
+    "end-to-end": {
+      "durable_objects": {
+        "bindings": [
+          { "name": "OWNER_STORE", "class_name": "OwnerStore" },
+          { "name": "DIRECTORY", "class_name": "Directory" },
+        ],
+      },
+      "migrations": [
+        { "tag": "v1", "new_sqlite_classes": ["OwnerStore", "Directory"] },
+      ],
+    },
   },
 }

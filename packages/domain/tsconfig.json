@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "include": ["source/**/*", "vitest.config.ts"],
+  "compilerOptions": {
+    "types": [],
+    "module": "esnext",
+    "moduleResolution": "bundler"
+  }
+}

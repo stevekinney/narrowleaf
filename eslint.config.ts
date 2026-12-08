@@ -24,6 +24,7 @@ const defaultExportFiles = [
   "applications/web/workers/application.ts",
   "**/*.config.ts",
   "packages/components/source/test-entry.ts",
+  "packages/storage/source/test-entry.ts",
   "tests/support/global-setup.ts",
   "tests/support/global-teardown.ts",
 ];
@@ -61,6 +62,8 @@ const thirdPartyNames = {
   docs: true,
   // React Router config option: `appDirectory`
   appDirectory: true,
+  // Cloudflare's global `Cloudflare.Env`, augmented in packages/storage/source/test-environment.d.ts
+  Env: true,
 };
 
 const nameReplacements = Object.fromEntries(
@@ -195,6 +198,8 @@ export default defineConfig(
       "playwright.config.ts",
       "applications/web/vitest.config.ts",
       "packages/components/vitest.config.ts",
+      "packages/domain/vitest.config.ts",
+      "packages/storage/vitest.config.ts",
     ],
     rules: {
       "unicorn/name-replacements": [

@@ -12,6 +12,7 @@
     "@fontsource-variable/source-serif-4": "catalog:",
     "@fontsource-variable/space-grotesk": "catalog:",
     "@narrowleaf/components": "workspace:*",
+    "@narrowleaf/storage": "workspace:*",
     "isbot": "catalog:",
     "lucide-react": "catalog:",
     "react": "catalog:",
