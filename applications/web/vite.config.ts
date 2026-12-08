@@ -18,5 +18,15 @@ export default defineConfig({
     tailwindcss(),
     reactRouter(),
   ],
+  // Packages the components import. Without this, the dev server finds them on
+  // the first request, re-optimizes and reloads the page mid-test.
+  optimizeDeps: {
+    include: [
+      "@narrowleaf/components > @base-ui/react/button",
+      "@narrowleaf/components > class-variance-authority",
+      "@narrowleaf/components > clsx",
+      "@narrowleaf/components > tailwind-merge",
+    ],
+  },
   server: { port: ports.dev, strictPort: true },
 });
