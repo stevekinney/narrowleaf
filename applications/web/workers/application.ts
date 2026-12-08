@@ -1,8 +1,12 @@
-import { createRequestHandler, RouterContextProvider } from "react-router";
+import {
+  createRequestHandler,
+  RouterContextProvider,
+  type ServerBuild,
+} from "react-router";
 import { cloudflareContext } from "../application/library/context.ts";
 
 const handleRequest = createRequestHandler(
-  () => import("virtual:react-router/server-build"),
+  () => import("virtual:react-router/server-build") as Promise<ServerBuild>,
   import.meta.env.MODE,
 );
 

@@ -4,7 +4,7 @@ import { realpathSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export type Ports = {
+type Ports = {
   dev: number;
   inspector: number;
   endToEnd: number;
