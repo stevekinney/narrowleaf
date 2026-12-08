@@ -4,12 +4,15 @@ import { defineConfig } from "vite";
 import { derivePorts } from "../../scripts/ports.ts";
 
 const ports = derivePorts();
+const stateDirectory = process.env.NARROWLEAF_STATE_DIRECTORY;
 
 export default defineConfig({
   plugins: [
     cloudflare({
       viteEnvironment: { name: "ssr" },
-      inspectorPort: ports.inspector,
+      persistState: stateDirectory ? { path: stateDirectory } : true,
+      inspectorPort:
+        process.env.CLOUDFLARE_ENV === "end-to-end" ? false : ports.inspector,
     }),
     reactRouter(),
   ],

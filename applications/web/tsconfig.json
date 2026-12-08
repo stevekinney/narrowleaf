@@ -6,11 +6,12 @@
     "workers/**/*",
     "worker-configuration.d.ts",
     "vite.config.ts",
+    "vitest.config.ts",
     "react-router.config.ts"
   ],
   "compilerOptions": {
     "lib": ["es2024", "dom", "dom.iterable"],
-    "types": ["vite/client", "node"],
+    "types": ["vite/client", "node", "@cloudflare/vitest-plugin/types"],
     "module": "esnext",
     "moduleResolution": "bundler",
     "jsx": "react-jsx",
