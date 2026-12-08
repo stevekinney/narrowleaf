@@ -1,0 +1,6 @@
+{
+  "name": "@narrowleaf/domain",
+  "private": true,
+  "type": "module",
+  "exports": {}
+}

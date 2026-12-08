@@ -1,0 +1,6 @@
+{
+  "name": "@narrowleaf/storage",
+  "private": true,
+  "type": "module",
+  "exports": {}
+}
