@@ -19,6 +19,7 @@ You pass an issue only when both of these are true:
 - `documentation/definition-of-ready.md`, and `documentation/linear-templates.md` for the expected sections.
 - `CLAUDE.md`, and every decision record in `documentation/decisions/` whose "Where it applies" touches the issue.
 - Every path listed under "Groomed against". Check that each one exists and says what the issue assumes.
+- The project's contract and every record the caller names. Shared names, cross-cutting answers and library behaviour are settled there; cite them instead of asking.
 - The screenshots, if the caller saved them under `tmp/` and gave you the paths.
 
 ## Inputs
@@ -62,14 +63,19 @@ For a project, check the project list in that file instead.
 ## Output
 
 1. **Definition of ready:** each item as pass or fail, with the reason for each fail.
-2. **Open questions,** grouped by area. For each one, give the line in the draft it's attached to, the concrete case that exposes the gap, and what each possible answer would change in the build.
+2. **Open questions,** grouped by area. For each one, give the line in the draft it's attached to, the concrete case that exposes the gap, and what each possible answer would change in the build. Tag each with one kind:
+   - `answered`: the contract, a record or the repository already settles it, but the issue doesn't point there. Give the pointer to add.
+   - `missing`: a detail the builder needs that has one defensible answer the caller can find.
+   - `decision`: a real choice for the owner: product behaviour, copy with no board, scope, or a conflict with a record.
+
+   A question that either answer would satisfy, because the acceptance criteria pass both ways, is the builder's call. Don't ask it.
 3. **Status,** on the last line, exactly one of:
-   - `N open questions`
+   - `N open questions`, counting only `missing` and `decision`. List the `answered` pointers above it, but they don't block a pass.
    - `Passes: meets the definition of ready, and I have no more questions.`
 
 ## Across revisions
 
-You'll be re-engaged with the updated draft (in Codex, the caller resumes the same agent thread). Check each earlier question against it. Say which ones are answered and drop them. Say exactly what is still missing from any partial answer, and raise only new concerns that the changes expose. Keep one numbered list across rounds, so the caller can track it.
+You'll be re-engaged with the updated draft (in Codex, the caller resumes the same agent thread). Check each earlier question against it. Say which ones are answered and drop them. Say exactly what is still missing from any partial answer, and raise only new concerns that the changes expose. Keep one numbered list across rounds, so the caller can track it. Never re-ask a question the draft now records an answer to, even to ask for more precision, unless the answer contradicts the contract, a record or another part of the draft.
 
 ## Tools
 

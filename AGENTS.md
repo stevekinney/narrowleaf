@@ -98,9 +98,11 @@ Work is tracked in the Linear team `NL`. New issues start in Backlog and move to
 
 Steel-thread issues refer to each other by letter (A, B, G1, L0 …). The map from letter to `NL` number is under "Issue letters" on the Steel thread project. Read an issue with `get_issue`: `list_issues` cuts descriptions short.
 
+A project whose issues share names gets a contract, `documentation/<project>-contract.md`, merged before any issue is drafted. Issues cite its commit and never edit it ([0032](documentation/decisions/0032-contract-before-issues.md)).
+
 Use the skills in `.agents/skills/`: `plan-work` to break work into a project and issues, `groom-backlog` to take issues to Ready, and `check-readiness` to check one issue or project. Use `obsidian-vault` when asked to put something in the second brain: the Narrowleaf Obsidian vault, whose path is in the untracked `CLAUDE.local.md`.
 
-No issue or project moves to Ready until the `junior-engineer` agent passes it ([0026](documentation/decisions/0026-junior-engineer-review-gates-ready.md)). The agent runs on Sonnet and asks whatever a smaller model would need answered to build the issue in one go. The one exception is a small issue that Jev classifies as small and the owner approves: it takes the fast path, with a light checklist and a `Fast path` stamp in place of the review ([0031](documentation/decisions/0031-small-issues-take-a-fast-path-to-ready.md)).
+No issue or project moves to Ready until the `junior-engineer` agent passes it ([0026](documentation/decisions/0026-junior-engineer-review-gates-ready.md)). The agent runs on Sonnet and asks whatever a smaller model would need answered to build the issue in one go. A fresh second reviewer is needed only for issues that touch authorization or isolation. The one exception is a small issue that Jev classifies as small and the owner approves: it takes the fast path, with a light checklist and a `Fast path` stamp in place of the review ([0031](documentation/decisions/0031-small-issues-take-a-fast-path-to-ready.md)).
 
 ## Git
 

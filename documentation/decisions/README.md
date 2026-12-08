@@ -47,6 +47,7 @@ A record's "Reopen when" line is a tripwire. If the work you're planning trips o
 | [0029](0029-recovery-is-a-second-passkey.md)             | Account recovery is a second passkey, managed in Profile                                        | Accepted           |
 | [0030](0030-no-service-worker-yet.md)                    | The MVP has no service worker; offline is a banner                                              | Accepted           |
 | [0031](0031-small-issues-take-a-fast-path-to-ready.md)   | Small issues that Jev classifies and the owner approves take a fast path to Ready               | Accepted           |
+| [0032](0032-contract-before-issues.md)                   | A project's shared names are settled in a merged contract before its issues are drafted         | Accepted           |
 
 ## Settled from the old open list
 

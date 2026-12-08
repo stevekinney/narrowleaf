@@ -3,6 +3,7 @@
 - Date: 2026-12-08
 - Status: Accepted
 - Amended 2026-12-08: for the steel-thread project, the owner waived the fresh final pass for issues not yet through it on this date. One junior-engineer pass is enough for those. Their `Junior engineer:` line ends `fresh pass waived by owner`. Every other issue and project keeps the fresh pass.
+- Amended 2026-12-08, second time: the fresh pass is now required only for issues that touch authorization or isolation. The reviewer tags each question `answered`, `missing` or `decision`, and only the last two block a pass. In the first grooming pass the fresh reviewer mostly asked for more precision on answers the first reviewer had accepted, and added two to four rounds per issue.
 
 ## Choice
 
@@ -14,7 +15,7 @@ This adds one item to [0025](0025-definition-of-ready.md)'s checklist. An `NL` i
 - **How the loop runs:**
   - The groomer answers each question from the repository when it can, asks the owner with `AskUserQuestion` when it can't, and writes every answer into the issue.
   - The same reviewer re-checks each revision.
-  - Once it passes, a fresh reviewer reviews the finished issue.
+  - Once it passes an issue that touches authorization or isolation, a fresh reviewer reviews the finished issue. Other issues pass on the first reviewer's pass.
   - After five rounds without a pass, the owner decides whether to keep going, split the issue or leave it in Backlog.
 - **How a pass is recorded:** as `Junior engineer: passed, <N> rounds, <date>` in "Groomed against", or as the last line of a project's description. A re-groom clears it.
 - **Where it runs:**
@@ -39,7 +40,7 @@ Turned down:
 
 ## Costs
 
-- Every issue takes at least two reviewer runs, more when there are questions, so grooming is slower and costs more.
+- Every issue takes at least one reviewer run, more when there are questions, so grooming is slower and costs more. Authorization and isolation issues take at least two.
 - The project agent can drift from the global one.
 - The Codex twin runs a different model (`gpt-6.1-terra`), so the two engines won't flag exactly the same gaps.
 
