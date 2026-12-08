@@ -14,8 +14,8 @@ Read the `obsidian-vault` skill before writing to the vault. Its frontmatter, in
 - **Record the real specs; don't write new ones.** The video proves the tests the pull request ships. If the issue's spec doesn't exist yet, stop and say so. Don't record a stand-in.
 - **Override in `tmp/`, never in the repository config.** Recording settings go in `tmp/video-walkthrough/playwright.config.ts`, which imports `playwright.config.ts` and overrides only what's listed below. Never commit it, and never change the repository config or a spec to suit the video.
 - **Check the installed Playwright before you rely on captions.** Step captions come from the `video.show` option of `@playwright/test`. Confirm the repository's version has it: `grep -n "show?:" node_modules/playwright/types/test.d.ts`. If it's missing, record without captions and put each step's title and start time in the note instead.
-- **Paths in a config resolve from the config's own folder.** A config in `tmp/video-walkthrough/` that inherits `testDir: './tests'` looks under `tmp/`, and its `webServer` starts there too. Set `testDir`, `outputDir` and `webServer.cwd` as absolute paths from the repository root (`git rev-parse --show-toplevel`).
-- **One browser.** If the config defines projects, pass `--project` for the Chromium one only, or every spec records once per browser.
+- **Paths in a config resolve from the config's own folder.** A config in `tmp/video-walkthrough/` that inherits `testDir: "tests"` looks under `tmp/`, its `globalSetup` and `globalTeardown` modules aren't found, and its `webServer` starts there too. Override every relative path the repository config sets (today `testDir`, `globalSetup`, `globalTeardown`) and `webServer.cwd` as absolute paths from the repository root (`git rev-parse --show-toplevel`). Read `playwright.config.ts` first, since it may have gained more.
+- **Projects set the viewport.** The repository config has a `desktop` project at 1280 × 800 and a `phone` project at 390 × 844, and a project's `use` wins over the top-level one. Record with `--project desktop`, and add `--project phone` when the issue changes the phone layout. Don't override `use.viewport`.
 - **A failing spec is a finding, not a video.** If a spec fails, report the failure and its output to the owner. Don't file a video of a failing run unless they ask for one.
 - **Videos go in with file tools; replacements and deletions go through the CLI.** Removing a stale video from an earlier run is a delete, so use `obsidian delete` as the vault skill says.
 
@@ -28,18 +28,18 @@ Read the `obsidian-vault` skill before writing to the vault. Its frontmatter, in
 ## 2. Record
 
 1. Write `tmp/video-walkthrough/playwright.config.ts`. It imports the repository config and overrides only these:
-   - `testDir` and `webServer.cwd`, made absolute from the repository root, with the same values the repository config means
+   - `testDir`, `globalSetup`, `globalTeardown` and `webServer.cwd`, made absolute from the repository root, with the same values the repository config means
    - `outputDir`: the absolute path of `tmp/video-walkthrough/results`, so recordings stay out of `test-results/`
    - `workers: 1` and `retries: 0`
-   - `use.video`: `{ mode: 'on', size: { width: 1280, height: 800 }, show: { actions: { duration: 800 }, test: { level: 'step', position: 'top-left' } } }`
-   - `use.viewport`: `{ width: 1280, height: 800 }`
+   - `use.video`: `{ mode: 'on', show: { actions: { duration: 800 }, test: { level: 'step', position: 'top-left' } } }`
+   - `projects`: the repository's projects, each with `use.video` set to the same value plus a `size` equal to that project's viewport. Without a size, Playwright scales the recording down to fit 800 × 800, and the captions blur
    - `use.launchOptions.slowMo: 400`, raised if a step still flashes past
    - a per-test `timeout` scaled up to allow for the slowMo
 
    Keep everything else from the repository config, including its `webServer`, so the run gets its own fresh store and port as usual ([0008](../../../documentation/decisions/0008-per-worktree-local-state.md)).
 
-2. Run it: `pnpm exec playwright test <spec files> --config tmp/video-walkthrough/playwright.config.ts --reporter line`, adding `--project <chromium project>` if the config has projects.
-3. Each test leaves a `video.webm` in its own folder under `results/`. Rename each copy as `<issue id> Walkthrough <two-digit order> <Test title>.webm`, for example `NL-12 Walkthrough 01 Capture a task into the Inbox.webm`, ordered as the journey runs. Keep `# ^ [ ] | : / \` out of the title, because the names become wikilinks.
+2. Run it: `pnpm exec playwright test <spec files> --config tmp/video-walkthrough/playwright.config.ts --reporter line --project desktop`, adding `--project phone` when the issue changes the phone layout.
+3. Each test leaves a `video.webm` in its own folder under `results/`, plus `video-1.webm` and so on for each extra page it opened. Use `video.webm` unless the journey happens on the extra page. Rename each copy as `<issue id> Walkthrough <two-digit order> <Test title>.webm`, for example `NL-12 Walkthrough 01 Capture a task into the Inbox.webm`, ordered as the journey runs. A phone recording adds `phone` after the title: `NL-12 Walkthrough 02 Capture a task into the Inbox phone.webm`. Keep `# ^ [ ] | : / \` out of the title, because the names become wikilinks.
 4. Watch the start and end of each video, or pull a few frames with `ffmpeg` if it's installed, and check the captions are readable and nothing was cut off.
 
 ## 3. File it in the vault
