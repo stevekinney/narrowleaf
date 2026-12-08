@@ -2,5 +2,19 @@
   "name": "@narrowleaf/domain",
   "private": true,
   "type": "module",
-  "exports": {}
+  "scripts": {
+    "typecheck": "tsc -p ."
+  },
+  "exports": {
+    "./task": "./source/task.ts",
+    "./normalize-title": "./source/normalize-title.ts",
+    "./normalize-display-name": "./source/normalize-display-name.ts",
+    "./time-zone": "./source/time-zone.ts",
+    "./cursor": "./source/cursor.ts"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
 }

@@ -2,5 +2,21 @@
   "name": "@narrowleaf/storage",
   "private": true,
   "type": "module",
-  "exports": {}
+  "scripts": {
+    "typecheck": "tsc -p ."
+  },
+  "exports": {
+    "./owner-store": "./source/owner-store.ts",
+    "./directory": "./source/directory.ts",
+    "./migrations": "./source/migrations.ts"
+  },
+  "dependencies": {
+    "@narrowleaf/domain": "workspace:*"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "catalog:",
+    "@cloudflare/workers-types": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
 }

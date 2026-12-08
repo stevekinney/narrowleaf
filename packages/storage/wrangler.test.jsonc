@@ -1,0 +1,18 @@
+{
+  "name": "narrowleaf-storage-test",
+  "main": "./source/test-entry.ts",
+  "compatibility_date": "2026-12-01",
+  "durable_objects": {
+    "bindings": [
+      { "name": "OWNER_STORE", "class_name": "OwnerStore" },
+      { "name": "DIRECTORY", "class_name": "Directory" },
+      { "name": "MIGRATION_PROBE", "class_name": "MigrationProbe" },
+    ],
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["OwnerStore", "Directory", "MigrationProbe"],
+    },
+  ],
+}

@@ -14,6 +14,8 @@ export default defineConfig({
       },
       "applications/web",
       "packages/components",
+      "packages/domain",
+      "packages/storage",
     ],
   },
 });
