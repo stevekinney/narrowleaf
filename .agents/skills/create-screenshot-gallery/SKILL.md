@@ -16,6 +16,8 @@ Read the `obsidian-vault` skill before writing to the vault. Its frontmatter, in
 - **Sign in the way local development does.** Use the development user, or the `dev` provider's "Sign in as" for a second person ([0007](../../../documentation/decisions/0007-development-user.md)). Never use a real passkey or a real account.
 - **Seed what the screen needs, through the app.** Use `pnpm run seed`, or create the data through the UI in the script. Never write to `.wrangler/state` by hand.
 - **Annotations are removed before the next shot.** Inject them, take the screenshot, then remove them, so one shot's callouts never leak into the next.
+- **The gallery note needs the `narrowleaf-screenshots` plugin.** Each shot is a `screenshot` code block, which the plugin draws as the image with Open in CleanShot X, Show in Finder and Copy image buttons. Its source is in `obsidian-plugin/` here, and `scripts/install-plugin.sh` copies it into the vault. The plugin only loads with Obsidian's restricted mode off. If `obsidian vault=Narrowleaf plugins:restrict` prints `on`, ask the owner before turning it off. It's a security setting, and the note still works without the plugin, as a file name in a code block.
+- **Callout labels must never cover what they point at.** Put a label to the right of its box when there's room, else to the left, else on the box's top edge. Put it under the box when the space beside it is taken by another box or by a control, such as an error line under a field. Mark the whole field rather than the input when a button shares its row.
 - **Images go in with file tools; replacements and deletions go through the CLI.** Copying a new PNG into the vault is fine. Removing a stale one from an earlier run is a delete, so use `obsidian delete` as the vault skill says.
 
 ## 1. Work out what changed
@@ -33,13 +35,28 @@ Read the `obsidian-vault` skill before writing to the vault. Its frontmatter, in
 4. Annotate with an overlay in the page. Before each screenshot, `page.evaluate` adds a layer with an outlined box around each changed element and a numbered label beside it. Position the boxes absolutely from `getBoundingClientRect()` plus `window.scrollX` and `window.scrollY`, so they stay on target in a full-page shot. Keep the labels to a few words. Read the colors from the theme's CSS variables, such as `--primary` and `--warning`, so they match the app. Remove the layer right after the screenshot.
 5. Save each shot as `output/<issue id> <two-digit order> <Short title>.png`, for example `NL-12 03 Inbox after capture.png`. Keep `# ^ [ ] | : / \` out of titles, because the names become wikilinks. Use `fullPage: true` only when the change is below the fold.
 6. Run it: `pnpm exec playwright test --config tmp/screenshot-gallery/playwright.config.ts --reporter line`.
-7. Open every PNG and look at it. Retake any shot where a callout covers what it points at, the page hadn't finished loading, or the screen doesn't show the change.
+7. Open every PNG and look at it. Retake any shot where a callout covers what it points at or another label, the page hadn't finished loading, or the screen doesn't show the change.
 
 ## 3. File it in the vault
 
-1. Check the vault as the vault skill says (`vault info=path`). If `Screenshots/` has no `+index.md`, create it with `type: index` and the description "Annotated screenshots and walkthrough videos of each issue's change.", then rebuild the root index.
-2. If an earlier run left `<issue id> …png` files that this run doesn't replace, delete them with `obsidian delete`.
-3. Copy the PNGs from `tmp/screenshot-gallery/output/` into `Screenshots/`.
-4. Write or update the note `Screenshots/<issue id> Screenshot gallery.md` with `type: reference` and a description like "Annotated screenshots of NL-12's change: capture into the Inbox." The body has a link to the issue, the branch or pull request, and then, per shot, a `##` heading, the embed `![[NL-12 03 Inbox after capture.png]]` and one sentence on what the numbered callouts show. If `NL-12 Video walkthrough` exists, link it.
-5. Rebuild the `Screenshots` index.
-6. Report the note's path, the number of shots, and any acceptance criterion you couldn't show and why.
+1. Check the vault as the vault skill says (`vault info=path`). Then run `.agents/skills/create-screenshot-gallery/scripts/install-plugin.sh Narrowleaf`, which installs or refreshes the plugin and reloads it.
+2. If `Screenshots/` has no `+index.md`, create it with `type: index` and the description "Annotated screenshots and walkthrough videos of each issue's change.", then rebuild the root index.
+3. If an earlier run left `<issue id> …png` files that this run doesn't replace, delete them with `obsidian delete`.
+4. Copy the PNGs from `tmp/screenshot-gallery/output/` into `Screenshots/`.
+5. Write or update the note `Screenshots/<issue id> Screenshot gallery.md` with `type: reference` and a description like "Annotated screenshots of NL-12's change: capture into the Inbox." The body has a link to the issue, the branch or pull request, and then, per shot, a `##` heading, a `screenshot` code block holding the file name, and one sentence on what the numbered callouts show:
+
+   ````markdown
+   ## 03 Inbox after capture
+
+   ```screenshot
+   NL-12 03 Inbox after capture.png
+   ```
+
+   (1) The new task is at the top. (2) The status line confirms it.
+   ````
+
+   If `NL-12 Video walkthrough` exists, link it.
+
+6. Open the note (`obsidian vault=Narrowleaf open path=…`) and check with `eval` that every block rendered a `.narrowleaf-screenshot` and none shows `.narrowleaf-screenshot-missing`.
+7. Rebuild the `Screenshots` index.
+8. Report the note's path, the number of shots, and any acceptance criterion you couldn't show and why.
