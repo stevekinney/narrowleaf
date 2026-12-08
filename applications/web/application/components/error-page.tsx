@@ -31,7 +31,7 @@ export function ErrorPage({
         <div className="mx-auto flex min-h-[68px] max-w-[960px] items-center px-6 py-3">
           <a
             href="/"
-            className="flex items-center gap-2 text-foreground no-underline"
+            className="flex min-h-11 items-center gap-2 text-foreground no-underline"
           >
             <BrandMark />
           </a>

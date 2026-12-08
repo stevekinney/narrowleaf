@@ -16,6 +16,12 @@ test("an unknown path shows the 404 page", async ({ page }) => {
   await expectNoSeriousViolations(page);
 });
 
+test("the brand link is a 44 px touch target", async ({ page }) => {
+  await page.goto("/no-such-page");
+  const box = await page.locator("header a[href='/']").boundingBox();
+  expect(box?.height).toBeGreaterThanOrEqual(44);
+});
+
 test("the 404 page doesn't scroll sideways at 320 px", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto("/no-such-page");
