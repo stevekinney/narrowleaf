@@ -21,9 +21,9 @@
 
 **Rate limits.**
 
-- Per IP address, for sign-in and sign-up: the Workers Rate Limiting binding.
-- Per sign-in attempt: a counter on the attempt's row in the Directory's `auth_attempts` table.
-- Per person, for writes: a counter in that person's `OwnerStore`, which the MCP server will need anyway.
+- Per IP address, for sign-in and sign-up: the Workers Rate Limiting binding, 10 requests a minute.
+- Per sign-in attempt: a counter on the attempt's row in the Directory's `auth_attempts` table, 5 `finish` tries per attempt.
+- Per person, for writes: a counter in that person's `OwnerStore`, which the MCP server will need anyway, 120 writes a minute.
 
 **Retries and timeouts.**
 
