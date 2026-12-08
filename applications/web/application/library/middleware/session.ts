@@ -85,7 +85,7 @@ export const sessionMiddleware: MiddlewareFunction<Response> = async (
   return ended ? withClearedCookie(response, request.url) : response;
 };
 
-/** React Router has already normalised these; the stripping guards a direct call. */
+/** Middleware sees `request.url` with its `.data` suffix, so the stripping is load-bearing: `return` must be the document path. */
 function ownPath(request: Request): string {
   const url = new URL(request.url);
   let path = url.pathname;

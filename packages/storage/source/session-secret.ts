@@ -31,6 +31,7 @@ export function constantTimeEqual(
   second: Uint8Array,
 ): boolean {
   if (first.length !== second.length) return false;
+  // The cast is needed because the DOM lib typings lack `timingSafeEqual`.
   return (crypto.subtle as TimingSafeSubtle).timingSafeEqual(first, second);
 }
 

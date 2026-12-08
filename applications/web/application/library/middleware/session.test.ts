@@ -1,5 +1,6 @@
 import { runInDurableObject } from "cloudflare:test";
 import { env as environment, exports } from "cloudflare:workers";
+import type { RouterContextProvider } from "react-router";
 import { describe, expect, test } from "vitest";
 import {
   createSignedInPerson,
@@ -146,14 +147,25 @@ describe("a data request that needs sign-in", () => {
   });
 });
 
-function middlewareArguments(request: Request) {
-  const context = testContext();
+function middlewareArguments(
+  request: Request,
+  context: RouterContextProvider = testContext(),
+) {
   return {
     context,
-    arguments_: { request, params: {}, context } as unknown as Parameters<
-      typeof sessionMiddleware
-    >[0],
+    arguments_: {
+      request,
+      url: new URL(request.url),
+      pattern: "/",
+      params: {},
+      context,
+    },
   };
+}
+
+function expectResponse(result: unknown): Response {
+  if (!(result instanceof Response)) throw new Error("expected a Response");
+  return result;
 }
 
 describe("called directly", () => {
@@ -171,8 +183,7 @@ describe("called directly", () => {
     const result = await sessionMiddleware(arguments_, () =>
       Promise.resolve(make()),
     );
-    expect(result).toBeInstanceOf(Response);
-    expect((result as Response).headers.getSetCookie()).toEqual([clearing]);
+    expect(expectResponse(result).headers.getSetCookie()).toEqual([clearing]);
   });
 
   test("does not clear twice when the response sets the cookie itself", async () => {
@@ -185,7 +196,7 @@ describe("called directly", () => {
       response.headers.append("Set-Cookie", clearing);
       return Promise.resolve(response);
     });
-    expect((result as Response).headers.getSetCookie()).toEqual([clearing]);
+    expect(expectResponse(result).headers.getSetCookie()).toEqual([clearing]);
   });
 
   test("leaves a response alone when there is no cookie", async () => {
@@ -194,7 +205,7 @@ describe("called directly", () => {
     const result = await sessionMiddleware(arguments_, () =>
       Promise.resolve(new Response("ok")),
     );
-    expect((result as Response).headers.get("Set-Cookie")).toBeNull();
+    expect(expectResponse(result).headers.get("Set-Cookie")).toBeNull();
     expect(context.get(sessionEndedContext)).toBe(false);
   });
 
@@ -216,13 +227,8 @@ describe("called directly", () => {
     });
     const realContext = testContext(trap);
     await expect(
-      sessionMiddleware(
-        {
-          request: real,
-          params: {},
-          context: realContext,
-        } as unknown as Parameters<typeof sessionMiddleware>[0],
-        () => Promise.resolve(new Response("ok")),
+      sessionMiddleware(middlewareArguments(real, realContext).arguments_, () =>
+        Promise.resolve(new Response("ok")),
       ),
     ).rejects.toThrow("forged id reached OwnerStore");
 
@@ -233,14 +239,10 @@ describe("called directly", () => {
     });
     const forgedContext = testContext(trap);
     const result = await sessionMiddleware(
-      {
-        request: forged,
-        params: {},
-        context: forgedContext,
-      } as unknown as Parameters<typeof sessionMiddleware>[0],
+      middlewareArguments(forged, forgedContext).arguments_,
       () => Promise.resolve(new Response("ok")),
     );
-    expect((result as Response).status).toBe(200);
+    expect(expectResponse(result).status).toBe(200);
     expect(forgedContext.get(ownerIdContext)).toBeNull();
     expect(forgedContext.get(sessionEndedContext)).toBe(true);
   });
