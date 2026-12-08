@@ -7,15 +7,23 @@
 
 **Statuses.** Route actions, loaders and later MCP tools map failures to one set of statuses:
 
-| Status | When                                                                                                     | What the client gets                                                                                      |
-| ------ | -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| 422    | Validation failed                                                                                        | Field errors keyed by field name, and the submitted values so the form keeps them                         |
-| 401    | No session, or it expired or was revoked                                                                 | A document request redirects to `/sign-in?return=<path>`; a data or fetcher request gets 401 with no body |
-| 403    | A write whose `Origin` isn't the application's own                                                       | No body                                                                                                   |
-| 404    | Not found, or not this person's                                                                          | The same response either way, so ids reveal nothing                                                       |
-| 429    | A rate limit was hit                                                                                     | A `Retry-After` header                                                                                    |
-| 500    | An unexpected error                                                                                      | An error page showing the request id                                                                      |
-| 503    | A Durable Object call timed out or was overloaded, or the [0007](0007-development-user.md) guard refused | An error page showing the request id, and `Retry-After` when retrying makes sense                         |
+| Status | When                                                                                                     | What the client gets                                                                                                                          |
+| ------ | -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| 422    | Validation failed                                                                                        | Field errors keyed by field name, and the submitted values so the form keeps them                                                             |
+| 401    | No session, or it expired or was revoked                                                                 | A document request, or a GET data request, redirects to `/sign-in?return=<path>`; a fetcher action gets 401 with `{ error: "session-ended" }` |
+| 403    | A write whose `Origin` isn't the application's own                                                       | A document request gets the 403 error page; a data or fetcher request gets no body                                                            |
+| 404    | Not found, or not this person's                                                                          | The same response either way, so ids reveal nothing                                                                                           |
+| 429    | A rate limit was hit                                                                                     | A `Retry-After` header                                                                                                                        |
+| 500    | An unexpected error                                                                                      | An error page showing the request id                                                                                                          |
+| 503    | A Durable Object call timed out or was overloaded, or the [0007](0007-development-user.md) guard refused | An error page showing the request id, and `Retry-After` when retrying makes sense                                                             |
+
+**Shared helpers.** The helpers in `responses.ts` take the router context and return `data({ requestId }, { status, headers })`. They return and never throw, and callers write `throw notFound(context)`. They don't log: the Worker entry logs `request_finished` for every request, and `handleError` logs `request_failed` for an unexpected throw. A data request is one whose URL path ends in `.data` or whose `Accept` includes `application/json`. When middleware short-circuits (403, 503), a document request throws the helper so the error boundary renders the page, and a data request gets `new Response(null, { status })`. Expected failures in actions that serve fetchers (422, 429, 404 on complete, 401) are returned as `data({ error: <code> }, { status })` so the page keeps the person's work.
+
+Amended 2026-12-08: the helpers return `data(...)` and callers throw it; the helpers don't log; the data-request rule above; the 401 row.
+
+Amended 2026-12-08: React Router's built-in action-origin check is turned off with `allowedActionOrigins: ["**"]`; the `originCheck` middleware is the one origin check, and it returns the 403 from this contract.
+
+Amended 2026-12-08: the development sign-in provider (local only) answers a bad display name with a 303 back to its form instead of 422, and is exempt from the sign-in rate limiter.
 
 **Request ids.** In production the request id is Cloudflare's Ray ID, from the `cf-ray` request header. Locally, where there's no Ray ID, it's a generated UUID. Middleware puts it on the router context. Every structured log line carries it, and 500 and 503 responses show a short form of it. Confirm when observability is set up that Workers Logs can be searched by it.
 

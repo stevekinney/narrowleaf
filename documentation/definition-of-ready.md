@@ -117,7 +117,7 @@ The `junior-engineer` agent (`.claude/agents/junior-engineer.md`, with its Codex
 1. When the groomer thinks an issue is ready, it sends the junior engineer the draft and a context packet: the "blocks" and "blocked by" issues with their states, the project's outcome and milestones, recent comments, and the screenshots saved under `tmp/`.
 2. For each question, the groomer answers it from the repository, the decision records or the mockup if they settle it, and writes the answer into the issue. A question that needs a real choice goes to the owner through `AskUserQuestion`, and the answer goes into the issue.
 3. The groomer sends the revised draft back to the **same** junior engineer, which re-checks only what changed.
-4. Once that reviewer passes the issue, a **fresh** junior engineer reviews the finished issue from scratch, so the sign-off isn't anchored on the earlier rounds. If it raises questions, go back to step 2 with the fresh reviewer.
+4. Once that reviewer passes the issue, a **fresh** junior engineer reviews the finished issue from scratch, so the sign-off isn't anchored on the earlier rounds. If it raises questions, go back to step 2 with the fresh reviewer. (Waived for the remaining steel-thread issues on 2026-12-08; see the amendment to [0026](decisions/0026-junior-engineer-review-gates-ready.md).)
 5. After **five rounds** without a pass, stop. Show the owner what's still open and ask whether to keep going, split the issue or leave it in Backlog.
 6. On a pass, write the "Junior engineer" line and ask the owner whether to move the issue to Ready.
 

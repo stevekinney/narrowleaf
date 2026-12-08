@@ -2,6 +2,7 @@
 
 - Date: 2026-12-08
 - Status: Accepted
+- Amended 2026-12-08: for the steel-thread project, the owner waived the fresh final pass for issues not yet through it on this date. One junior-engineer pass is enough for those. Their `Junior engineer:` line ends `fresh pass waived by owner`. Every other issue and project keeps the fresh pass.
 
 ## Choice
 

@@ -28,6 +28,8 @@ Shared code takes a `VerifiedIdentity`, maps it to a user through the directory,
 - A second identity is linked only while signed in, never by matching email.
 - Sign-in accepts a same-origin `return` path.
 
+Amended 2026-12-08: the [steel-thread contract](../steel-thread-contract.md#the-provider-seam) gives the exact types. `finish` may return a failure `Response`, which the route sends unchanged. Providers take the router context instead of `env` ([0011](0011-kebab-case-names-and-full-words.md)). The identity also carries `timeZone`, and optionally `newUser` and `passkey`, so the shared code can write the new person and their first passkey before linking.
+
 ## Why
 
 Passkeys need no outside account and no registered OAuth app per environment, and they work offline. The seam means adding GitHub later is one module, one OAuth app per environment, two secrets and a button, with no change to sessions, middleware or data.
