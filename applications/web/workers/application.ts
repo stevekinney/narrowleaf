@@ -4,6 +4,7 @@ import {
   type ServerBuild,
 } from "react-router";
 import { cloudflareContext } from "../application/library/context.ts";
+import { logRequest } from "../application/library/request-log.ts";
 
 const handleRequest = createRequestHandler(
   () => import("virtual:react-router/server-build") as Promise<ServerBuild>,
@@ -14,6 +15,6 @@ export default {
   fetch(request, environment, executionContext) {
     const context = new RouterContextProvider();
     context.set(cloudflareContext, { environment, executionContext });
-    return handleRequest(request, context);
+    return logRequest(request, () => handleRequest(request, context));
   },
 } satisfies ExportedHandler<Env>;

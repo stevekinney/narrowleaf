@@ -3,5 +3,14 @@
   "name": "narrowleaf",
   "main": "./workers/application.ts",
   "compatibility_date": "2026-12-01",
-  "env": { "end-to-end": {} },
+  "workers_dev": true,
+  "observability": { "enabled": true },
+  "env": {
+    "preview": {
+      "name": "narrowleaf-preview",
+      "workers_dev": true,
+      "observability": { "enabled": true },
+    },
+    "end-to-end": {},
+  },
 }
