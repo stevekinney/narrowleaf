@@ -4,18 +4,19 @@ The prompts that took Narrowleaf from an empty repository to its first set of de
 
 They're in the order they ran. Several ran at the same time in separate sessions, and later stages lean on what earlier ones produced.
 
-| Stage                                                                | What it produces                                                                                  |
-| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| [01. Sketch the architecture](01-sketch-the-architecture.md)         | An artifact showing the stack for the smallest useful slice, refined through comments             |
-| [02. Set up decision records](02-set-up-decision-records.md)         | A documentation folder, architecture decision records, a scratch folder and the test stack        |
-| [03. Write the steel thread](03-write-the-steel-thread.md)           | One prompt that describes the first version, all the way to production                            |
-| [04. Mock up the first version](04-mock-up-the-first-version.md)     | A design canvas with desktop and phone screens, a theme, failure states and an accessibility pass |
-| [05. Set conventions and checks](05-set-conventions-and-checks.md)   | Naming and readability rules, ESLint, Prettier and a pre-commit hook that enforce them            |
-| [06. Choose the workspace layout](06-choose-the-workspace-layout.md) | A package manager, a workspace layout and a picture of the codebase a month out                   |
-| [07. Write agent instructions](07-write-agent-instructions.md)       | `CLAUDE.md` and `AGENTS.md`, built from the other sessions, with standing orders                  |
-| [08. Set up issue tracking](08-set-up-issue-tracking.md)             | A Linear team for the project                                                                     |
-| [09. Define ready](09-define-ready.md)                               | A definition of ready, issue templates and skills to plan, check and groom work                   |
-| [10. Collect the prompts](10-collect-the-prompts.md)                 | This folder                                                                                       |
+| Stage                                                                | What it produces                                                                                               |
+| -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| [01. Sketch the architecture](01-sketch-the-architecture.md)         | An artifact showing the stack for the smallest useful slice, refined through comments                          |
+| [02. Set up decision records](02-set-up-decision-records.md)         | A documentation folder, architecture decision records, a scratch folder and the test stack                     |
+| [03. Write the steel thread](03-write-the-steel-thread.md)           | One prompt that describes the first version, all the way to production                                         |
+| [04. Mock up the first version](04-mock-up-the-first-version.md)     | A design canvas with desktop and phone screens, a theme, failure states and an accessibility pass              |
+| [05. Set conventions and checks](05-set-conventions-and-checks.md)   | Naming and readability rules, ESLint, Prettier and a pre-commit hook that enforce them                         |
+| [06. Choose the workspace layout](06-choose-the-workspace-layout.md) | A package manager, a workspace layout and a picture of the codebase a month out                                |
+| [07. Write agent instructions](07-write-agent-instructions.md)       | `CLAUDE.md` and `AGENTS.md`, built from the other sessions, with standing orders                               |
+| [08. Set up issue tracking](08-set-up-issue-tracking.md)             | A Linear team for the project                                                                                  |
+| [09. Define ready](09-define-ready.md)                               | A definition of ready, issue templates and skills to plan, check and groom work                                |
+| [10. Collect the prompts](10-collect-the-prompts.md)                 | This folder                                                                                                    |
+| [11. Build the first slice](11-build-the-first-slice.md)             | A lead session that builds the shortest path to the Inbox list with a team of sub-agents (Narrowleaf-specific) |
 
 ## Habits that made these work
 
