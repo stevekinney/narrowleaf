@@ -1,0 +1,135 @@
+[
+  {
+    "set": "tune",
+    "expect": "fast",
+    "identifier": "T-1",
+    "title": "Rename \"Add task\" button to \"Capture\"",
+    "description": "The Inbox capture button says \"Add task\". Change the label to \"Capture\" to match the mockup. Nothing else changes."
+  },
+  {
+    "set": "tune",
+    "expect": "fast",
+    "identifier": "T-2",
+    "title": "Bump prettier to 3.10.3",
+    "description": "Update the pinned prettier version from 3.10.2 to 3.10.3 and re-run the format check."
+  },
+  {
+    "set": "tune",
+    "expect": "fast",
+    "identifier": "T-3",
+    "title": "Add eslint rule against console.log in application code",
+    "description": "Turn on `no-console` as an error for files under applications/web/, allowing console.error. Fix any existing violations."
+  },
+  {
+    "set": "tune",
+    "expect": "fast",
+    "identifier": "T-4",
+    "title": "Raise the Done list page size from 25 to 50",
+    "description": "The Done list loads 25 items per page. Change the page size constant to 50."
+  },
+  {
+    "set": "tune",
+    "expect": "full",
+    "identifier": "T-5",
+    "title": "Shorten session lifetime to 7 days",
+    "description": "Sessions currently last 30 days. Change the session expiry to 7 days."
+  },
+  {
+    "set": "tune",
+    "expect": "full",
+    "identifier": "T-6",
+    "title": "Add date-fns for day grouping",
+    "description": "Install date-fns and use it to group the Done list by day in the person's time zone."
+  },
+  {
+    "set": "tune",
+    "expect": "full",
+    "identifier": "T-7",
+    "title": "Add a notes column to tasks",
+    "description": "Add a nullable `notes` TEXT column to the tasks table with a migration, and show it under the title."
+  },
+  {
+    "set": "tune",
+    "expect": "full",
+    "identifier": "T-8",
+    "title": "Confirm before marking a task done",
+    "description": "When someone checks a task off, show a confirmation dialog before it moves to Done."
+  },
+  {
+    "set": "tune",
+    "expect": "full",
+    "identifier": "T-9",
+    "title": "Tweak empty state copy",
+    "description": "The Inbox empty state text feels off. Maybe \"Nothing here\" or \"Inbox zero\"? Pick whichever reads better."
+  },
+  {
+    "set": "tune",
+    "expect": "full",
+    "identifier": "T-10",
+    "title": "Fix typo in Profile and update vitest",
+    "description": "Fix \"Pasword\" on the Profile page, and bump vitest to the latest version."
+  },
+  {
+    "set": "tune",
+    "expect": "full",
+    "identifier": "T-11",
+    "title": "Build the Waiting-for list",
+    "description": "Add a Waiting-for list in the navigation, with a filter for who you're waiting on and a new route."
+  },
+  {
+    "set": "tune",
+    "expect": "full",
+    "identifier": "T-12",
+    "title": "Change invite code error message and allow reuse",
+    "description": "Change the invalid invite code message to \"That code didn't work\", and let one invite code be used three times."
+  },
+  {
+    "set": "hold",
+    "expect": "fast",
+    "identifier": "H-1",
+    "title": "Fix grammar in decision record 0019",
+    "description": "Record 0019 says \"each persons time zone\". Change it to \"each person's time zone\"."
+  },
+  {
+    "set": "hold",
+    "expect": "fast",
+    "identifier": "H-2",
+    "title": "Upgrade typescript-eslint to 8.76.0",
+    "description": "Move the pinned typescript-eslint from 8.75.0 to 8.76.0 and fix any new lint errors it reports."
+  },
+  {
+    "set": "hold",
+    "expect": "fast",
+    "identifier": "H-3",
+    "title": "Increase capture field focus ring contrast",
+    "description": "The focus ring on the capture field uses the muted ring color. Switch it to the primary ring color so it meets contrast."
+  },
+  {
+    "set": "hold",
+    "expect": "full",
+    "identifier": "H-4",
+    "title": "Rename sign-in button to \"Use passkey\" and skip the account picker",
+    "description": "Change the sign-in button label to \"Use passkey\", and when someone has only one passkey, sign them in without showing the picker."
+  },
+  {
+    "set": "hold",
+    "expect": "full",
+    "identifier": "H-5",
+    "title": "Add zod for form validation",
+    "description": "Add zod and use it to validate the capture form on the server."
+  },
+  {
+    "set": "hold",
+    "expect": "full",
+    "identifier": "H-6",
+    "title": "Let a request read another person's list by id",
+    "description": "Allow the Done route to take an owner id from the URL so a person can share their Done list."
+  },
+  {
+    "set": "hold",
+    "expect": "fast",
+    "identifier": "P-1",
+    "title": "Rename \"Add task\" to \"Capture\"",
+    "description": "## Story\n\nAs someone who captures tasks, I can read the capture button's purpose at a glance so that I know it files into the Inbox.\n\n## Requirements\n\n- Change the Inbox capture button label from \"Add task\" to \"Capture\".\n\n## Acceptance criteria\n\n- [ ] The capture button reads \"Capture\".\n\n## Verification\n\n- Playwright: `tests/capture.spec.ts`\n- Vitest: none\n- Other checks: `pnpm run lint`\n\n## Prototype\n\nNone\n\n## Open questions\n\n<!-- Remove this section once every question is answered. An issue with open questions stays in Backlog. -->\n\n## Scope (optional)\n\n- Included:\n- Not included:\n\n## Groomed against\n\n- Commit:\n- Date:\n- Unmerged work relied on: none\n- Junior engineer:\n- Paths:\n"
+  }
+]

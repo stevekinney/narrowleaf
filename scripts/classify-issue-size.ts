@@ -2,38 +2,11 @@
 // Reads {"identifier", "title", "description"} as JSON on standard input and prints the verdict,
 // Jev's answers and the exact request as JSON. Needs TYPESAFE_API_KEY.
 // See documentation/decisions/0031-small-issues-take-a-fast-path-to-ready.md.
-import { readFileSync } from "node:fs";
 import { text } from "node:stream/consumers";
 import { askJev, buildRequest } from "./issue-size/ask-jev.ts";
 import { decide } from "./issue-size/decide.ts";
+import { packagesInUse } from "./issue-size/packages-in-use.ts";
 import type { IssueInput } from "./issue-size/questions.ts";
-
-const packageFiles = [
-  "package.json",
-  "applications/web/package.json",
-  "packages/domain/package.json",
-  "packages/storage/package.json",
-  "packages/components/package.json",
-];
-
-/** Every package name the workspace depends on, so Jev can tell a version bump from a new package. */
-function packagesInUse(): string[] {
-  const names = packageFiles.flatMap((file) => {
-    try {
-      const manifest = JSON.parse(readFileSync(file, "utf8")) as {
-        dependencies?: Record<string, string>;
-        devDependencies?: Record<string, string>;
-      };
-      return [
-        ...Object.keys(manifest.dependencies ?? {}),
-        ...Object.keys(manifest.devDependencies ?? {}),
-      ];
-    } catch {
-      return [];
-    }
-  });
-  return [...new Set(names)].toSorted();
-}
 
 function parseIssue(input: string): IssueInput {
   const issue = JSON.parse(input) as Partial<IssueInput>;

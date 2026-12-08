@@ -15,7 +15,8 @@
     "lint:code": "eslint .",
     "typecheck": "tsc -p .",
     "test": "vitest run",
-    "classify-issue-size": "node scripts/classify-issue-size.ts"
+    "classify-issue-size": "node scripts/classify-issue-size.ts",
+    "probe-issue-size": "node scripts/probe-issue-size.ts"
   },
   "devDependencies": {
     "@eslint-community/eslint-plugin-eslint-comments": "4.8.1",

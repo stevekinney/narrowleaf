@@ -36,6 +36,6 @@ Takes `NL` issues to Ready, one at a time, by working through `documentation/def
       3. Send the revised draft to the same reviewer with `SendMessage` (in Codex, resume the same agent thread). Repeat until it passes.
       4. Spawn a fresh `junior-engineer` on the finished issue. If it asks anything, go back to step 2 with that reviewer.
       5. Count every round, the fresh pass included. After five rounds without a pass, stop. Show the owner the open questions and ask whether to keep going, split the issue or leave it in Backlog.
-   10. On a pass, write `Junior engineer: passed, <N> rounds, <today>` into "Groomed against". Show the finished issue and ask: "Move NL-x to Ready?" Move it only on a yes. If it has an open blocker, say so: it can still be Ready.
+   10. On a junior engineer pass, write `Junior engineer: passed, <N> rounds, <today>` into "Groomed against". A fast-path issue already has its `Fast path:` line and never gets this one. Either way, show the finished issue and ask: "Move NL-x to Ready?" Move it only on a yes. If it has an open blocker, say so: it can still be Ready.
 3. **Re-grooming a stale issue:** read the diff from its recorded commit, ask only about what changed, update the issue, rewrite "Groomed against", classify it again, and run the junior engineer loop again unless it takes the fast path. It stays Ready if it still fits. If it doesn't, ask whether to move it back to Backlog.
 4. **Report the pass:** the issues moved to Ready, the ones still in Backlog and why, any splits, and the next issue in the queue.

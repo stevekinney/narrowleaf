@@ -22,7 +22,7 @@ This narrows [0025](0025-definition-of-ready.md) and [0026](0026-junior-engineer
 
 A label rename or a version bump doesn't need a user story, a prototype screenshot and at least two Sonnet reviews. Running every issue through the full loop makes the cheapest changes the slowest ones to get started.
 
-Asking Jev small factual questions, with the decision in code, keeps the rule visible and testable. A single "is this small?" question would hide the reasons. The thresholds fail closed: an unsettled answer costs a full grooming, never a skipped one. All 18 probe cases, six of them held out from tuning, landed on the expected path.
+Asking Jev small factual questions, with the decision in code, keeps the rule visible and testable. A single "is this small?" question would hide the reasons. The thresholds fail closed: an unsettled answer costs a full grooming, never a skipped one. All 19 probe cases, seven of them held out from tuning, landed on the expected path.
 
 Turned down:
 
@@ -36,7 +36,7 @@ Turned down:
 - Every grooming pass sends issue titles and descriptions to TypeSafe, a third party, using the owner's `TYPESAFE_API_KEY`. Issues mustn't carry secrets or personal data.
 - Grooming needs network access and the key. Without them, every issue takes the full path.
 - The thresholds were tuned on 18 made-up issues, because `NL` had none yet. They need checking against real ones.
-- A model change can move answers, so the model is pinned. Moving to a new Jev means re-running the probe cases first.
+- A model change can move answers, so the model is pinned. Moving to a new Jev, or changing a question or threshold, means re-running `pnpm run --silent probe-issue-size` first. Its cases live in `scripts/issue-size/probe-cases.json`.
 - Vitest is now a dependency before the app exists.
 
 ## Where it applies
