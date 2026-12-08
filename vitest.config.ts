@@ -13,6 +13,7 @@ export default defineConfig({
         },
       },
       "applications/web",
+      "packages/components",
     ],
   },
 });

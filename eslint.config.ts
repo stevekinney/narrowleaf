@@ -23,6 +23,7 @@ const defaultExportFiles = [
   "applications/web/application/routes/**",
   "applications/web/workers/application.ts",
   "**/*.config.ts",
+  "packages/components/source/test-entry.ts",
   "tests/support/global-setup.ts",
   "tests/support/global-teardown.ts",
 ];
@@ -193,6 +194,7 @@ export default defineConfig(
       "eslint.config.ts",
       "playwright.config.ts",
       "applications/web/vitest.config.ts",
+      "packages/components/vitest.config.ts",
     ],
     rules: {
       "unicorn/name-replacements": [
