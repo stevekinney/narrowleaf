@@ -204,7 +204,7 @@ type VerifiedIdentity = {
 - `/sign-in/development` takes the query parameters `error` (`empty` or `too-long`), `name` (the typed value, cut to its first 200 graphemes) and `return`. The `dev-sam` default fills the field only when `error` is absent.
 - `components/authentication-page.tsx` exports `AuthenticationPage`; its panel carries `data-slot="authentication-panel"`. Its props are `children`, `banner`, `footer` and `panelClassName`; the route builds the last three, and `components/development-sign-in-form.tsx` (`DevelopmentSignInForm`) renders only the form.
 - `library/development-sign-in-copy.ts` exports the shared copy of the development sign-in page: `developmentEyebrow`, `developmentHeading`, `developmentIntroduction` and `developmentDeployedNotice`.
-- `library/display-name-errors.ts` exports `displayNameErrorMessage(error: "empty" | "too-long"): string`. `library/sample-task-titles.ts` exports `sampleTaskTitles: readonly string[]` (25 titles).
+- `library/display-name-errors.ts` exports `displayNameErrorMessage(error: "empty" | "too-long"): string`. `applications/web/test-support/sample-task-titles.ts` exports `sampleTaskTitles: readonly string[]` (25 titles).
 - `scripts/seed.ts` exports `seedDevelopmentUser` and `readDevelopmentUserName`; `scripts/reset-database.ts` exports `resetDatabase`. Both resolve their paths from the repository root.
 - `tests/development-routes.production-build.spec.ts` runs in the `production-build` Playwright project.
 
