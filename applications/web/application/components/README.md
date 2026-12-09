@@ -13,6 +13,8 @@ flowchart LR
     signedIn["signed-in"]
     inbox["inbox"]
     done["done"]
+    clarify["clarify"]
+    focus["focus"]
     profile["profile"]
     signIn["sign-in"]
     createAccount["create-account"]
@@ -31,6 +33,10 @@ flowchart LR
     InboxPagesNavigation
     ListFilterNavigation
     CompletedTaskList
+    ClarifyForm
+    FocusActionList --> CompletableTaskRow
+    FocusEmptyState
+    FocusPagesNavigation
     DoneEmptyState
     DonePagesNavigation
     ProfileNameForm
@@ -55,6 +61,8 @@ flowchart LR
   signedIn --> SignedInHeader
   inbox --> CaptureForm & ConnectionBanners & InboxTaskList & InboxEmptyState & InboxPagesNavigation & ListFilterNavigation
   done --> CompletedTaskList & DoneEmptyState & DonePagesNavigation & ListFilterNavigation
+  clarify --> ClarifyForm
+  focus --> FocusActionList & FocusEmptyState & FocusPagesNavigation & ConnectionBanners & ListFilterNavigation
   profile --> ProfileNameForm & PasskeysSection
   signIn --> AuthenticationPage & PasskeySignIn
   createAccount --> AuthenticationPage & CreateAccountForm
@@ -100,6 +108,15 @@ Each file exports one component of the same name in PascalCase. "Used by" is the
 | [`CompletedTaskList`](completed-task-list.tsx)     | One bordered list per day, not a card per row. | `done`  |
 | [`DoneEmptyState`](done-empty-state.tsx)           | What Done says when nothing is finished.       | `done`  |
 | [`DonePagesNavigation`](done-pages-navigation.tsx) | Plain links to `?cursor=` pages.               | `done`  |
+
+### Clarify and Focus
+
+| Component                                            | What it is                                                                     | Used by   |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------ | --------- |
+| [`ClarifyForm`](clarify-form.tsx)                    | The next-action field with `Save next action` and `Cancel`; a plain form post. | `clarify` |
+| [`FocusActionList`](focus-action-list.tsx)           | The next actions to do now, with the same completable rows as the Inbox.       | `focus`   |
+| [`FocusEmptyState`](focus-empty-state.tsx)           | What Focus says when there are no next actions.                                | `focus`   |
+| [`FocusPagesNavigation`](focus-pages-navigation.tsx) | Plain links to `?cursor=` pages.                                               | `focus`   |
 
 ### Profile
 
