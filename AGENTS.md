@@ -92,6 +92,14 @@ From “0022 Tests with every change”:
 - Work is done when typecheck, lint, the format check, Vitest and Playwright all pass locally. CI runs the same checks on the pull request once `.github/workflows/checks.yml` exists (NL-5); until then the local checks are the only gate.
 - A cold Vite dev server re-optimizes newly found dependencies on the first request and reloads the page, which flakes Playwright. When a new runtime dependency is reached only through a workspace package, add it to `optimizeDeps.include` in `applications/web/vite.config.ts` as `@narrowleaf/components > <package>`.
 
+## Issue intake
+
+File new work in the Narrowleaf (`NL`) Backlog. Record the observed problem or requested outcome, why it matters, and any available evidence. An issue can stand on its own or belong to a project.
+
+During grooming, bound the work to one pull request, settle open questions in the issue, and record binary acceptance criteria, exact verification commands, and native `blocked by` relations where applicable. Use the [Narrowleaf issue template](documentation/linear-templates.md#issue-template) and apply the same [definition of ready](documentation/definition-of-ready.md) to standalone and project issues, including the approved fast path for small issues.
+
+When more than two issues in a project share names or interfaces, merge that project's `documentation/<project>-contract.md` before drafting the issues. Have each issue cite the contract's merge commit. The Steel Thread contract applies to Steel Thread issues.
+
 ## Linear
 
 Work is tracked in the Linear team `NL`. New issues start in Backlog and move to Ready only when they pass [the definition of ready](documentation/definition-of-ready.md) and the owner agrees (“0025 Definition of ready”). Groom with a direct question to the owner as each question comes up, and write the answer into the issue. Before starting a Ready issue, run its staleness check and skip it if anything blocks it.
