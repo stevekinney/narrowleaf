@@ -2,6 +2,16 @@ import { DurableObject } from "cloudflare:workers";
 import { normalizeTimeZone } from "@narrowleaf/domain/time-zone";
 import { applyMigrations } from "./migrations.ts";
 import { ownerStoreMigrations } from "./owner-store-migrations.ts";
+import {
+  constantTimeEqual,
+  decodeSecret,
+  encodeBase64Url,
+  fromHexadecimal,
+  hashSecret,
+  secretByteLength,
+} from "./session-secret.ts";
+
+const sessionLifetimeMilliseconds = 2_592_000_000;
 
 export type NewPasskey = {
   credentialId: string;
@@ -63,6 +73,72 @@ export class OwnerStore extends DurableObject<unknown> {
       displayName: row.display_name,
       timeZone: row.time_zone,
     };
+  }
+
+  // The cookie holds the secret; only the SHA-256 of its 32 raw bytes is stored
+  // (documentation/decisions/0027-hand-written-sessions.md).
+  async createSession(): Promise<{
+    sessionId: string;
+    secret: string;
+    expiresAt: number;
+  }> {
+    const sessionId = crypto.randomUUID();
+    const bytes = crypto.getRandomValues(new Uint8Array(secretByteLength));
+    const secretHash = await hashSecret(bytes);
+    const now = Date.now();
+    const expiresAt = now + sessionLifetimeMilliseconds;
+    const storage = this.ctx.storage;
+    storage.transactionSync(() => {
+      storage.sql.exec(
+        "INSERT INTO sessions (id, secret_hash, created_at, expires_at, revoked_at) VALUES (?, ?, ?, ?, NULL)",
+        sessionId,
+        secretHash,
+        now,
+        expiresAt,
+      );
+      this.bumpVersion();
+    });
+    return { sessionId, secret: encodeBase64Url(bytes), expiresAt };
+  }
+
+  async verifySession(sessionId: string, secret: string): Promise<boolean> {
+    const bytes = decodeSecret(secret);
+    if (bytes === null) return false;
+    const row = this.ctx.storage.sql
+      .exec<{
+        secret_hash: string;
+        expires_at: number;
+        revoked_at: number | null;
+      }>(
+        "SELECT secret_hash, expires_at, revoked_at FROM sessions WHERE id = ?",
+        sessionId,
+      )
+      .toArray()[0];
+    if (!row) return false;
+    const stored = fromHexadecimal(row.secret_hash);
+    const given = fromHexadecimal(await hashSecret(bytes));
+    const matches =
+      stored !== null && given !== null && constantTimeEqual(stored, given);
+    return matches && row.revoked_at === null && row.expires_at > Date.now();
+  }
+
+  revokeSession(sessionId: string): void {
+    const storage = this.ctx.storage;
+    storage.transactionSync(() => {
+      const open = storage.sql
+        .exec(
+          "SELECT 1 FROM sessions WHERE id = ? AND revoked_at IS NULL",
+          sessionId,
+        )
+        .toArray();
+      if (open.length === 0) return;
+      storage.sql.exec(
+        "UPDATE sessions SET revoked_at = ? WHERE id = ?",
+        Date.now(),
+        sessionId,
+      );
+      this.bumpVersion();
+    });
   }
 
   getVersion(): number {

@@ -7,6 +7,7 @@ import { requestIdContext } from "./library/context.ts";
 import { developmentGuard } from "./library/middleware/development-guard.ts";
 import { originCheck } from "./library/middleware/origin-check.ts";
 import { requestIdMiddleware } from "./library/middleware/request-id.ts";
+import { sessionMiddleware } from "./library/middleware/session.ts";
 
 export const links: Route.LinksFunction = () => [
   { rel: "stylesheet", href: stylesheet },
@@ -16,6 +17,7 @@ export const middleware: Route.MiddlewareFunction[] = [
   requestIdMiddleware,
   developmentGuard,
   originCheck,
+  sessionMiddleware,
 ];
 
 export function loader({ context }: Route.LoaderArgs) {
