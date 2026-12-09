@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { groupByDay } from "./group-by-day.ts";
 import type { Task } from "./task.ts";
 
+const narrowSpace = String.fromCharCode(0x202f);
 const newYork = "America/New_York";
 const now = Date.parse("2026-12-08T17:30:00Z");
 
@@ -27,8 +28,9 @@ function summarize(
     options.zone ?? newYork,
   );
   for (const group of groups) {
-    expect(group.label).not.toContain(" ");
-    for (const item of group.items) expect(item.meta).not.toContain(" ");
+    expect(group.label).not.toContain(narrowSpace);
+    for (const item of group.items)
+      expect(item.meta).not.toContain(narrowSpace);
   }
   return groups.map((group) => ({
     label: group.label,

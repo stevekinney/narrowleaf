@@ -1,6 +1,5 @@
 import { expect, test } from "@playwright/test";
 import { expectNoSeriousViolations } from "./support/accessibility.ts";
-import { doneRows } from "./support/completed-tasks.ts";
 import {
   box,
   capture,
@@ -37,7 +36,10 @@ test("capture a task, mark it done and find it under Today on the Done page", as
   await expect(
     page.getByRole("heading", { level: 2, name: "Today" }),
   ).toBeVisible();
-  const finished = doneRows(page).filter({ hasText: "Organize a meetup" });
+  const finished = page
+    .getByRole("region", { name: "Today" })
+    .getByRole("listitem")
+    .filter({ hasText: "Organize a meetup" });
   await expect(finished).toHaveCount(1);
   await expect(finished.getByText(/^Completed at /)).toHaveText(
     /^Completed at \d{1,2}:\d{2} (AM|PM)$/,

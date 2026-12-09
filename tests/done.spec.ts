@@ -8,6 +8,7 @@ import {
   pagesNavigation,
 } from "./support/completed-tasks.ts";
 import { uniqueDevName } from "./support/development-user.ts";
+import { signal } from "./support/held-navigation.ts";
 import { tabTo } from "./support/keyboard.ts";
 import { signInAs } from "./support/sign-in.ts";
 
@@ -129,8 +130,11 @@ test("a navigation over 300 ms marks the done list busy until the page arrives",
   await completeSeededWithoutJavaScript(page, browser, testInfo);
   await page.goto("/inbox/done");
   await expect(doneRows(page)).toHaveCount(20);
+  // Held until the checks are done, so they can't run on a page that has already settled.
+  const release = signal();
   await page.route("**/*.data*", async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 1000));
+    await release.promise;
     await route.continue();
   });
   await olderLink(page).click();
@@ -141,6 +145,8 @@ test("a navigation over 300 ms marks the done list busy until the page arrives",
   // moment (41 nodes fail it). Everything else is still checked; the page is checked again, with
   // contrast, once it settles.
   await expectNoSeriousViolations(page, { disableRules: ["color-contrast"] });
+  await expect(wrapper).toHaveAttribute("aria-busy", "true");
+  release.resolve();
   await expect(doneRows(page)).toHaveCount(5);
   await expect(wrapper).not.toHaveAttribute("aria-busy");
   await expectNoSeriousViolations(page);
@@ -161,4 +167,5 @@ test("a long title and a long link never make the page scroll sideways at 320 px
   await olderLink(page).click();
   await expect(doneRows(page)).toHaveCount(5);
   expect(await fitsWidth(page)).toBe(true);
+  await expectNoSeriousViolations(page);
 });

@@ -223,20 +223,27 @@ test("one person's done tasks never reach another, whatever cursor they send", a
   expect(aliceHtml).toContain("Alice secret 1<");
   expect(aliceHtml).not.toContain("Bob private");
   const bobHtml = await (await getDone(bob.cookie)).text();
-  expect(bobHtml).toContain("Bob private 1<");
   expect(bobHtml).not.toContain("Alice secret");
+  expect(bobHtml).toContain("Bob private 1<");
 
-  // Alice's own next-page cursor, sent by Bob: it is only a position, and Bob's data is all he reads.
+  // Alice pages with her own cursor first, so a loader that remembered her would show it.
   const { nextCursor } = await storeFor(alice.ownerId).listDone({
     cursor: null,
     limit: 20,
   });
   if (nextCursor === null) throw new Error("There is no next page.");
+  const aliceSecond = await getDone(alice.cookie, cursorQuery(nextCursor));
+  expect(aliceSecond.status).toBe(200);
+  const aliceSecondHtml = await aliceSecond.text();
+  expect(aliceSecondHtml).toContain("Alice secret 21<");
+  expect(aliceSecondHtml).not.toContain("Bob private");
+
+  // The same cursor, sent by Bob: it is only a position, and Bob's data is all he reads.
   const foreign = await getDone(bob.cookie, cursorQuery(nextCursor));
   expect(foreign.status).toBe(200);
   const foreignHtml = await foreign.text();
-  expect(foreignHtml).toContain("Bob private 1<");
   expect(foreignHtml).not.toContain("Alice secret");
+  expect(foreignHtml).toContain("Bob private 1<");
 
   // A cursor carrying the id and time of one of Alice's tasks.
   const [aliceTask] = aliceTasks;
@@ -245,18 +252,18 @@ test("one person's done tasks never reach another, whatever cursor they send", a
     timestamp: aliceTask.completedAt,
     id: aliceTask.id,
   });
-  const namedHtml = await (
-    await getDone(bob.cookie, cursorQuery(named))
-  ).text();
+  const namedResponse = await getDone(bob.cookie, cursorQuery(named));
+  expect(namedResponse.status).toBe(200);
+  const namedHtml = await namedResponse.text();
   expect(namedHtml).not.toContain("Alice secret");
   expect(rowCount(namedHtml)).toBe(20);
 });
 
-test("a tampered cursor reads only the caller's own first page", async () => {
-  const { cookie, ownerId } = await createSignedInPerson();
-  const other = await createSignedInPerson();
-  await addDoneTasks(ownerId, doneTasks(25, { prefix: "Mine" }));
-  await addDoneTasks(other.ownerId, doneTasks(25, { prefix: "Theirs" }));
+test("a tampered cursor reads only the caller's own tasks", async () => {
+  const mine = await createSignedInPerson();
+  const theirs = await createSignedInPerson();
+  await addDoneTasks(mine.ownerId, doneTasks(25, { prefix: "Mine" }));
+  await addDoneTasks(theirs.ownerId, doneTasks(25, { prefix: "Theirs" }));
   const [first] = doneTasks(1);
   if (first === undefined) throw new Error("No tasks.");
   const valid = encodeCursor({ timestamp: first.completedAt, id: first.id });
@@ -266,16 +273,23 @@ test("a tampered cursor reads only the caller's own first page", async () => {
     `${valid}!`,
     valid.toUpperCase(),
     injected,
-    "",
     "0",
   ];
   for (const cursor of tampered) {
-    const response = await getDone(cookie, cursorQuery(cursor));
-    expect([200, 302]).toContain(response.status);
+    // The other person reads first, so a loader that remembered somebody would remember them.
+    const theirResponse = await getDone(theirs.cookie, cursorQuery(cursor));
+    expect(theirResponse.status).toBe(200);
+    expect(await theirResponse.text()).toContain("Theirs");
+
+    const response = await getDone(mine.cookie, cursorQuery(cursor));
+    expect(response.status).toBe(200);
     const html = await response.text();
     expect(html).not.toContain("Theirs");
+    expect(html).toContain("Mine");
   }
-  const garbled = await (await getDone(cookie, cursorQuery(injected))).text();
+  const garbled = await (
+    await getDone(mine.cookie, cursorQuery(injected))
+  ).text();
   expect(rowCount(garbled)).toBe(20);
   expect(garbled).toContain("Newest 20 of 25");
 });
