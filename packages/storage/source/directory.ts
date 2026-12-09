@@ -2,6 +2,54 @@ import { DurableObject } from "cloudflare:workers";
 import { applyMigrations } from "./migrations.ts";
 import { directoryMigrations } from "./directory-migrations.ts";
 
+export type AttemptPurpose = "sign-in" | "sign-up" | "add-passkey";
+
+/** What an attempt remembers between `start` and `finish`: every value is a string, and sign-in's is empty. */
+export type AttemptDetails = Record<string, string>;
+
+export type TakenAttempt = {
+  challenge: string;
+  purpose: AttemptPurpose;
+  details: AttemptDetails;
+};
+
+export type AttemptFailure = {
+  error: "attempt_missing" | "attempt_expired" | "rate_limited";
+};
+
+type AttemptRow = {
+  purpose: string;
+  challenge: string;
+  details: string;
+  finish_tries: number;
+  expires_at: number;
+  used_at: number | null;
+};
+
+const attemptLifetimeMilliseconds = 600_000;
+const finishTriesAllowed = 5;
+
+function isPurpose(value: string): value is AttemptPurpose {
+  return value === "sign-in" || value === "sign-up" || value === "add-passkey";
+}
+
+function parseDetails(text: string): AttemptDetails | null {
+  try {
+    const value: unknown = JSON.parse(text);
+    if (typeof value !== "object" || value === null || Array.isArray(value)) {
+      return null;
+    }
+    const details: AttemptDetails = {};
+    for (const [key, entry] of Object.entries(value)) {
+      if (typeof entry !== "string") return null;
+      details[key] = entry;
+    }
+    return details;
+  } catch {
+    return null;
+  }
+}
+
 // Maps sign-in identities to user ids (documentation/decisions/0004-durable-object-per-person.md).
 export class Directory extends DurableObject<unknown> {
   constructor(state: DurableObjectState, environment: unknown) {
@@ -61,5 +109,71 @@ export class Directory extends DurableObject<unknown> {
       );
       return { ok: true as const };
     });
+  }
+
+  createAttempt(input: {
+    provider: string;
+    purpose: AttemptPurpose;
+    challenge: string;
+    details: AttemptDetails;
+  }): { attemptId: string; expiresAt: number } {
+    const attemptId = crypto.randomUUID();
+    const now = Date.now();
+    const expiresAt = now + attemptLifetimeMilliseconds;
+    this.ctx.storage.sql.exec(
+      "INSERT INTO sign_in_attempts (id, provider, purpose, challenge, details, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+      attemptId,
+      input.provider,
+      input.purpose,
+      input.challenge,
+      JSON.stringify(input.details),
+      now,
+      expiresAt,
+    );
+    return { attemptId, expiresAt };
+  }
+
+  /** Every call on a known attempt counts as a `finish` try, even one that fails. */
+  takeAttempt(attemptId: string): TakenAttempt | AttemptFailure {
+    const storage = this.ctx.storage;
+    return storage.transactionSync(() => {
+      const row = storage.sql
+        .exec<AttemptRow>(
+          "SELECT purpose, challenge, details, finish_tries, expires_at, used_at FROM sign_in_attempts WHERE id = ?",
+          attemptId,
+        )
+        .toArray()[0];
+      if (!row) return { error: "attempt_missing" as const };
+      const tries = row.finish_tries + 1;
+      storage.sql.exec(
+        "UPDATE sign_in_attempts SET finish_tries = ? WHERE id = ?",
+        tries,
+        attemptId,
+      );
+      if (row.used_at !== null) return { error: "attempt_missing" as const };
+      if (Date.now() >= row.expires_at) {
+        return { error: "attempt_expired" as const };
+      }
+      if (tries > finishTriesAllowed) return { error: "rate_limited" as const };
+      const details = parseDetails(row.details);
+      if (details === null || !isPurpose(row.purpose)) {
+        storage.sql.exec(
+          "DELETE FROM sign_in_attempts WHERE id = ?",
+          attemptId,
+        );
+        return { error: "attempt_missing" as const };
+      }
+      return { challenge: row.challenge, purpose: row.purpose, details };
+    });
+  }
+
+  /** True only for the call that spent the attempt, so of two racing finishes exactly one wins. */
+  markAttemptUsed(attemptId: string): boolean {
+    const cursor = this.ctx.storage.sql.exec(
+      "UPDATE sign_in_attempts SET used_at = ? WHERE id = ? AND used_at IS NULL",
+      Date.now(),
+      attemptId,
+    );
+    return cursor.rowsWritten > 0;
   }
 }

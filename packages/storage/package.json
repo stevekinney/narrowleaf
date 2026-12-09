@@ -8,7 +8,8 @@
   "exports": {
     "./owner-store": "./source/owner-store.ts",
     "./directory": "./source/directory.ts",
-    "./migrations": "./source/migrations.ts"
+    "./migrations": "./source/migrations.ts",
+    "./session-secret": "./source/session-secret.ts"
   },
   "dependencies": {
     "@narrowleaf/domain": "workspace:*"

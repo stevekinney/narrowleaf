@@ -66,6 +66,8 @@ const thirdPartyNames = {
   Env: true,
   // React Router's `params` (route and error handler arguments)
   params: true,
+  // WebAuthn's `PublicKeyCredentialCreationOptions.pubKeyCredParams`
+  pubKeyCredParams: true,
 };
 
 const nameReplacements = Object.fromEntries(

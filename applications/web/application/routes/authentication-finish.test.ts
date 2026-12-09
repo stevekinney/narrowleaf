@@ -162,8 +162,7 @@ describe("a rejected name", () => {
 });
 
 describe("the route", () => {
-  test("unknown providers and the unregistered passkey provider are 404", async () => {
-    expect((await post("/auth/passkey/finish")).status).toBe(404);
+  test("an unknown provider is 404", async () => {
     expect((await post("/auth/unknown/finish")).status).toBe(404);
   });
 

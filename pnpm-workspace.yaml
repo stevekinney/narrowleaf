@@ -27,6 +27,8 @@ catalog:
   "@fontsource-variable/space-grotesk": 5.3.1
   "@playwright/test": 1.65.2
   "@react-router/dev": 8.5.3
+  "@simplewebauthn/browser": 14.0.0
+  "@simplewebauthn/server": 14.1.0
   "@tailwindcss/vite": 4.3.5
   "@types/node": 24.19.4
   "@types/react": 19.3.3
