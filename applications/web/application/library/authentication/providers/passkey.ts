@@ -10,6 +10,7 @@ import {
 } from "../attempt-cookie.ts";
 import { inviteCodeErrorMessage, inviteCodeMatches } from "../invite-code.ts";
 import { jsonError, jsonFieldErrors } from "../json-response.ts";
+import { passkeyName } from "../passkey-name.ts";
 import {
   registrationOptionsFor,
   toNewPasskey,
@@ -188,7 +189,7 @@ async function finishSignUp(
     newUser: { userId },
     passkey: toNewPasskey({
       registrationInfo,
-      name: "Passkey",
+      name: passkeyName(registrationInfo.aaguid),
       lastUsedAt: Date.now(),
     }),
   };
