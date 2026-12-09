@@ -5,19 +5,26 @@ import { createSignedInPerson } from "../../test-support/signed-in-person.ts";
 
 const origin = "http://example.com";
 
-type Options = { cookie?: string };
+type Options = {
+  cookie?: string;
+  /** Extra headers, such as one that names another person. */
+  headers?: Record<string, string>;
+  /** Extra form fields, such as one that names another person. */
+  fields?: [string, string][];
+};
 
 function post(path: string, fields: [string, string][], options: Options) {
   const headers = new Headers({
     "Content-Type": "application/x-www-form-urlencoded",
     Origin: origin,
+    ...options.headers,
   });
   if (options.cookie !== undefined) headers.set("Cookie", options.cookie);
   return exports.default.fetch(`${origin}${path}`, {
     method: "POST",
     redirect: "manual",
     headers,
-    body: new URLSearchParams(fields),
+    body: new URLSearchParams([...fields, ...(options.fields ?? [])]),
   });
 }
 
@@ -99,9 +106,14 @@ test("a document POST completes the tasks, skips a non-UUID and stays on its own
 
 test("a document POST with no ids changes nothing, and 150 ids complete at most 100", async () => {
   const { cookie, ownerId } = await createSignedInPerson();
+  const [first] = await addTasks(ownerId, 1);
+  const startVersion = await storeFor(ownerId).getVersion();
   const none = await complete("/inbox", [], { cookie });
   expect(none.status).toBe(303);
   expect(none.headers.get("Location")).toBe("/inbox");
+  expect(await storeFor(ownerId).getVersion()).toBe(startVersion);
+  expect([...(await statuses(ownerId)).values()]).toEqual(["inbox"]);
+  expect((await statuses(ownerId)).get(first ?? "")).toBe("inbox");
 
   const ids = await addTasks(ownerId, 150);
   const version = await storeFor(ownerId).getVersion();
@@ -182,4 +194,85 @@ test("someone else's task id is a 404 for a fetcher and skipped for a form, and 
 
   expect((await statuses(owner.ownerId)).get(id)).toBe("inbox");
   expect(await storeFor(owner.ownerId).getVersion()).toBe(version);
+});
+
+/** Ways a request could try to name another person's object. */
+const namings = [
+  {
+    name: "a form field",
+    path: "/inbox",
+    options: (victim: string): Options => ({
+      fields: [
+        ["ownerId", victim],
+        ["userId", victim],
+      ],
+    }),
+  },
+  {
+    name: "a header",
+    path: "/inbox",
+    options: (victim: string): Options => ({
+      headers: { "X-Owner-Id": victim, "Owner-Id": victim },
+    }),
+  },
+  {
+    name: "a query parameter",
+    path: "/inbox",
+    options: (): Options => ({}),
+  },
+];
+
+for (const naming of namings) {
+  for (const kind of ["document", "data"] as const) {
+    test(`naming someone else in ${naming.name} on a ${kind} request completes my task and never touches theirs`, async () => {
+      const me = await createSignedInPerson();
+      const victim = await createSignedInPerson();
+      const [mine] = await addTasks(me.ownerId, 1);
+      const [theirs] = await addTasks(victim.ownerId, 1);
+      if (mine === undefined || theirs === undefined)
+        throw new Error("No task.");
+      const victimVersion = await storeFor(victim.ownerId).getVersion();
+      const query =
+        naming.name === "a query parameter"
+          ? `?ownerId=${victim.ownerId}&userId=${victim.ownerId}`
+          : "";
+      const path =
+        kind === "data" ? `/inbox.data${query}` : `${naming.path}${query}`;
+
+      const response = await complete(path, [mine], {
+        cookie: me.cookie,
+        ...naming.options(victim.ownerId),
+      });
+      expect(response.status).toBe(kind === "data" ? 200 : 303);
+      expect((await statuses(me.ownerId)).get(mine)).toBe("done");
+      expect((await statuses(victim.ownerId)).get(theirs)).toBe("inbox");
+      expect(await storeFor(victim.ownerId).getVersion()).toBe(victimVersion);
+
+      // Asking for their task while naming them is still a 404 or a skip.
+      const reach = await complete(path, [theirs], {
+        cookie: me.cookie,
+        ...naming.options(victim.ownerId),
+      });
+      expect(reach.status).toBe(kind === "data" ? 404 : 303);
+      expect((await statuses(victim.ownerId)).get(theirs)).toBe("inbox");
+      expect(await storeFor(victim.ownerId).getVersion()).toBe(victimVersion);
+    });
+  }
+}
+
+test("a signed-out request is a 401 or a redirect and changes nothing", async () => {
+  const person = await createSignedInPerson();
+  const [id] = await addTasks(person.ownerId, 1);
+  if (id === undefined) throw new Error("No task.");
+  const version = await storeFor(person.ownerId).getVersion();
+  const named: Options = { fields: [["ownerId", person.ownerId]] };
+
+  const data = await complete("/inbox.data", [id], named);
+  expect(data.status).toBe(401);
+  const document = await complete("/inbox", [id], named);
+  expect(document.status).toBe(302);
+  expect(document.headers.get("Location")).toMatch(/^\/sign-in/);
+
+  expect((await statuses(person.ownerId)).get(id)).toBe("inbox");
+  expect(await storeFor(person.ownerId).getVersion()).toBe(version);
 });

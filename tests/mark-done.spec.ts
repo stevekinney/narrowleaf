@@ -129,6 +129,7 @@ test("the last row of a later page sends focus to main and the person back to th
   await page.getByRole("link", { name: "Older tasks" }).click();
   await expect(page).toHaveURL(/\?cursor=/);
   await expect(rows(page)).toHaveCount(5);
+  await expectNoSeriousViolations(page);
   for (let remaining = 5; remaining > 0; remaining -= 1) {
     await rows(page).first().locator("label").click();
     if (remaining > 1) await expect(rows(page)).toHaveCount(remaining - 1);
