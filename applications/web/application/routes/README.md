@@ -19,6 +19,8 @@ flowchart LR
     direction TB
     inbox["/inbox"]
     done["/inbox/done"]
+    clarify["/inbox/:taskId/clarify"]
+    focus["/focus"]
     profile["/profile"]
   end
 
@@ -56,13 +58,15 @@ The profile passkey routes and `/sign-out` sit outside the layout on purpose. Th
 | `/sign-out`                | [`sign-out.tsx`](sign-out.tsx)                             | Either            | `405`                                             | `user.revokeSession`, then `303` to `/sign-in?notice=signed-out`                     | Nothing                                                                                                                |
 | `/inbox`                   | [`inbox.tsx`](inbox.tsx)                                   | Required          | `user.listInbox`, paged by `?cursor=`             | `intent=capture`: `user.captureToInbox`. `intent=complete`: `user.completeTask`      | `CaptureForm`, `InboxTaskList`, `InboxEmptyState`, `InboxPagesNavigation`, `ConnectionBanners`, `ListFilterNavigation` |
 | `/inbox/done`              | [`done.tsx`](done.tsx)                                     | Required          | `user.listDone`, paged by `?cursor=`              | None                                                                                 | `CompletedTaskList`, `DoneEmptyState`, `DonePagesNavigation`, `ListFilterNavigation`                                   |
+| `/inbox/:taskId/clarify`   | [`clarify.tsx`](clarify.tsx)                               | Required          | `user.findOpenCapture`                            | `user.clarifyCapture`, then redirects to the Inbox                                   | `ClarifyForm`                                                                                                          |
+| `/focus`                   | [`focus.tsx`](focus.tsx)                                   | Required          | `user.listFocus`, paged by `?cursor=`             | `intent=complete`: completes the action                                              | `FocusActionList`, `FocusEmptyState`, `FocusPagesNavigation`, `ConnectionBanners`, `ListFilterNavigation`              |
 | `/profile`                 | [`profile.tsx`](profile.tsx)                               | Required          | `user.getProfile`, `user.listPasskeys`            | `intent=rename`: `user.renameProfile`. `intent=remove-passkey`: `user.removePasskey` | `ProfileNameForm`, `PasskeysSection`                                                                                   |
 | `/profile/passkeys/start`  | [`profile-passkey-start.tsx`](profile-passkey-start.tsx)   | Required, as JSON | None                                              | Registration options and an attempt cookie; `401`, `429` as JSON                     | JSON                                                                                                                   |
 | `/profile/passkeys/finish` | [`profile-passkey-finish.tsx`](profile-passkey-finish.tsx) | Required, as JSON | None                                              | Verifies and stores the second passkey; `401`, `409`, `429` as JSON                  | JSON                                                                                                                   |
 | `/development/seed`        | [`development-seed.tsx`](development-seed.tsx)             | Required          | `404` outside a development build; `405`          | `user.seedSampleTasks`                                                               | JSON                                                                                                                   |
 | `*`                        | [`not-found.tsx`](not-found.tsx)                           | Either            | `404`                                             | `404`                                                                                | The root error boundary                                                                                                |
 
-[`signed-in.tsx`](signed-in.tsx) is the layout around `/inbox`, `/inbox/done` and `/profile`. Its loader reads `user.getProfile` and `user.inboxTotal` once, and its component renders the skip link, `SignedInHeader` and `<main>`. The three pages read its data with `useRouteLoaderData("routes/signed-in")`.
+[`signed-in.tsx`](signed-in.tsx) is the layout around `/inbox`, `/inbox/done`, `/inbox/:taskId/clarify`, `/focus` and `/profile`. Its loader reads `user.getProfile` and `user.inboxTotal` once, and its component renders the skip link, `SignedInHeader` and `<main>`. These pages read its data with `useRouteLoaderData("routes/signed-in")`.
 
 ## What runs before every route
 
