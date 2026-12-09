@@ -290,6 +290,7 @@ test.describe("drafts", () => {
     await expect(page.locator("#capture-error")).toHaveText(tooLongText);
     await expect(page.getByText("501 / 500")).toBeVisible();
     await expect(field(page)).toHaveAttribute("aria-invalid", "true");
+    await expectNoSeriousViolations(page);
   });
 
   test("belong to one person on a shared browser", async ({
@@ -325,6 +326,7 @@ test.describe("drafts", () => {
     await page.waitForURL(
       (url) => url.pathname + url.search === "/sign-in?notice=signed-out",
     );
+    await expectNoSeriousViolations(page);
     expect(await draftsIn(page)).toEqual({});
     const unrelated = await page.evaluate(() =>
       localStorage.getItem("narrowleaf:unrelated"),

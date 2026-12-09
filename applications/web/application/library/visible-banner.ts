@@ -1,4 +1,4 @@
-export type BannerKind = "offline" | "session-ended";
+type BannerKind = "offline" | "session-ended";
 
 type ConnectionFlags = { offline: boolean; sessionEnded: boolean };
 
