@@ -54,7 +54,7 @@ export function CaptureForm(properties: CaptureFormProperties) {
         />
         <Button
           type="submit"
-          disabled={pending}
+          disabled={pending || form.blocked}
           className="h-11 shrink-0 rounded-[calc(var(--radius-lg)-4px)] px-5 font-medium"
         >
           {pending ? "Capturing…" : "Capture"}

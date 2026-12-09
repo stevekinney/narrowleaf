@@ -14,6 +14,11 @@ import { useActionData, useFetcher, useNavigate } from "react-router";
 import type { action } from "../routes/inbox.tsx";
 import { captureCounter } from "./capture-counter.ts";
 import {
+  browserStorage,
+  readCaptureDraft,
+  writeCaptureDraft,
+} from "./capture-drafts.ts";
+import {
   capturedAnnouncement,
   emptyMessage,
   failedMessage,
@@ -23,12 +28,13 @@ import {
 import { chooseCaptureMessage } from "./capture/choose-capture-message.ts";
 import { mergeFailedText } from "./capture/merge-failed-text.ts";
 import { nextCaptureId } from "./capture/next-capture-id.ts";
+import { useConnectionState } from "./connection-state.ts";
 import { useAnnounce } from "./status-announcement.tsx";
 
 type CaptureFormParameters = {
   captureId: string;
   onLaterPage: boolean;
-  /** Named by the contract; the drafts the connection banners add are keyed by it. */
+  /** Keys the draft, so each person on a shared device has their own. */
   ownerId: string;
 };
 
@@ -86,13 +92,17 @@ type OutcomeContext = {
   submittedText: string;
   inputRef: RefObject<HTMLInputElement | null>;
   announce: (message: string) => void;
+  /** Makes the saved draft equal the text, or removes it when the text is empty. */
+  saveDraft: (text: string) => void;
+  markSessionEnded: () => void;
 };
 
-function applyFailure({
+/** Puts the failed text back in the field, ahead of anything typed meanwhile, and focuses it. */
+function restoreFailedText({
   fields,
   submittedText,
   inputRef,
-  announce,
+  saveDraft,
 }: OutcomeContext): void {
   // Anything typed while the save was in flight stays, after the text that failed.
   const merged = mergeFailedText(submittedText, fields.text);
@@ -108,13 +118,25 @@ function applyFailure({
     }),
   );
   fields.setValidationMessage(null);
-  fields.setFailed(true);
+  saveDraft(merged);
   inputRef.current?.focus();
-  announce(failedMessage);
+}
+
+function applyFailure(context: OutcomeContext): void {
+  restoreFailedText(context);
+  context.fields.setFailed(true);
+  context.announce(failedMessage);
+}
+
+/** The banner is the message, so there's no `Couldn't save that` and no announcement here. */
+function applySessionEnded(context: OutcomeContext): void {
+  restoreFailedText(context);
+  context.fields.setFailed(false);
+  context.markSessionEnded();
 }
 
 function applySuccess(
-  { fields, announce }: OutcomeContext,
+  { fields, announce, saveDraft }: OutcomeContext,
   title: string,
 ): void {
   fields.setFailedText(null);
@@ -127,6 +149,8 @@ function applySuccess(
       generate: generateId,
     }),
   );
+  // Text typed while the save was in flight stays; an empty field removes the draft.
+  saveDraft(fields.text);
   announce(capturedAnnouncement(title));
 }
 
@@ -144,6 +168,10 @@ function useCaptureOutcome(inputs: OutcomeInputs): void {
       if (onLaterPage) void navigate("/inbox");
       return;
     }
+    if ("error" in result && result.error === "session-ended") {
+      applySessionEnded(inputs);
+      return;
+    }
     applyFailure(inputs);
   }, [result]);
 }
@@ -153,7 +181,8 @@ type SubmitContext = {
   inputRef: RefObject<HTMLInputElement | null>;
   submittedText: RefObject<string>;
   announce: (message: string) => void;
-  pending: boolean;
+  /** Saving is on hold: a capture is in flight, or the browser is offline or signed out. */
+  held: boolean;
 };
 
 /**
@@ -162,9 +191,9 @@ type SubmitContext = {
  */
 function submitCapture(
   event: SubmitEvent<HTMLFormElement>,
-  { fields, inputRef, submittedText, announce, pending }: SubmitContext,
+  { fields, inputRef, submittedText, announce, held }: SubmitContext,
 ): void {
-  if (pending) {
+  if (held) {
     event.preventDefault();
     return;
   }
@@ -189,9 +218,11 @@ function submitCapture(
 function changeCaptureText(
   event: ChangeEvent<HTMLInputElement>,
   fields: Fields,
+  saveDraft: (text: string) => void,
 ): void {
   const value = event.currentTarget.value;
   fields.setText(value);
+  saveDraft(value);
   fields.setValidationMessage(null);
   fields.setCaptureId((currentId) =>
     nextCaptureId({
@@ -212,9 +243,30 @@ function useHydrated(): boolean {
   return hydrated;
 }
 
+/**
+ * The draft is written on every change and restored once on mount, when the field is empty
+ * (a form returned by the server with text in it wins). It's the browser's storage, so it's
+ * only touched in handlers and effects: the server render never reads it.
+ */
+function useCaptureDraft(ownerId: string, fields: Fields) {
+  const saveDraft = (text: string) => {
+    const storage = browserStorage();
+    if (storage !== null) writeCaptureDraft(storage, ownerId, text);
+  };
+  useEffect(() => {
+    if (fields.text !== "") return;
+    const storage = browserStorage();
+    if (storage === null) return;
+    const draft = readCaptureDraft(storage, ownerId);
+    if (draft !== "") fields.setText(draft);
+  }, []);
+  return saveDraft;
+}
+
 export function useCaptureForm({
   captureId: loaderId,
   onLaterPage,
+  ownerId,
 }: CaptureFormParameters) {
   const fetcher = useFetcher<typeof action>({ key: "capture" });
   const starting = startingState(useActionData<typeof action>());
@@ -223,7 +275,10 @@ export function useCaptureForm({
   const submittedText = useRef("");
   const announce = useAnnounce();
   const hydrated = useHydrated();
+  const saveDraft = useCaptureDraft(ownerId, fields);
+  const { offline, sessionEnded, markSessionEnded } = useConnectionState();
   const pending = fetcher.state !== "idle";
+  const blocked = offline || sessionEnded;
   const [autoFocus] = useState(
     starting.validationMessage !== null || starting.failed,
   );
@@ -234,6 +289,8 @@ export function useCaptureForm({
     submittedText: submittedText.current,
     inputRef,
     announce,
+    saveDraft,
+    markSessionEnded,
   });
   const length = graphemeLength(fields.text);
   const { showCounter, overLimit } = captureCounter(length);
@@ -247,6 +304,7 @@ export function useCaptureForm({
     text: fields.text,
     captureId: fields.captureId,
     pending,
+    blocked,
     message,
     invalid,
     length,
@@ -256,7 +314,7 @@ export function useCaptureForm({
     autoFocus,
     inputRef,
     onChange: (event: ChangeEvent<HTMLInputElement>) => {
-      changeCaptureText(event, fields);
+      changeCaptureText(event, fields, saveDraft);
     },
     onSubmit: (event: SubmitEvent<HTMLFormElement>) => {
       submitCapture(event, {
@@ -264,7 +322,7 @@ export function useCaptureForm({
         inputRef,
         submittedText,
         announce,
-        pending,
+        held: pending || blocked,
       });
     },
   };
