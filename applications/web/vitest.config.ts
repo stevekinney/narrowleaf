@@ -33,6 +33,7 @@ export default defineProject({
           enabled: true,
           include: [
             "@narrowleaf/components > @base-ui/react/menu",
+            "@simplewebauthn/server",
             "react-router",
           ],
         },
