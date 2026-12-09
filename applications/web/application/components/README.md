@@ -33,12 +33,12 @@ flowchart LR
     InboxPagesNavigation
     ListFilterNavigation
     CompletedTaskList
+    DoneEmptyState
+    DonePagesNavigation
     ClarifyForm
     FocusActionList --> CompletableTaskRow
     FocusEmptyState
     FocusPagesNavigation
-    DoneEmptyState
-    DonePagesNavigation
     ProfileNameForm
     PasskeysSection --> AddPasskey
     AuthenticationPage
@@ -61,7 +61,7 @@ flowchart LR
   signedIn --> SignedInHeader
   inbox --> CaptureForm & ConnectionBanners & InboxTaskList & InboxEmptyState & InboxPagesNavigation & ListFilterNavigation
   done --> CompletedTaskList & DoneEmptyState & DonePagesNavigation & ListFilterNavigation
-  clarify --> ClarifyForm
+  clarify --> ClarifyForm & ConnectionBanners
   focus --> FocusActionList & FocusEmptyState & FocusPagesNavigation & ConnectionBanners & ListFilterNavigation
   profile --> ProfileNameForm & PasskeysSection
   signIn --> AuthenticationPage & PasskeySignIn
@@ -82,11 +82,11 @@ Each file exports one component of the same name in PascalCase. "Used by" is the
 
 ### The signed-in shell
 
-| Component                                            | What it is                                                                                                            | Used by            |
-| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------ |
-| [`SignedInHeader`](signed-in-header.tsx)             | The brand, the list filters and the account menu. The lists wrap under the other two on a phone.                      | `signed-in` layout |
-| [`AccountMenu`](account-menu.tsx)                    | Profile and Sign out. Sign out is a native form post that also clears this device's drafts. Needs JavaScript to open. | `SignedInHeader`   |
-| [`ListFilterNavigation`](list-filter-navigation.tsx) | To do and Done as two links to two pages, not a toggle.                                                               | `inbox`, `done`    |
+| Component                                            | What it is                                                                                                            | Used by                  |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| [`SignedInHeader`](signed-in-header.tsx)             | The brand, the list filters and the account menu. The lists wrap under the other two on a phone.                      | `signed-in` layout       |
+| [`AccountMenu`](account-menu.tsx)                    | Profile and Sign out. Sign out is a native form post that also clears this device's drafts. Needs JavaScript to open. | `SignedInHeader`         |
+| [`ListFilterNavigation`](list-filter-navigation.tsx) | To do and Done as two links to two pages, not a toggle.                                                               | `inbox`, `done`, `focus` |
 
 ### Inbox
 
@@ -109,14 +109,14 @@ Each file exports one component of the same name in PascalCase. "Used by" is the
 | [`DoneEmptyState`](done-empty-state.tsx)           | What Done says when nothing is finished.       | `done`  |
 | [`DonePagesNavigation`](done-pages-navigation.tsx) | Plain links to `?cursor=` pages.               | `done`  |
 
-### Clarify and Focus
+### Focus and Clarify
 
-| Component                                            | What it is                                                                     | Used by   |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------ | --------- |
-| [`ClarifyForm`](clarify-form.tsx)                    | The next-action field with `Save next action` and `Cancel`; a plain form post. | `clarify` |
-| [`FocusActionList`](focus-action-list.tsx)           | The next actions to do now, with the same completable rows as the Inbox.       | `focus`   |
-| [`FocusEmptyState`](focus-empty-state.tsx)           | What Focus says when there are no next actions.                                | `focus`   |
-| [`FocusPagesNavigation`](focus-pages-navigation.tsx) | Plain links to `?cursor=` pages.                                               | `focus`   |
+| Component                                            | What it is                                                                                                      | Used by   |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | --------- |
+| [`ClarifyForm`](clarify-form.tsx)                    | The next-action field, Save and Cancel. A failed save puts the wording back and offers Try again.               | `clarify` |
+| [`FocusActionList`](focus-action-list.tsx)           | One bordered list inside the form that completes actions without JavaScript: the Inbox's list for next actions. | `focus`   |
+| [`FocusEmptyState`](focus-empty-state.tsx)           | What Focus says when there are no next actions, with a way back to the Inbox.                                   | `focus`   |
+| [`FocusPagesNavigation`](focus-pages-navigation.tsx) | Plain links to `?cursor=` pages.                                                                                | `focus`   |
 
 ### Profile
 
