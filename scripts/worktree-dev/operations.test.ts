@@ -302,6 +302,29 @@ describe("stopOperation", () => {
   });
 });
 
+describe("stop and start share the checkout's lock", () => {
+  it("a start during a stop waits, then adds its task after the old one is gone", async () => {
+    const world = fakeWorld({ tasks: [task(5, mine)] });
+    const [stopped, started] = await Promise.all([
+      stopOperation(identity, world.dependencies),
+      startOperation(identity, {
+        wait: false,
+        dependencies: world.dependencies,
+      }),
+    ]);
+    expect(stopped).toMatchObject({ exitCode: 0 });
+    expect(stopped.message).toContain("Stopped task 5");
+    expect(started.message).toContain("Started task");
+    const verbs = world.commands.map(
+      ([, verb, id]) => `${verb ?? ""}:${id ?? ""}`,
+    );
+    const removed = verbs.indexOf("remove:5");
+    const added = verbs.findIndex((entry) => entry.startsWith("add"));
+    expect(removed).toBeGreaterThanOrEqual(0);
+    expect(added).toBeGreaterThan(removed);
+  });
+});
+
 describe("stopOperation when lsof can't answer", () => {
   it("fails instead of claiming there is nothing to stop", async () => {
     const world = fakeWorld({

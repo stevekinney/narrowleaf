@@ -191,16 +191,9 @@ export async function startOperation(
   const locked = await withCheckoutLock(
     identity,
     async () => await findOrAddTask(identity, dependencies),
-    dependencies.lockDirectory === undefined
-      ? {}
-      : { directory: dependencies.lockDirectory },
+    lockOptions(dependencies),
   );
-  if (!locked.acquired) {
-    return {
-      exitCode: 1,
-      message: "Another start of this checkout is still running; try again.",
-    };
-  }
+  if (!locked.acquired) return { exitCode: 1, message: busyMessage };
   const { value } = locked;
   if ("outcome" in value) return value.outcome;
   if (options.wait) {
@@ -368,6 +361,29 @@ async function clearLeftovers(
 export async function stopOperation(
   identity: CheckoutIdentity,
   dependencies: Dependencies = defaultDependencies,
+): Promise<Outcome> {
+  // The whole stop holds the lock `start` takes, so a start can't add a task between the old
+  // task ending and the leftovers being cleared.
+  const locked = await withCheckoutLock(
+    identity,
+    async () => await stopWhileLocked(identity, dependencies),
+    lockOptions(dependencies),
+  );
+  return locked.acquired ? locked.value : { exitCode: 1, message: busyMessage };
+}
+
+const busyMessage =
+  "Another start or stop of this checkout is still running; try again.";
+
+function lockOptions(dependencies: Dependencies) {
+  return dependencies.lockDirectory === undefined
+    ? {}
+    : { directory: dependencies.lockDirectory };
+}
+
+async function stopWhileLocked(
+  identity: CheckoutIdentity,
+  dependencies: Dependencies,
 ): Promise<Outcome> {
   const status = await observeCheckout(identity, dependencies);
   // With Pueue not running there is no task, so only the route and the port are checked.
