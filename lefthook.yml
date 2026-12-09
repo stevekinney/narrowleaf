@@ -1,5 +1,5 @@
 # Git hooks, installed by `pnpm install` through the `prepare` script.
-# See documentation/decisions/0014-lefthook-runs-checks-before-every-commit.md.
+# See “0014 Lefthook runs checks before every commit”.
 # Jobs run in order: names first, then ESLint's fixes, then Prettier formats the result.
 pre-commit:
   jobs:

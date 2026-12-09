@@ -19,8 +19,8 @@ You pass an issue only when both of these are true:
 ## Read first
 
 - `documentation/definition-of-ready.md`, and `documentation/linear-templates.md` for the expected sections.
-- `CLAUDE.md`, and every decision record in `documentation/decisions/` whose "Where it applies" touches the issue.
-- Every path listed under "Groomed against". Check that each one exists and says what the issue assumes.
+- `CLAUDE.md` and the applicable vault decisions in the caller’s packet. If the vault is readable, use “Architecture decision records” to find other decisions whose “Where it applies” touches the issue. Ask the caller for any relevant text you cannot read.
+- Every repository path listed under "Groomed against". Check that each one exists and says what the issue assumes.
 - The project's contract and every record the caller names. Shared names, cross-cutting answers and library behaviour are settled there; cite them instead of asking.
 - The screenshots, if the caller saved them under `tmp/` and gave you the paths.
 

@@ -1,104 +1,64 @@
 ---
 name: obsidian-vault
-description: Use when the owner says "put this in my second brain", or asks to write, find, read, file, move, rename or delete a note in the Narrowleaf Obsidian vault. Covers where the vault is, the frontmatter every note carries, the +index.md file in every folder, quick capture to Inbox, and doing every file operation through the Obsidian CLI. Not for decision records, which stay in documentation/decisions/.
+description: Use to find, read, write, move, or delete Narrowleaf vault notes, including architecture decisions and retrospectives.
 ---
 
-# Obsidian vault
+# Narrowleaf vault
 
-"My second brain" means the Narrowleaf Obsidian vault. Its path is in `CLAUDE.local.md` at the repository root, which isn't in Git. Read that file directly: Codex doesn't load it, and a worktree doesn't have it. If it's missing, read it from the main worktree (the first entry in `git worktree list`). If there's still no path, ask the owner for it.
-
-Every command takes the vault by name: `obsidian vault=Narrowleaf <command> …`.
+Read the vault name and path from the main checkout's untracked `CLAUDE.local.md` when the worktree lacks it. Find that checkout with `git worktree list`. Confirm the registered path with `obsidian vault=Narrowleaf vault info=path` before making changes. The CLI can print `Vault not found.` and still exit zero.
 
 ## Gotchas
 
-- **An unknown vault fails quietly.** The CLI prints `Vault not found.` and still exits 0. Run `obsidian vault=Narrowleaf vault info=path` once per session and check that it matches the path in `CLAUDE.local.md`. If it prints `Vault not found.`, Obsidian isn't running or hasn't opened the vault yet. Ask the owner to open it. Don't fall back to writing files on disk.
-- **Read the help before you move, rename or delete.** Run `obsidian help move`, `obsidian help rename` or `obsidian help delete` first, every time. The CLI changes, so trust that output over this file.
-- **Never use `mv`, `rm`, `git mv` or Finder in the vault.** Use `obsidian move`, `obsidian rename` and `obsidian delete`, so Obsidian rewrites links and keeps file history. `delete` sends the note to Obsidian's trash. Never pass `permanent` unless the owner asks for it in so many words.
-- **Every folder has its own `+index.md`.** Always use `path=` for an index, never `file=`, and link one with its path: `[[Research/+index|Research]]`. Every other note name has to be unique across the vault, because links use the bare name.
-- **`file=` resolves the way a wikilink does, and `path=` is exact.** Use `path=` for anything you're about to change.
-- **A dialog in Obsidian hangs the CLI.** A rename or move waits forever if Obsidian asks "Update links?". This vault sets `alwaysUpdateLinks` to avoid that, so check `obsidian vault=Narrowleaf eval code="app.vault.getConfig('alwaysUpdateLinks')"` returns `true` before a move or rename. Wrap CLI calls in `timeout 30`. If one hangs anyway, read the dialog with `dev:dom selector=".modal" text` and tell the owner what it says.
-- **Content values use `\n` for newlines.** For a long note, create it with the frontmatter only, then build the body with `append`, or write the file with your file tools. Creating and editing note text is fine either way. Only moves, renames and deletes have to go through the CLI. The CLI turns every `\n` into a newline, so text that has to keep a literal backslash-n has to be written with file tools.
+- Target every command with `vault=Narrowleaf`. Use the exact vault-relative `path=` with its extension for reads and writes.
+- Read `obsidian help <command>` before a move, rename or delete. Use those Obsidian commands so link updates and Trash work. Verify `app.vault.getConfig("alwaysUpdateLinks")` through Obsidian before moving or renaming. Bound calls with `timeout 30`.
+- Check backlinks before deleting. Update affected links in scope. Use Obsidian's recoverable Trash and verify the result.
+- For note text, create the file exclusively or use `obsidian create` without overwrite. Direct edits are fine for existing text. The CLI interprets literal backslash-n as a line break, so use file tools when content must preserve it.
+- Use the full vault-relative path when linking a folder index, such as `[[Research/+index|Research]]`. Use the root `Decisions.base` and `Retrospectives.base` for those folders. Give all other notes unique, readable titles and use bare wikilinks.
 
-## Frontmatter
+## Find and write notes
 
-Every Markdown file in the vault opens with exactly these four properties, in this order:
+Start with the vault's `+index.md` and the likely folder index. Search with `obsidian vault=Narrowleaf search:context query="<words>" limit=10`. Follow `links` or `backlinks` as needed. A note that already covers the subject is the place to update it.
+
+| Folder            | Holds                                         | Default type |
+| ----------------- | --------------------------------------------- | ------------ |
+| `Decisions/`      | Numbered architecture decisions               | `reference`  |
+| `Retrospectives/` | Workflow retrospectives and evidence          | `reference`  |
+| `Reference/`      | Settings, commands and other facts to look up | `reference`  |
+| `Research/`       | Spikes, comparisons and findings              | `research`   |
+| `Grand Plans/`    | Unpolished plans and early project ideas      | `note`       |
+
+Use `Reference/` for project notes without a more specific home. Keep folders at most two levels deep. Use readable filenames without date prefixes.
+
+Each Markdown file starts with the following properties in this order:
 
 ```yaml
 ---
-description: One sentence saying what this note is for, written for the index.
-created: 2026-12-08T14:05:00-08:00
-modified: 2026-12-08T14:05:00-08:00
-type: research
+description: One sentence saying what the note is for.
+created: 2026-12-09T05:30:00-06:00
+modified: 2026-12-09T05:30:00-06:00
+type: reference
 ---
 ```
 
-- `description` is the line the folder's `+index.md` shows. Write it so someone scanning the index knows whether to open the note. Keep it to one sentence, with no trailing link.
-- `created` and `modified` are local date-times with an offset, stored as text. Obsidian's `datetime` type can't hold an offset, so never pass `type=datetime`. Set them with `property:set name=modified value="$(scripts/timestamp.sh)"`. Set `created` once. Set `modified` on every change to the note, including a move or rename.
-- `type` is one of `note`, `research`, `meeting`, `reference` or `index`. A template carries the type of the notes it makes.
-- Don't add any other property unless the owner asks for one.
+Use a local timestamp with an offset from `scripts/timestamp.sh` in this skill directory. Store timestamps as text. The supported types are `note`, `research`, `reference` and `index`. Keep `created` when editing and update `modified` on each edit, move or rename.
 
-## Layout
+## Architecture decisions
 
-| Folder         | Holds                                                              | Default `type`   |
-| -------------- | ------------------------------------------------------------------ | ---------------- |
-| `Inbox/`       | Anything captured before it has a home                             | any              |
-| `Notes/`       | Working notes and ideas                                            | `note`           |
-| `Research/`    | Spikes, comparisons and findings, with their sources               | `research`       |
-| `Meetings/`    | Conversations and the decisions or actions from them               | `meeting`        |
-| `Reference/`   | Facts to look up later: settings, commands, how-tos                | `reference`      |
-| `Screenshots/` | Issue screenshots, videos and their gallery notes, named `NL-12 …` | `reference`      |
-| `Templates/`   | One template per type, used by `create template=`                  | the one it makes |
+Open `Decisions/Architecture decision records.md` before planning or scoping and read the records whose “Where it applies” covers the work. Use “Decision record format” to draft a new decision. Keep the number in the title, check for collisions against a fresh folder listing immediately before saving, and add the properties in “Decision record format”: `id` as text, `status`, `decided-on`, `supercedes` and `superceded-by`. The Base lists numbered records from their metadata. Preserve the record's number when correcting its links or paths. Supersede an accepted choice with a new record once the owner accepts it.
 
-Folders go at most two levels deep. File names are readable titles, such as `Passkey sign-in research.md`. Don't use kebab-case or date prefixes. The vault root also holds `+index.md`, `Home.base` (a dashboard) and `CLAUDE.md`.
+Cite the decision title or number outside the vault. Include relevant excerpts in a reviewer context packet when the reviewer cannot access the vault. Keep private paths and excerpts out of published issue descriptions.
 
-## Write
+## Retrospectives
 
-1. **Search before you write.** Run `obsidian vault=Narrowleaf search query="<key words>" limit=10` and read the indexes of the likely folders. If a note already covers the subject, update it and bump its `modified`. Don't create a duplicate.
-2. **Pick the folder.** If it's obvious, use it. If not, use `Inbox/`. Capture never waits on a filing decision.
-3. **Create the note** from its type's template, then fill in the frontmatter and the body:
+Set `held-on` to the date of the retrospective and `scope` to the work it covers. List decision wikilinks in `decisions` and links to tracked work in `follow-ups`. Leave `review-on` blank until there is an agreed checkpoint. The root Base lists notes that have a `held-on` date.
 
-   ```sh
-   obsidian vault=Narrowleaf create path="Research/Passkey sign-in research.md" template=research
-   ```
+## Rebuild indexes
 
-   The template fills in both timestamps. Set the `description` with `property:set`, which quotes it when it needs quoting. Then append the body.
-
-4. **Link it.** Add `[[wikilinks]]` to the related notes you found in step 1. When it makes sense, add a link back from them too, and bump their `modified`.
-5. **Rebuild the index** of the folder you wrote to (see [Indexes](#indexes)).
-6. **Report** the note's path and its description.
-
-## Find and read
-
-Go from cheapest to most expensive, and stop when you have the note:
-
-1. Read `+index.md` at the root, then the index of the likely folder: `obsidian vault=Narrowleaf read path="Research/+index.md"`.
-2. Search the text: `obsidian vault=Narrowleaf search:context query="<words>" limit=10`.
-3. Follow the graph: `backlinks`, `links`, and `base:query path=Home.base view="Recently modified"`.
-4. Read the note itself with `read path=…`.
-
-## Move, rename and delete
-
-1. Run `obsidian help <command>` and read it.
-2. Run the command with `path=`, for example `obsidian vault=Narrowleaf move path="Inbox/Passkey notes.md" to="Research/"`.
-3. After a move or rename, bump the note's `modified`. Then run `obsidian vault=Narrowleaf unresolved` and fix any link it lists that you caused.
-4. Rebuild the index of every folder that gained or lost a file: both of them, for a move.
-5. Before a delete, run `backlinks path=…`. If anything links to the note, tell the owner what links to it and ask first.
-
-**Filing the Inbox:** for each note in `Inbox/`, pick its folder and `type`, move it there, and then rebuild the indexes of `Inbox/` and of each folder that got a note.
-
-## Indexes
-
-Every folder except `Templates/` has a `+index.md`. It lists the folder's subfolders and then its notes, each with its description. Never edit an index by hand. Regenerate it with:
+After creating, moving or retiring notes, regenerate the Markdown indexes of the affected folders and their parent when its folder list changes. `Decisions/` and `Retrospectives/` use their respective Bases in place of Markdown indexes.
 
 ```sh
 .agents/skills/obsidian-vault/scripts/build-index.sh Narrowleaf "Research"
-.agents/skills/obsidian-vault/scripts/build-index.sh Narrowleaf ""   # the vault root
+.agents/skills/obsidian-vault/scripts/build-index.sh Narrowleaf ""
 ```
 
-The script runs inside Obsidian through `obsidian eval`. It reads each note's `description` from Obsidian's metadata cache and writes the index. It keeps the index's `created`, and it bumps `modified` only when the listing has changed. It skips the index itself, `Templates/`, attachments and anything that isn't Markdown. It prints every note that has no `description`. Fix those notes, then run it again.
-
-When a folder's own description would change, edit the `description` in that folder's `+index.md`, then rebuild its parent's index.
-
-## Bases dashboard
-
-`Home.base` at the root has the views `Inbox`, `Recently modified` and `By type`. It reads the frontmatter, so it stays correct as long as the frontmatter does. Don't list it in the indexes.
+The script reads descriptions from Obsidian's metadata cache and lists any missing description. Fix those notes and retry. Read the note and index back, and check `obsidian vault=Narrowleaf unresolved verbose format=json` for links affected by the change.

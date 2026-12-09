@@ -54,6 +54,7 @@ As someone who …, I can … so that ….
 - Unmerged work relied on: none
 - Junior engineer:
 - Paths:
+- Decisions: none | <record number and vault revision timestamp>
 - Created by blockers:
 ```
 
@@ -77,6 +78,7 @@ One sentence.
 - Unmerged work relied on: none
 - Fast path:
 - Paths:
+- Decisions: none | <record number and vault revision timestamp>
 ```
 
 ## Project template

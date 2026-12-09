@@ -1,5 +1,5 @@
 // Fails when a tracked file or directory name breaks
-// documentation/decisions/0011-kebab-case-names-and-full-words.md.
+// “0011 Kebab case names and full words”.
 import { execFileSync } from "node:child_process";
 import { problemsWithPath } from "../linting/naming-rules.ts";
 

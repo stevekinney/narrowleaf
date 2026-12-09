@@ -1,4 +1,4 @@
-// Text rules from documentation/decisions/0015-task-list-contract.md.
+// Text rules from “0015 Task list contract”.
 const segmenter = new Intl.Segmenter("en", { granularity: "grapheme" });
 
 export type NormalizedText =

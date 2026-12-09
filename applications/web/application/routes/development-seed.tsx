@@ -6,7 +6,7 @@ import { notFound } from "../library/responses.ts";
 import { sampleTaskTitles } from "../library/sample-task-titles.ts";
 
 // Development only: adds the sample tasks to the signed-in person's Inbox
-// (documentation/decisions/0007-development-user.md).
+// (“0007 Development user”).
 export async function action({ request, context }: Route.ActionArgs) {
   if (!import.meta.env.DEV) throw notFound(context);
   const { ownerId, ownerStore } = requireOwner(context, request);

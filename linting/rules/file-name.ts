@@ -1,5 +1,5 @@
 // Reports a linted file whose path breaks
-// documentation/decisions/0011-kebab-case-names-and-full-words.md, so editors flag it as soon as it's opened.
+// “0011 Kebab case names and full words”, so editors flag it as soon as it's opened.
 // scripts/check-names.ts applies the same rules to every tracked path, including ones ESLint never sees.
 import path from "node:path";
 import type { Rule } from "eslint";

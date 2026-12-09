@@ -1,6 +1,6 @@
 // Lint rules for this repository. The limits come from
-// documentation/decisions/0012-lint-limits-for-readable-code.md and the naming rules from
-// documentation/decisions/0011-kebab-case-names-and-full-words.md. Change a limit by changing its record.
+// “0012 Lint limits for readable code” and the naming rules from
+// “0011 Kebab case names and full words”. Change a limit by changing its record.
 import javascript from "@eslint/js";
 import eslintComments from "@eslint-community/eslint-plugin-eslint-comments";
 import { defineConfig, globalIgnores } from "eslint/config";
@@ -210,10 +210,11 @@ export default defineConfig(
     },
   },
   {
-    // Third-party option names: Playwright's testDir and webServer.env, and the Vitest plugin's wrangler.configPath.
+    // Third-party option names from Playwright configuration and the Vitest plugin.
     files: [
       "eslint.config.ts",
       "playwright.config.ts",
+      "scripts/mark-done-review.config.ts",
       "applications/web/vitest.config.ts",
       "packages/components/vitest.config.ts",
       "packages/domain/vitest.config.ts",
@@ -230,6 +231,7 @@ export default defineConfig(
           allowList: {
             ...thirdPartyNames,
             testDir: true,
+            outputDir: true,
             env: true,
             configPath: true,
           },

@@ -4,7 +4,7 @@ import { redirect } from "react-router";
 import type { SignInProvider, VerifiedIdentity } from "../provider.ts";
 
 // Local development only, and exempt from the sign-in rate limiter
-// (documentation/decisions/0007-development-user.md, 0016).
+// (“0007 Development user”, 0016).
 const signInPath = "/sign-in/development";
 const typedNameGraphemes = 200;
 

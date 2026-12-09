@@ -1,6 +1,6 @@
 // Fails a file with more than `max` lines of code, not counting blank lines and comments.
 // The core max-lines rule warns at 400; this rule is the 600-line error from
-// documentation/decisions/0012-lint-limits-for-readable-code.md. ESLint gives one rule one severity,
+// “0012 Lint limits for readable code”. ESLint gives one rule one severity,
 // so the two limits need two rules.
 import type { Rule } from "eslint";
 
