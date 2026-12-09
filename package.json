@@ -23,7 +23,8 @@
     "test": "vitest run",
     "test:end-to-end": "playwright test",
     "classify-issue-size": "node scripts/classify-issue-size.ts",
-    "probe-issue-size": "node scripts/probe-issue-size.ts"
+    "probe-issue-size": "node scripts/probe-issue-size.ts",
+    "update-passkey-names": "node scripts/update-passkey-names.ts"
   },
   "devDependencies": {
     "@axe-core/playwright": "catalog:",
