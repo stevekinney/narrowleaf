@@ -2,7 +2,11 @@ import type { RouterContextProvider } from "react-router";
 import { cloudflareContext, requestIdContext } from "../context.ts";
 import { callDurableObject } from "../durable-object-call.ts";
 import { safeReturnPath } from "../return-path.ts";
-import { serializeSessionCookie, uuidPattern } from "../session-cookie.ts";
+import {
+  clearAdoptionPausedCookie,
+  serializeSessionCookie,
+  uuidPattern,
+} from "../session-cookie.ts";
 import type { VerifiedIdentity } from "./provider.ts";
 
 // Only this file and library/middleware/session.ts call `getByName`
@@ -65,12 +69,22 @@ export async function findOrCreateUser(
 
 type SignInOptions = { request: Request; returnPath: string | null };
 
+/** A successful sign-in ends the pause that signing out sets (documentation/decisions/0007-development-user.md). */
+function resumeAdoptionCookies(): string[] {
+  return import.meta.env.DEV ? [clearAdoptionPausedCookie()] : [];
+}
+
 export async function completeSignIn(
   identity: VerifiedIdentity,
   context: Readonly<RouterContextProvider>,
   { request, returnPath }: SignInOptions,
 ): Promise<
-  | { ownerId: string; setCookie: string; redirectTo: string }
+  | {
+      ownerId: string;
+      setCookie: string;
+      extraSetCookies: string[];
+      redirectTo: string;
+    }
   | { error: "unknown_credential" }
 > {
   const { environment } = context.get(cloudflareContext);
@@ -88,6 +102,7 @@ export async function completeSignIn(
       { userId: found.userId, ...session },
       request.url,
     ),
+    extraSetCookies: resumeAdoptionCookies(),
     redirectTo: safeReturnPath(returnPath, request.url),
   };
 }

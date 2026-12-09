@@ -14,9 +14,12 @@ export type VerifiedIdentity = {
 // `finish` is a failure, and the route sends it unchanged.
 export type SignInProvider = {
   name: string;
-  start(request: Request, context: RouterContextProvider): Promise<Response>;
+  start(
+    request: Request,
+    context: Readonly<RouterContextProvider>,
+  ): Promise<Response>;
   finish(
     request: Request,
-    context: RouterContextProvider,
+    context: Readonly<RouterContextProvider>,
   ): Promise<VerifiedIdentity | Response>;
 };

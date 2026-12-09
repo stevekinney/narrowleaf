@@ -141,6 +141,25 @@ export class OwnerStore extends DurableObject<unknown> {
     });
   }
 
+  /** Development only: the caller passes a constant list, so titles aren't normalized here. */
+  seedSampleTasks(titles: readonly string[]): number {
+    const storage = this.ctx.storage;
+    storage.transactionSync(() => {
+      const now = Date.now();
+      const version = this.bumpVersion();
+      titles.forEach((title, index) => {
+        storage.sql.exec(
+          "INSERT INTO tasks (id, title, status, created_at, completed_at, version) VALUES (?, ?, 'inbox', ?, NULL, ?)",
+          crypto.randomUUID(),
+          title,
+          now - index * 60_000,
+          version,
+        );
+      });
+    });
+    return titles.length;
+  }
+
   getVersion(): number {
     return this.ctx.storage.sql
       .exec<{ version: number }>("SELECT version FROM metadata WHERE id = 1")
@@ -165,9 +184,10 @@ export class OwnerStore extends DurableObject<unknown> {
 
   // Every write method calls this once, inside its own transactionSync
   // (documentation/decisions/0018-change-versions-before-sync.md).
-  private bumpVersion(): void {
+  private bumpVersion(): number {
     this.ctx.storage.sql.exec(
       "UPDATE metadata SET version = version + 1 WHERE id = 1",
     );
+    return this.getVersion();
   }
 }

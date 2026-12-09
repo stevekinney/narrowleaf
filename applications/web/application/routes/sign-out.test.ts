@@ -5,6 +5,10 @@ import { createSignedInPerson } from "../../test-support/signed-in-person.ts";
 
 const clearing =
   "__Host-session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0; Secure";
+const sessionCookies = (response: Response) =>
+  response.headers
+    .getSetCookie()
+    .filter((cookie) => cookie.startsWith("__Host-session="));
 
 function signOut(cookie?: string, origin = "http://example.com") {
   return exports.default.fetch("http://example.com/sign-out", {
@@ -20,7 +24,7 @@ function signOut(cookie?: string, origin = "http://example.com") {
 function expectSignedOutResponse(response: Response) {
   expect(response.status).toBe(303);
   expect(response.headers.get("Location")).toBe("/sign-in?notice=signed-out");
-  expect(response.headers.getSetCookie()).toEqual([clearing]);
+  expect(sessionCookies(response)).toEqual([clearing]);
 }
 
 test("signing out revokes the session and clears the cookie", async () => {
@@ -54,7 +58,22 @@ test("signing out with no cookie is the same 303", async () => {
 });
 
 test("a malformed session cookie gets exactly one clearing Set-Cookie", async () => {
-  expectSignedOutResponse(await signOut("__Host-session=nonsense"));
+  const response = await signOut("__Host-session=nonsense");
+  expectSignedOutResponse(response);
+  // The session cookie's clearing, plus the development pause cookie.
+  expect(response.headers.getSetCookie()).toHaveLength(2);
+});
+
+test("signing out pauses development adoption with a session cookie", async () => {
+  const { cookie } = await createSignedInPerson();
+  const response = await signOut(cookie);
+  const paused = response.headers
+    .getSetCookie()
+    .find((entry) => entry.startsWith("development-adoption-paused=1"));
+  expect(paused).toBe(
+    "development-adoption-paused=1; HttpOnly; SameSite=Lax; Path=/",
+  );
+  expect(paused).not.toMatch(/Max-Age|Expires|Secure/);
 });
 
 test("GET is 405 and allows POST", async () => {

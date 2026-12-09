@@ -1,6 +1,6 @@
 import { runInDurableObject } from "cloudflare:test";
 import { env as environment } from "cloudflare:workers";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import {
   developmentIdentity,
   testContext,
@@ -174,6 +174,24 @@ describe("completeSignIn", () => {
         parsed?.secret ?? "",
       ),
     ).toBe(true);
+  });
+
+  test("clears the adoption pause in development builds only", async () => {
+    const clearsPause = [
+      "development-adoption-paused=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0",
+    ];
+    const signIn = () =>
+      completeSignIn(developmentIdentity(), testContext(), {
+        request,
+        returnPath: null,
+      });
+    expect(await signIn()).toMatchObject({ extraSetCookies: clearsPause });
+    vi.stubEnv("DEV", false);
+    try {
+      expect(await signIn()).toMatchObject({ extraSetCookies: [] });
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   test("keeps a safe return path and drops a foreign one", async () => {

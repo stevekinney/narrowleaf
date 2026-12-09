@@ -23,9 +23,11 @@ export default defineConfig({
   optimizeDeps: {
     include: [
       "@narrowleaf/components > @base-ui/react/button",
+      "@narrowleaf/components > @base-ui/react/input",
       "@narrowleaf/components > class-variance-authority",
       "@narrowleaf/components > clsx",
       "@narrowleaf/components > tailwind-merge",
+      "lucide-react/icons/code",
     ],
   },
   server: { port: ports.dev, strictPort: true },

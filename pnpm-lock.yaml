@@ -338,6 +338,9 @@ importers:
       '@narrowleaf/components':
         specifier: workspace:*
         version: link:../../packages/components
+      '@narrowleaf/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
       '@narrowleaf/storage':
         specifier: workspace:*
         version: link:../../packages/storage

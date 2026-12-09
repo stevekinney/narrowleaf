@@ -41,6 +41,25 @@ export function clearSessionCookie(requestUrl: string | URL): string {
   return `${sessionCookieName(requestUrl)}=; ${attributes(requestUrl, 0)}`;
 }
 
+// Development builds only: signing out sets it so adoption stops, and a sign-in clears it
+// (documentation/decisions/0007-development-user.md). It is a session cookie, so it carries no
+// Secure attribute: it only exists on localhost and 127.0.0.1.
+export const adoptionPausedCookieName = "development-adoption-paused";
+
+export function pauseAdoptionCookie(): string {
+  return `${adoptionPausedCookieName}=1; HttpOnly; SameSite=Lax; Path=/`;
+}
+
+export function clearAdoptionPausedCookie(): string {
+  return `${adoptionPausedCookieName}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0`;
+}
+
+export function hasAdoptionPausedCookie(request: Request): boolean {
+  return (request.headers.get("Cookie") ?? "")
+    .split(";")
+    .some((part) => part.trim().startsWith(`${adoptionPausedCookieName}=`));
+}
+
 /** The raw value of the session cookie for this request's environment, or `null` when there is none. */
 function readSessionCookie(request: Request): string | null {
   const name = sessionCookieName(request.url);
