@@ -2,7 +2,7 @@
 
 Narrowleaf is a personal Getting Things Done application. You capture whatever has your attention into one Inbox, clarify what each thing means, and focus on what you can do now. It runs on Cloudflare Workers.
 
-Read “Architecture decision records” in the Narrowleaf vault before planning. The repository’s `obsidian-vault` skill explains how to find it.
+Read “Architecture decision records” in the [Narrowleaf vault](https://github.com/stevekinney/narrowleaf-vault) before planning. The repository’s `obsidian-vault` skill explains how to find it.
 
 ## What lives here
 

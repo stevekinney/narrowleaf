@@ -26,7 +26,6 @@ Start with the vault's `+index.md` and the likely folder index. Search with `obs
 | `Reference/`      | Settings, commands and other facts to look up | `reference`  |
 | `Research/`       | Spikes, comparisons and findings              | `research`   |
 | `Grand Plans/`    | Unpolished plans and early project ideas      | `note`       |
-| `Screenshots/`    | Issue galleries, screenshots and videos       | `reference`  |
 
 Use `Reference/` for project notes without a more specific home. Keep folders at most two levels deep. Use readable filenames without date prefixes.
 
