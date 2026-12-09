@@ -11,11 +11,49 @@ type ProfileNameFormProperties = {
   error: string | undefined;
   /** What was typed when the server refused it, so a form without JavaScript keeps it. */
   submittedName: string | undefined;
+  /** The save never reached the server, or failed there: the typed name stays and Save offers another go. */
+  unavailable: boolean;
   hydrated: boolean;
   /** The intent of the form that is being submitted right now, if any. */
   submittingIntent: string | null;
   settled: SettledSubmission | null;
 };
+
+const failedNameMessage =
+  "Couldn't save your name. What you typed is still here, so try again.";
+
+/** The server's refusal wins; otherwise a failed save has its own sentence. */
+function nameMessage(
+  error: string | undefined,
+  unavailable: boolean,
+): string | undefined {
+  return error ?? (unavailable ? failedNameMessage : undefined);
+}
+
+/** A refusal is plain text next to the input; a failed save is announced. */
+function NameMessage({
+  message,
+  refused,
+}: {
+  message: string | undefined;
+  refused: boolean;
+}) {
+  if (message === undefined) return null;
+  return (
+    <p
+      id="name-error"
+      role={refused ? undefined : "alert"}
+      className="text-sm text-destructive"
+    >
+      {message}
+    </p>
+  );
+}
+
+function saveLabel(saving: boolean, unavailable: boolean): string {
+  if (saving) return "Saving…";
+  return unavailable ? "Try again" : "Save";
+}
 
 /** The typed name, which a new saved name replaces (the saved one is the normalized form). */
 function useTypedName(displayName: string, submittedName: string | undefined) {
@@ -33,6 +71,7 @@ export function ProfileNameForm({
   displayName,
   error,
   submittedName,
+  unavailable,
   hydrated,
   submittingIntent,
   settled,
@@ -47,7 +86,8 @@ export function ProfileNameForm({
     }
   }, [settled]);
 
-  const saving = submittingIntent === "rename";
+  const saving = submittingIntent !== null;
+  const message = nameMessage(error, unavailable);
   const ignoreClick = (event: MouseEvent<HTMLButtonElement>) => {
     if (submittingIntent !== null) event.preventDefault();
   };
@@ -82,7 +122,7 @@ export function ProfileNameForm({
             autoFocus={error !== undefined && !hydrated}
             aria-invalid={error === undefined ? undefined : true}
             aria-describedby={
-              error === undefined ? "name-help" : "name-error name-help"
+              message === undefined ? "name-help" : "name-error name-help"
             }
             className="min-w-0 flex-[1_1_15rem]"
           />
@@ -93,14 +133,10 @@ export function ProfileNameForm({
             onClick={ignoreClick}
             className="min-h-11 flex-none md:min-h-11"
           >
-            {saving ? "Saving…" : "Save"}
+            {saveLabel(saving, unavailable)}
           </Button>
         </div>
-        {error === undefined ? null : (
-          <p id="name-error" className="text-sm text-destructive">
-            {error}
-          </p>
-        )}
+        <NameMessage message={message} refused={error !== undefined} />
         <p id="name-help" className="text-sm text-muted-foreground">
           Shown in the header. Nobody else sees it.
         </p>

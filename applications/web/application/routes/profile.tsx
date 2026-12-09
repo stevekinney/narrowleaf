@@ -24,7 +24,6 @@ type Context = Route.ActionArgs["context"];
 type Owner = ReturnType<typeof requireOwner>;
 
 const unnamedPasskey = "Passkey";
-const longestRemovedName = 200;
 
 type ProfileStatus = { code: string; text: string; success: boolean };
 
@@ -38,7 +37,7 @@ function statusFor(
       return { code, text: "Name saved.", success: true };
     }
     case "passkey-removed": {
-      const name = (removed ?? unnamedPasskey).slice(0, longestRemovedName);
+      const name = removed ?? unnamedPasskey;
       return { code, text: `Removed passkey “${name}”.`, success: true };
     }
     case "passkey-kept": {
@@ -155,6 +154,23 @@ function nameFailureOf(
     : { error, submitted: values.displayName ?? "" };
 }
 
+/** The intent of the form that failed, read from a copy so the server action still gets the body. */
+async function submittedIntent(request: Request): Promise<string | null> {
+  try {
+    return intentOf(await request.clone().formData());
+  } catch {
+    return null;
+  }
+}
+
+/** The intent of the submission the browser could not complete, from `clientAction`'s 503. */
+function unavailableIntentOf(
+  actionData: ReturnType<typeof useActionData<typeof clientAction>>,
+): string | null {
+  if (actionData === undefined || !("intent" in actionData)) return null;
+  return actionData.intent;
+}
+
 function intentOf(formData: FormData | undefined): string | null {
   const intent = formData?.get("intent");
   return typeof intent === "string" ? intent : null;
@@ -191,9 +207,30 @@ const addedStatus: ProfileStatus = {
   success: true,
 };
 
+/**
+ * Without this, a rename or removal whose action throws (a 503 from `callDurableObject`), or whose
+ * request fails, sends its error to the root boundary, which replaces Profile and drops what was
+ * typed. Like the Inbox's, it turns the failure into data the page can show
+ * (documentation/steel-thread-contract.md, "Error responses"). Without JavaScript a document
+ * request still reaches the root boundary.
+ */
+export async function clientAction({
+  request,
+  serverAction,
+}: Route.ClientActionArgs) {
+  const intent = await submittedIntent(request);
+  try {
+    return await serverAction();
+  } catch (error) {
+    // `serverAction()` throws the action's redirect as a Response: that is the success path.
+    if (error instanceof Response) throw error;
+    return data({ error: "unavailable", intent }, { status: 503 });
+  }
+}
+
 export default function Profile() {
   const { passkeys, status } = useLoaderData<typeof loader>();
-  const actionData = useActionData<typeof action>();
+  const actionData = useActionData<typeof clientAction>();
   const shared = useRouteLoaderData<typeof signedInLoader>("routes/signed-in");
   const navigation = useNavigation();
   const hydrated = useHydrated();
@@ -201,9 +238,10 @@ export default function Profile() {
   const nameFailure = nameFailureOf(actionData);
   // A 4xx action doesn't rerun the loader, so the last redirect's status would linger under the new answer.
   const shownStatus = actionData === undefined ? status : null;
+  const unavailableIntent = unavailableIntentOf(actionData);
   const settled = useSettledSubmission({
     status: status?.code ?? null,
-    nameError: nameFailure !== null,
+    nameError: nameFailure !== null || unavailableIntent === "rename",
   });
   if (shared === undefined)
     throw new Error("The signed-in layout didn't load.");
@@ -224,6 +262,7 @@ export default function Profile() {
         displayName={shared.displayName}
         error={nameFailure?.error}
         submittedName={nameFailure?.submitted}
+        unavailable={unavailableIntent === "rename"}
         hydrated={hydrated}
         submittingIntent={submittingIntent}
         settled={settled}
@@ -235,6 +274,7 @@ export default function Profile() {
         hydrated={hydrated}
         submittingIntent={submittingIntent}
         settled={settled}
+        removeFailed={unavailableIntent === "remove-passkey"}
         onAdded={() => {
           setAdded(true);
         }}

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Route } from "@playwright/test";
 import { expectNoSeriousViolations } from "./support/accessibility.ts";
 import { tabTo } from "./support/keyboard.ts";
 import {
@@ -24,6 +24,9 @@ const onlyPasskeyNote =
   "This is your only passkey, so it can't be removed. Add another first.";
 const alreadyHere =
   "Passkey not added. This device already has one for Narrowleaf.";
+const renameFailed =
+  "Couldn't save your name. What you typed is still here, so try again.";
+const removeFailed = "Couldn't remove that passkey. Try again.";
 const tryAgain = "Passkey not added. Try again.";
 const signInButton = (page: Page) =>
   page.getByRole("button", { name: /passkey/ });
@@ -137,6 +140,7 @@ test("a device that already has the passkey is told so", async ({ page }) => {
   await addPasskeyButton(page).click();
   await expect(page.getByRole("alert")).toHaveText(alreadyHere);
   await expect(passkeyRows(page)).toHaveCount(1);
+  await expectNoSeriousViolations(page);
 });
 
 test("a rate-limited start keeps the button off for the time it was told, then gives it back", async ({
@@ -154,6 +158,7 @@ test("a rate-limited start keeps the button off for the time it was told, then g
   await addPasskeyButton(page).click();
   await expect(page.getByRole("alert")).toHaveText(tryAgain);
   await expect(addPasskeyButton(page)).toHaveAttribute("aria-disabled", "true");
+  await expectNoSeriousViolations(page);
   await expect(addPasskeyButton(page)).not.toHaveAttribute(
     "aria-disabled",
     "true",
@@ -179,6 +184,7 @@ test("a finish that fails for any other reason says to try again", async ({
   await addPasskeyButton(page).click();
   await expect(page.getByRole("alert")).toHaveText(tryAgain);
   await expect(passkeyRows(page)).toHaveCount(1);
+  await expectNoSeriousViolations(page);
 });
 
 test("an ended session goes to sign in and back to Profile", async ({
@@ -223,6 +229,7 @@ test("a stale second tab can't remove the last passkey", async ({ page }) => {
   );
   await expect(passkeyRows(second)).toHaveCount(1);
   await expect(addPasskeyButton(second)).toBeFocused();
+  await expectNoSeriousViolations(second);
 });
 
 test("renames, and speaks the errors", async ({ page }) => {
@@ -258,6 +265,66 @@ test("renames, and speaks the errors", async ({ page }) => {
   await expect(displayNameField(page)).toHaveValue(tooLong);
 });
 
+test("a rename that fails keeps Profile and the typed name, and Try again saves it", async ({
+  page,
+}) => {
+  await signedUpPerson(page);
+  await openProfileThroughMenu(page);
+  const failing = (route: Route) =>
+    route.request().method() === "POST" ? route.abort() : route.continue();
+  await page.route("**/profile.data*", failing);
+  await displayNameField(page).fill("Alexandra");
+  await saveButton(page).click();
+
+  await expect(
+    page.getByRole("alert").filter({ hasText: renameFailed }),
+  ).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Profile");
+  await expect(displayNameField(page)).toHaveValue("Alexandra");
+  await expect(displayNameField(page)).toBeFocused();
+  await expect(displayNameField(page)).not.toHaveAttribute(
+    "aria-invalid",
+    "true",
+  );
+  await expect(saveButton(page)).toHaveText("Try again");
+  await expect(saveButton(page)).toBeEnabled();
+  await expectNoSeriousViolations(page);
+
+  await page.unroute("**/profile.data*", failing);
+  await saveButton(page).click();
+  await expect(statusLine(page)).toHaveText("Name saved.");
+  await expect(accountTrigger(page)).toHaveAccessibleName(
+    "Account menu for Alexandra",
+  );
+  await expect(saveButton(page)).toHaveText("Save");
+});
+
+test("a removal that fails keeps every row, and Remove tries again", async ({
+  page,
+}) => {
+  await personWithTwoPasskeys(page);
+  const failing = (route: Route) =>
+    route.request().method() === "POST"
+      ? route.fulfill({ status: 500, body: "Internal Server Error" })
+      : route.continue();
+  await page.route("**/profile.data*", failing);
+  await removeButtons(page).first().click();
+
+  await expect(
+    page.getByRole("alert").filter({ hasText: removeFailed }),
+  ).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Profile");
+  await expect(passkeyRows(page)).toHaveCount(2);
+  await expect(removeButtons(page).first()).toBeEnabled();
+  await expectNoSeriousViolations(page);
+
+  await page.unroute("**/profile.data*", failing);
+  await removeButtons(page).first().click();
+  await expect(statusLine(page)).toHaveText("Removed passkey “Passkey”.");
+  await expect(passkeyRows(page)).toHaveCount(1);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
 test("a slow save reads Saving… and a second click sends no second request", async ({
   page,
 }) => {
@@ -269,16 +336,21 @@ test("a slow save reads Saving… and a second click sends no second request", a
       posts.push(new URL(request.url()).pathname);
     }
   });
+  // The request is held until the axe scan of the pending state is done, not for a fixed second.
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
   await page.route("**/profile.data*", async (route) => {
-    if (route.request().method() === "POST") {
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-    }
+    if (route.request().method() === "POST") await held;
     await route.continue();
   });
   await displayNameField(page).fill("Blair");
   await saveButton(page).click();
   await expect(saveButton(page)).toHaveText("Saving…");
   await saveButton(page).click({ force: true });
+  await expectNoSeriousViolations(page);
+  release();
   await expect(statusLine(page)).toHaveText("Name saved.");
   expect(posts).toEqual(["/profile.data"]);
 });

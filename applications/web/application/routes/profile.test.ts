@@ -108,12 +108,12 @@ test("a long passkey name wraps and never pushes Remove off screen", async () =>
     state.storage.sql.exec("UPDATE passkeys SET name = ?", `${name}!`);
   });
   const html = await htmlOf(await getProfile(cookie));
+  // The name's own element wraps, and the block that holds it can shrink below its content.
   expect(html).toMatch(
     new RegExp(
-      `<span dir="auto" class="[^"]*break-words[^"]*">${name}!</span>`,
+      `<div class="[^"]*\\bmin-w-0\\b[^"]*"><span dir="auto" class="[^"]*\\bbreak-words\\b[^"]*">${name}!</span>`,
     ),
   );
-  expect(html).toContain("min-w-0");
 });
 
 test("the status line says what a redirect asked for, and nothing for an unknown code", async () => {
@@ -272,6 +272,15 @@ test("a missing or unknown intent, or a removal with no credential id, is a 422"
       { cookie },
     );
     expect(noCredential.status).toBe(422);
+    if (path === "/profile.data") {
+      // A data request's body is the action's `{ error: "invalid" }`.
+      for (const response of [none, unknown, noCredential]) {
+        const body = await response.text();
+        expect(body).toContain("error");
+        expect(body).toContain("invalid");
+        expect(body).not.toContain("fieldErrors");
+      }
+    }
   }
   expect(await storeFor(ownerId).listPasskeys()).toHaveLength(2);
 });

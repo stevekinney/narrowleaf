@@ -20,6 +20,8 @@ type PasskeysSectionProperties = {
   hydrated: boolean;
   submittingIntent: string | null;
   settled: SettledSubmission | null;
+  /** A removal never reached the server, or failed there: every row stays, so Remove is the retry. */
+  removeFailed: boolean;
   onAdded: () => void;
 };
 
@@ -109,6 +111,7 @@ export function PasskeysSection({
   hydrated,
   submittingIntent,
   settled,
+  removeFailed,
   onAdded,
 }: PasskeysSectionProperties) {
   const { addButton, heading } = useFocusAfterRemoval(settled);
@@ -147,6 +150,11 @@ export function PasskeysSection({
           ))}
         </ul>
       )}
+      {removeFailed ? (
+        <p role="alert" className="text-sm text-destructive">
+          Couldn't remove that passkey. Try again.
+        </p>
+      ) : null}
       {onlyOne ? (
         <p className="text-sm text-muted-foreground">
           {

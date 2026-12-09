@@ -22,7 +22,7 @@ export const addPasskeyButton = (page: Page): Locator =>
 export const displayNameField = (page: Page): Locator =>
   page.getByLabel("Display name");
 export const saveButton = (page: Page): Locator =>
-  page.getByRole("button", { name: /^(Save|Saving…)$/ });
+  page.getByRole("button", { name: /^(Save|Saving…|Try again)$/ });
 export const statusLine = (page: Page): Locator => page.getByRole("status");
 export const passkeyRows = (page: Page): Locator =>
   page.getByRole("list", { name: "Your passkeys" }).getByRole("listitem");
