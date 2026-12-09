@@ -55,6 +55,55 @@ export type NewPasskey = {
   lastUsedAt: number | null;
 };
 
+export type StoredPasskey = {
+  credentialId: string;
+  publicKey: Uint8Array;
+  counter: number;
+  transports: string[];
+  aaguid: string;
+  name: string;
+  createdAt: number;
+  lastUsedAt: number | null;
+};
+
+type PasskeyRow = {
+  credential_id: string;
+  public_key: ArrayBuffer;
+  counter: number;
+  transports: string;
+  aaguid: string;
+  name: string;
+  created_at: number;
+  last_used_at: number | null;
+};
+
+/** The stored column is a JSON array of strings; anything else reads as no transports. */
+function parseTransports(text: string): string[] {
+  try {
+    const parsed: unknown = JSON.parse(text);
+    if (!Array.isArray(parsed)) return [];
+    const strings = parsed.filter(
+      (entry): entry is string => typeof entry === "string",
+    );
+    return strings.length === parsed.length ? strings : [];
+  } catch {
+    return [];
+  }
+}
+
+function toStoredPasskey(row: PasskeyRow): StoredPasskey {
+  return {
+    credentialId: row.credential_id,
+    publicKey: new Uint8Array(row.public_key),
+    counter: row.counter,
+    transports: parseTransports(row.transports),
+    aaguid: row.aaguid,
+    name: row.name,
+    createdAt: row.created_at,
+    lastUsedAt: row.last_used_at,
+  };
+}
+
 export type CaptureResult =
   | { task: Task }
   | { fieldErrors: { title: "invalid-id" | "empty" | "too-long" } }
@@ -110,6 +159,34 @@ export class OwnerStore extends DurableObject<unknown> {
       displayName: row.display_name,
       timeZone: row.time_zone,
     };
+  }
+
+  getPasskey(credentialId: string): StoredPasskey | null {
+    const row = this.ctx.storage.sql
+      .exec<PasskeyRow>(
+        `SELECT credential_id, public_key, counter, transports, aaguid, name, created_at, last_used_at
+          FROM passkeys WHERE credential_id = ?`,
+        credentialId,
+      )
+      .toArray()[0];
+    return row ? toStoredPasskey(row) : null;
+  }
+
+  /**
+   * A write like any other, so it bumps the version; an unknown id changes nothing. The counter only
+   * moves up: two overlapping sign-ins can finish out of order, and the older one must not lower it.
+   */
+  recordPasskeyUse(credentialId: string, counter: number): void {
+    const storage = this.ctx.storage;
+    storage.transactionSync(() => {
+      const updated = storage.sql.exec(
+        "UPDATE passkeys SET counter = max(counter, ?), last_used_at = ? WHERE credential_id = ?",
+        counter,
+        Date.now(),
+        credentialId,
+      );
+      if (updated.rowsWritten > 0) this.bumpVersion();
+    });
   }
 
   // The cookie holds the secret; only the SHA-256 of its 32 raw bytes is stored

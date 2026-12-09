@@ -42,11 +42,12 @@ export function attemptRow(attemptId: string) {
   return runInDurableObject(directory(), (_instance, state) =>
     state.storage.sql
       .exec<{
+        purpose: string;
         challenge: string;
         details: string;
         finish_tries: number;
       }>(
-        "SELECT challenge, details, finish_tries FROM sign_in_attempts WHERE id = ?",
+        "SELECT purpose, challenge, details, finish_tries FROM sign_in_attempts WHERE id = ?",
         attemptId,
       )
       .one(),
