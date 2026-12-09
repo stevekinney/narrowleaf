@@ -1,4 +1,4 @@
-import type { NewPasskey } from "@narrowleaf/storage/owner-store";
+import type { NewPasskey } from "@narrowleaf/storage/passkeys";
 import type {
   PublicKeyCredentialCreationOptionsJSON,
   RegistrationResponseJSON,

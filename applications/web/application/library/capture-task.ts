@@ -33,7 +33,7 @@ export async function captureTask({
   if (owner === null) return data({ error: "session-ended" }, { status: 401 });
   const result = await callDurableObject(
     // `async` so a union of results is awaited into one type, not inferred from the first.
-    async () => await owner.ownerStore.captureToInbox(id, title),
+    async () => await owner.user.captureToInbox(id, title),
     { requestId: context.get(requestIdContext) },
   );
   if ("task" in result) {

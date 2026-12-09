@@ -1,6 +1,6 @@
 import type { MigrationStep } from "./migrations.ts";
 
-export const ownerStoreMigrations: MigrationStep[] = [
+export const userMigrations: MigrationStep[] = [
   {
     statements: [
       "CREATE TABLE metadata (id INTEGER PRIMARY KEY CHECK (id = 1), version INTEGER NOT NULL DEFAULT 0)",

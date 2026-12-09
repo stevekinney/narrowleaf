@@ -9,9 +9,9 @@ import { sampleTaskTitles } from "../library/sample-task-titles.ts";
 // (documentation/decisions/0007-development-user.md).
 export async function action({ request, context }: Route.ActionArgs) {
   if (!import.meta.env.DEV) throw notFound(context);
-  const { ownerId, ownerStore } = requireOwner(context, request);
+  const { ownerId, user } = requireOwner(context, request);
   const seeded = await callDurableObject(
-    () => ownerStore.seedSampleTasks(sampleTaskTitles),
+    () => user.seedSampleTasks(sampleTaskTitles),
     { requestId: context.get(requestIdContext) },
   );
   return Response.json({ ownerId, seeded });

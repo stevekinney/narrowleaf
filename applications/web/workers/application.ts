@@ -7,7 +7,8 @@ import { cloudflareContext } from "../application/library/context.ts";
 import { logRequest } from "../application/library/request-log.ts";
 
 export { Directory } from "@narrowleaf/storage/directory";
-export { OwnerStore } from "@narrowleaf/storage/owner-store";
+// Keep the registered class name so deployed and local objects retain their storage identity.
+export { User as OwnerStore } from "@narrowleaf/storage/user";
 
 const handleRequest = createRequestHandler(
   () => import("virtual:react-router/server-build") as Promise<ServerBuild>,

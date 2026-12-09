@@ -3,7 +3,7 @@ import { RouterContextProvider } from "react-router";
 import { describe, expect, test } from "vitest";
 import {
   ownerIdContext,
-  ownerStoreContext,
+  userContext,
   sessionEndedContext,
 } from "../context.ts";
 import { ownerOrNull, requireOwner } from "./session.ts";
@@ -97,12 +97,12 @@ describe("signed out", () => {
 describe("signed in", () => {
   test("requireOwner and ownerOrNull return the same pair", () => {
     const context = new RouterContextProvider();
-    const ownerStore = environment.OWNER_STORE.getByName(crypto.randomUUID());
+    const user = environment.OWNER_STORE.getByName(crypto.randomUUID());
     const ownerId = crypto.randomUUID();
     context.set(ownerIdContext, ownerId);
-    context.set(ownerStoreContext, ownerStore);
+    context.set(userContext, user);
     const request = new Request(`${base}/stub`);
-    expect(requireOwner(context, request)).toEqual({ ownerId, ownerStore });
-    expect(ownerOrNull(context)).toEqual({ ownerId, ownerStore });
+    expect(requireOwner(context, request)).toEqual({ ownerId, user });
+    expect(ownerOrNull(context)).toEqual({ ownerId, user });
   });
 });

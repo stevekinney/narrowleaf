@@ -101,7 +101,7 @@ export async function action({ request, context }: Route.ActionArgs) {
 
   const credentialId = registrationInfo.credential.id;
   const existing = await callDurableObject(
-    async () => await owner.ownerStore.getPasskey(credentialId),
+    async () => await owner.user.getPasskey(credentialId),
     options,
   );
   if (existing !== null) return alreadyRegistered();
@@ -111,7 +111,7 @@ export async function action({ request, context }: Route.ActionArgs) {
     lastUsedAt: null,
   });
   const stored = await addPasskeyForOwner({
-    ownerStore: owner.ownerStore,
+    user: owner.user,
     directory,
     ownerId: owner.ownerId,
     passkey,
