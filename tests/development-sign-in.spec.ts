@@ -40,6 +40,7 @@ test("signing in lands on the Inbox and keeps the person signed in", async ({
 }, testInfo) => {
   await signInAs(page, uniqueDevName(testInfo));
   expect(new URL(page.url()).pathname).toBe("/inbox");
+  await expectNoSeriousViolations(page);
   const cookies = await context.cookies();
   expect(cookies.find((cookie) => cookie.name === "session")?.httpOnly).toBe(
     true,
@@ -63,6 +64,7 @@ test("signing out ends the session and pauses adoption until the next sign-in", 
   expect(cookies.some((cookie) => cookie.name === "session")).toBe(false);
   await page.goto("/");
   expect(new URL(page.url()).pathname).toBe("/sign-in");
+  await expectNoSeriousViolations(page);
   const paused = (await context.cookies()).find(
     (cookie) => cookie.name === "development-adoption-paused",
   );

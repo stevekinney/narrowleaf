@@ -143,7 +143,9 @@ describe("adoption and cookies", () => {
     );
     expect(context.get(ownerIdContext)).toBe(alex.ownerId);
     expect(context.get(sessionEndedContext)).toBe(true);
-    expect(response.headers.getSetCookie()).toHaveLength(1);
+    expect(response.headers.getSetCookie()).toEqual([
+      "session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0",
+    ]);
   });
 
   test("no cookie off localhost is nobody", async () => {

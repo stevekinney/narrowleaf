@@ -114,16 +114,19 @@ describe("a rejected name", () => {
 
   test("whitespace only is empty and keeps no name", async () => {
     const response = await finish({ name: "   " });
+    expect(response.status).toBe(303);
     expect(response.headers.get("Location")).toBe(`${form}?error=empty`);
   });
 
   test("a name that is too long comes back, with the return path last", async () => {
     const long = "a".repeat(81);
     const plain = await finish({ name: long });
+    expect(plain.status).toBe(303);
     expect(plain.headers.get("Location")).toBe(
       `${form}?error=too-long&name=${long}`,
     );
     const withReturn = await finish({ name: long }, "?return=/inbox/done");
+    expect(withReturn.status).toBe(303);
     expect(withReturn.headers.get("Location")).toBe(
       `${form}?error=too-long&name=${long}&return=%2Finbox%2Fdone`,
     );

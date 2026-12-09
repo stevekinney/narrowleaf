@@ -60,11 +60,15 @@ describe("adoption", () => {
 
   test("adopts on 127.0.0.1", async () => {
     const name = freshName();
-    const owner = await adoptDevelopmentUser(
-      contextWith(name),
-      new Request("http://127.0.0.1/"),
-    );
-    expect(owner?.ownerId).toBeTruthy();
+    const request = new Request("http://127.0.0.1/");
+    const first = await adoptDevelopmentUser(contextWith(name), request);
+    expect(first?.ownerId).toBeTruthy();
+    expect(await profileOf(first?.ownerId ?? "")).toMatchObject({
+      displayName: name,
+      timeZone: "UTC",
+    });
+    const second = await adoptDevelopmentUser(contextWith(name), request);
+    expect(second?.ownerId).toBe(first?.ownerId);
   });
 
   test("adopts nobody on another host and creates nothing", async () => {

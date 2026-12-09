@@ -2,6 +2,9 @@ import { runInDurableObject } from "cloudflare:test";
 import { env as environment } from "cloudflare:workers";
 import { expect, test } from "vitest";
 
+const uuidPattern =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
 function freshStore() {
   return environment.OWNER_STORE.getByName(crypto.randomUUID());
 }
@@ -31,6 +34,7 @@ test("seedSampleTasks adds inbox tasks, newest first, in one version bump", asyn
   expect(rows.every((row) => row.status === "inbox")).toBe(true);
   expect(rows.every((row) => row.version === after)).toBe(true);
   expect(new Set(rows.map((row) => row.id)).size).toBe(3);
+  for (const row of rows) expect(row.id).toMatch(uuidPattern);
   const [first, second, third] = rows;
   expect((first?.created_at ?? 0) - (second?.created_at ?? 0)).toBe(60_000);
   expect((second?.created_at ?? 0) - (third?.created_at ?? 0)).toBe(60_000);
