@@ -303,3 +303,24 @@ test("an object with no profile is a 500 with a request id", async () => {
   expect(response.status).toBe(500);
   expect(await response.text()).toContain("req ");
 });
+
+test("a completed action is a row with an Original capture disclosure, and a plain task has none", async () => {
+  const { cookie, ownerId } = await createSignedInPerson();
+  await addDoneTasks(ownerId, doneTasks(1, { prefix: "Plain" }));
+  const captureId = crypto.randomUUID();
+  await runInDurableObject(storeFor(ownerId), (_instance, state) => {
+    state.storage.sql.exec(
+      "INSERT INTO tasks (id, title, status, created_at, completed_at, version) VALUES (?, 'Organize a meetup', 'inbox', 1, NULL, 1)",
+      captureId,
+    );
+  });
+  await storeFor(ownerId).clarifyCapture(captureId, "Email the venue");
+  await storeFor(ownerId).completeNextAction(captureId);
+  const html = await (await getDone(cookie)).text();
+  expect(rowCount(html)).toBe(2);
+  expect(html).toContain("Email the venue");
+  expect(html.match(/<details/g)).toHaveLength(1);
+  expect(html).toMatch(
+    /<details[^>]*>\s*<summary[^>]*>Original capture<\/summary>\s*<p[^>]*dir="auto"[^>]*>Organize a meetup<\/p>/,
+  );
+});
