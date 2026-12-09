@@ -15,3 +15,19 @@ export function focusTargetAfterCompletion(
   if (later !== undefined) return later;
   return visibleIds.slice(0, index).findLast(available) ?? null;
 }
+
+/** The two lists whose rows complete in place. */
+export type CompletionList = "inbox" | "focus";
+
+/**
+ * The elements to try, in order, when no row is left to take focus. The Inbox hands it back to the
+ * capture field (not on a later page, which has none); Focus has no field, so it goes to its
+ * heading. `main` is last in both.
+ */
+export function focusFallbackIds(
+  list: CompletionList,
+  wasOnLaterPage: boolean,
+): string[] {
+  if (list === "focus") return ["focus-heading", "main"];
+  return wasOnLaterPage ? ["main"] : ["capture", "main"];
+}

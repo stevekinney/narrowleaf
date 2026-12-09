@@ -1,9 +1,15 @@
 import { cn } from "@narrowleaf/components/class-names";
 import { formatTaskTime } from "@narrowleaf/domain/format-task-time";
 import type { Task } from "@narrowleaf/domain/task";
+import type { RefObject } from "react";
+import { Link } from "react-router";
 import { useCompleteTask } from "../library/use-complete-task.ts";
 
+/** Inbox rows are captures, with a way to clarify them; Focus rows are authored next actions. */
+type RowList = "inbox" | "focus";
+
 type CompletableTaskRowProperties = {
+  list: RowList;
   task: Task;
   now: number;
   timeZone: string;
@@ -13,12 +19,71 @@ type CompletableTaskRowProperties = {
   disabled: boolean;
 };
 
+const metaLabels = { inbox: "Captured", focus: "Added" } as const;
+
+/** Only a stored capture that is neither saving nor failed offers it. */
+function canClarify(
+  list: RowList,
+  row: { pending: boolean; failed: boolean },
+): boolean {
+  return list === "inbox" && !row.pending && !row.failed;
+}
+
+/** Sits above the label's full-row box, so the row's click target doesn't swallow it. */
+function ClarifyLink({ task }: { task: Task }) {
+  return (
+    <Link
+      to={`/inbox/${task.id}/clarify`}
+      aria-label={`Clarify ${task.title}`}
+      className="relative z-10 inline-flex min-h-11 items-center rounded-lg border border-border bg-background px-3 text-sm font-medium md:min-h-8"
+    >
+      Clarify
+    </Link>
+  );
+}
+
+type TaskFailureProperties = {
+  disabled: boolean;
+  retry: () => void;
+  retryReference: RefObject<HTMLButtonElement | null>;
+};
+
+/** What a row says when its save failed, with the one control that tries it again. */
+function TaskFailure({
+  disabled,
+  retry,
+  retryReference,
+}: TaskFailureProperties) {
+  return (
+    <div
+      role="alert"
+      className="mt-2.5 ml-9 flex basis-full flex-wrap items-center gap-x-3 gap-y-2 md:ml-[34px]"
+    >
+      <span className="text-sm text-destructive">
+        {"Couldn't mark this done. Nothing changed."}
+      </span>
+      <button
+        type="button"
+        ref={retryReference}
+        aria-disabled={disabled ? "true" : undefined}
+        onClick={() => {
+          if (!disabled) retry();
+        }}
+        className="relative z-10 min-h-11 rounded-lg border border-border bg-background px-3 text-sm font-medium md:min-h-8"
+      >
+        Try again
+      </button>
+    </div>
+  );
+}
+
 /**
- * One Inbox row. The label's `after` box covers the whole row, so the row is the touch target.
+ * One Inbox or Focus row. The label's `after` box covers the whole row, so the row is the touch target.
  * The box is a plain checkbox with a name, so a form without JavaScript submits the ticked ones;
  * with JavaScript, ticking it saves that one task through its own fetcher.
  */
 export function CompletableTaskRow({
+  list,
   task,
   now,
   timeZone,
@@ -67,29 +132,16 @@ export function CompletableTaskRow({
         >
           {row.pending
             ? "Saving…"
-            : `Captured ${formatTaskTime(task.createdAt, now, timeZone)}`}
+            : `${metaLabels[list]} ${formatTaskTime(task.createdAt, now, timeZone)}`}
         </span>
       </div>
+      {canClarify(list, row) && <ClarifyLink task={task} />}
       {row.failed && (
-        <div
-          role="alert"
-          className="mt-2.5 ml-9 flex basis-full flex-wrap items-center gap-x-3 gap-y-2 md:ml-[34px]"
-        >
-          <span className="text-sm text-destructive">
-            {"Couldn't mark this done. Nothing changed."}
-          </span>
-          <button
-            type="button"
-            ref={row.retryReference}
-            aria-disabled={disabled ? "true" : undefined}
-            onClick={() => {
-              if (!disabled) row.retry();
-            }}
-            className="relative z-10 min-h-11 rounded-lg border border-border bg-background px-3 text-sm font-medium md:min-h-8"
-          >
-            Try again
-          </button>
-        </div>
+        <TaskFailure
+          disabled={disabled}
+          retry={row.retry}
+          retryReference={row.retryReference}
+        />
       )}
     </li>
   );

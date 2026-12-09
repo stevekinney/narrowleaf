@@ -10,6 +10,8 @@ export default [
   layout("routes/signed-in.tsx", [
     route("inbox", "routes/inbox.tsx"),
     route("inbox/done", "routes/done.tsx"),
+    route("inbox/:taskId/clarify", "routes/clarify.tsx"),
+    route("focus", "routes/focus.tsx"),
     route("profile", "routes/profile.tsx"),
   ]),
   // JSON resource routes stay outside the layout, whose loader would redirect a signed-out request
