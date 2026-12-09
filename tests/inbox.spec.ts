@@ -7,7 +7,7 @@ import {
 } from "@playwright/test";
 import { expectNoSeriousViolations } from "./support/accessibility.ts";
 import { uniqueDevName } from "./support/development-user.ts";
-import { tabTo } from "./support/keyboard.ts";
+import { defaultMaximumPresses, tabTo } from "./support/keyboard.ts";
 import { signal } from "./support/held-navigation.ts";
 import { seedInbox } from "./support/seed.ts";
 import { signInAs } from "./support/sign-in.ts";
@@ -414,9 +414,13 @@ test.describe("the account menu", () => {
     await accountTrigger(page).click();
     const signOut = page.getByRole("menuitem", { name: "Sign out" });
     const profile = page.getByRole("menuitem", { name: "Profile" });
+    // The menu eases in by scaling, so wait for both rows to settle at the same width.
+    await expect
+      .poll(async () =>
+        Math.abs((await box(signOut)).width - (await box(profile)).width),
+      )
+      .toBeLessThan(1);
     const { width, height } = await box(signOut);
-    // The menu is still easing in, so the widths agree to within a pixel, not exactly.
-    expect(Math.abs(width - (await box(profile)).width)).toBeLessThan(2);
     await signOut.click({ position: { x: width - 3, y: height / 2 } });
     await page.waitForURL(
       (url) => url.pathname + url.search === "/sign-in?notice=signed-out",
@@ -459,7 +463,7 @@ test("the keyboard starts at the skip link and reaches the list and its paging",
   await openInbox(page);
   const skipLink = page.getByRole("link", { name: "Skip to your tasks" });
   // The capture field takes focus on load (on a phone nothing does), so walk back to the top.
-  for (let presses = 0; presses < 40; presses += 1) {
+  for (let presses = 0; presses < defaultMaximumPresses; presses += 1) {
     if (await skipLink.evaluate((link) => link === document.activeElement))
       break;
     await page.keyboard.press("Shift+Tab");
