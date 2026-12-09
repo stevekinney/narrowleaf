@@ -210,10 +210,11 @@ export default defineConfig(
     },
   },
   {
-    // Third-party option names: Playwright's testDir and webServer.env, and the Vitest plugin's wrangler.configPath.
+    // Third-party option names from Playwright configuration and the Vitest plugin.
     files: [
       "eslint.config.ts",
       "playwright.config.ts",
+      "scripts/mark-done-review.config.ts",
       "applications/web/vitest.config.ts",
       "packages/components/vitest.config.ts",
       "packages/domain/vitest.config.ts",
@@ -230,6 +231,7 @@ export default defineConfig(
           allowList: {
             ...thirdPartyNames,
             testDir: true,
+            outputDir: true,
             env: true,
             configPath: true,
           },
