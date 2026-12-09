@@ -7,7 +7,13 @@ import type { Task } from "@narrowleaf/domain/task";
 import { normalizeTimeZone } from "@narrowleaf/domain/time-zone";
 import { listDonePage } from "./list-done.ts";
 import { applyMigrations } from "./migrations.ts";
-import { ownerStoreMigrations } from "./owner-store-migrations.ts";
+import {
+  toStoredPasskey,
+  type NewPasskey,
+  type PasskeyRow,
+  type StoredPasskey,
+} from "./passkeys.ts";
+import { userMigrations } from "./user-migrations.ts";
 import {
   constantTimeEqual,
   decodeSecret,
@@ -20,65 +26,6 @@ import { clampLimit, taskColumns, toTask, type TaskRow } from "./task-rows.ts";
 import { takeWriteAllowance } from "./write-limit.ts";
 
 const sessionLifetimeMilliseconds = 2_592_000_000;
-
-export type NewPasskey = {
-  credentialId: string;
-  publicKey: Uint8Array;
-  counter: number;
-  transports: string[];
-  aaguid: string;
-  name: string;
-  lastUsedAt: number | null;
-};
-
-export type StoredPasskey = {
-  credentialId: string;
-  publicKey: Uint8Array;
-  counter: number;
-  transports: string[];
-  aaguid: string;
-  name: string;
-  createdAt: number;
-  lastUsedAt: number | null;
-};
-
-type PasskeyRow = {
-  credential_id: string;
-  public_key: ArrayBuffer;
-  counter: number;
-  transports: string;
-  aaguid: string;
-  name: string;
-  created_at: number;
-  last_used_at: number | null;
-};
-
-/** The stored column is a JSON array of strings; anything else reads as no transports. */
-function parseTransports(text: string): string[] {
-  try {
-    const parsed: unknown = JSON.parse(text);
-    if (!Array.isArray(parsed)) return [];
-    const strings = parsed.filter(
-      (entry): entry is string => typeof entry === "string",
-    );
-    return strings.length === parsed.length ? strings : [];
-  } catch {
-    return [];
-  }
-}
-
-function toStoredPasskey(row: PasskeyRow): StoredPasskey {
-  return {
-    credentialId: row.credential_id,
-    publicKey: new Uint8Array(row.public_key),
-    counter: row.counter,
-    transports: parseTransports(row.transports),
-    aaguid: row.aaguid,
-    name: row.name,
-    createdAt: row.created_at,
-    lastUsedAt: row.last_used_at,
-  };
-}
 
 export type CaptureResult =
   | { task: Task }
@@ -93,12 +40,12 @@ export type CompleteResult =
 type NewOwner = { userId: string; displayName: string; timeZone: string };
 
 // One person's data (documentation/decisions/0004-durable-object-per-person.md).
-export class OwnerStore extends DurableObject<unknown> {
+export class User extends DurableObject<unknown> {
   constructor(state: DurableObjectState, environment: unknown) {
     super(state, environment);
     void state.blockConcurrencyWhile(() => {
-      applyMigrations(state.storage, ownerStoreMigrations, {
-        className: "OwnerStore",
+      applyMigrations(state.storage, userMigrations, {
+        className: "User",
       });
       return Promise.resolve();
     });

@@ -1,17 +1,17 @@
 import type { Route } from "./+types/development-seed";
+import { sampleTaskTitles } from "../../test-support/sample-task-titles.ts";
 import { requestIdContext } from "../library/context.ts";
 import { callDurableObject } from "../library/durable-object-call.ts";
 import { requireOwner } from "../library/middleware/session.ts";
 import { notFound } from "../library/responses.ts";
-import { sampleTaskTitles } from "../library/sample-task-titles.ts";
 
 // Development only: adds the sample tasks to the signed-in person's Inbox
 // (documentation/decisions/0007-development-user.md).
 export async function action({ request, context }: Route.ActionArgs) {
   if (!import.meta.env.DEV) throw notFound(context);
-  const { ownerId, ownerStore } = requireOwner(context, request);
+  const { ownerId, user } = requireOwner(context, request);
   const seeded = await callDurableObject(
-    () => ownerStore.seedSampleTasks(sampleTaskTitles),
+    () => user.seedSampleTasks(sampleTaskTitles),
     { requestId: context.get(requestIdContext) },
   );
   return Response.json({ ownerId, seeded });
