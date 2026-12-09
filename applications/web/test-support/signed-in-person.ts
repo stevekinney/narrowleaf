@@ -1,7 +1,11 @@
 import { env as environment } from "cloudflare:workers";
 import { RouterContextProvider } from "react-router";
 import type { VerifiedIdentity } from "../application/library/authentication/provider.ts";
-import { completeSignIn } from "../application/library/authentication/sign-in.ts";
+import {
+  completeSignIn,
+  directoryStub,
+  ownerStoreForUser,
+} from "../application/library/authentication/sign-in.ts";
 import {
   cloudflareContext,
   requestIdContext,
@@ -34,10 +38,45 @@ export function developmentIdentity(
   };
 }
 
-/** Signs a new person in and returns their id and a `Cookie` header value for `http://example.com/`. */
+function randomHexadecimal(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(4));
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join(
+    "",
+  );
+}
+
+/** Adds `count` passkeys the way Profile does: in the person's store, then linked in the Directory. */
+async function addSeededPasskeys(
+  ownerId: string,
+  count: number,
+): Promise<string[]> {
+  const store = ownerStoreForUser(environment, ownerId);
+  const directory = directoryStub(environment);
+  const credentialIds: string[] = [];
+  for (let index = 1; index <= count; index += 1) {
+    const credentialId = `seeded-${String(index)}-${randomHexadecimal()}`;
+    await store.addPasskey({
+      credentialId,
+      publicKey: new Uint8Array([1, 2, 3]),
+      counter: 0,
+      transports: [],
+      aaguid: "00000000-0000-0000-0000-000000000000",
+      name: "Passkey",
+      lastUsedAt: null,
+    });
+    await directory.linkIdentity("passkey", credentialId, ownerId);
+    credentialIds.push(credentialId);
+  }
+  return credentialIds;
+}
+
+/**
+ * Signs a new person in and returns their id and a `Cookie` header value for `http://example.com/`.
+ * `passkeys` adds that many passkeys, oldest first, and `passkeyIds` lists their credential ids.
+ */
 export async function createSignedInPerson(
-  options: { displayName?: string } = {},
-): Promise<{ ownerId: string; cookie: string }> {
+  options: { displayName?: string; passkeys?: number } = {},
+): Promise<{ ownerId: string; cookie: string; passkeyIds: string[] }> {
   const result = await completeSignIn(
     developmentIdentity(options.displayName),
     testContext(),
@@ -46,5 +85,9 @@ export async function createSignedInPerson(
   if ("error" in result) throw new Error(result.error);
   const cookie = result.setCookie.split(";")[0];
   if (cookie === undefined) throw new Error("no cookie");
-  return { ownerId: result.ownerId, cookie };
+  const passkeyIds = await addSeededPasskeys(
+    result.ownerId,
+    options.passkeys ?? 0,
+  );
+  return { ownerId: result.ownerId, cookie, passkeyIds };
 }

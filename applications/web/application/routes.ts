@@ -7,7 +7,14 @@ import {
 
 export default [
   index("routes/home.tsx"),
-  layout("routes/signed-in.tsx", [route("inbox", "routes/inbox.tsx")]),
+  layout("routes/signed-in.tsx", [
+    route("inbox", "routes/inbox.tsx"),
+    route("profile", "routes/profile.tsx"),
+  ]),
+  // JSON resource routes stay outside the layout, whose loader would redirect a signed-out request
+  // instead of answering 401.
+  route("profile/passkeys/start", "routes/profile-passkey-start.tsx"),
+  route("profile/passkeys/finish", "routes/profile-passkey-finish.tsx"),
   route("sign-out", "routes/sign-out.tsx"),
   route("create-account", "routes/create-account.tsx"),
   route("sign-in", "routes/sign-in.tsx"),
