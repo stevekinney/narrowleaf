@@ -42,7 +42,10 @@ export async function completeTaskForFetcher(
     return data({ error: "not-found" }, { status: 404 });
   return data(
     { error: "rate-limited", retryAfterSeconds: result.retryAfterSeconds },
-    { status: 429 },
+    {
+      status: 429,
+      headers: { "Retry-After": String(result.retryAfterSeconds) },
+    },
   );
 }
 

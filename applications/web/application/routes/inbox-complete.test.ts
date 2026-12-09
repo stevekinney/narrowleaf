@@ -157,6 +157,8 @@ test("a data request answers 200, 404, 422, 429 and 401", async () => {
   await fillWriteLimit(ownerId, 120);
   const limited = await complete("/inbox.data", [other], { cookie });
   expect(limited.status).toBe(429);
+  // Probed: the header is on the `data()` object (see complete-tasks.test.ts) but React Router
+  // doesn't forward it on a `.data` response, as for capture, so only the status is asserted here.
   expect((await statuses(ownerId)).get(other)).toBe("inbox");
 
   const signedOut = await complete("/inbox.data", [other], {});

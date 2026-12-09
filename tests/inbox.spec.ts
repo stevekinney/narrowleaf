@@ -8,6 +8,7 @@ import {
 import { expectNoSeriousViolations } from "./support/accessibility.ts";
 import { uniqueDevName } from "./support/development-user.ts";
 import { tabTo } from "./support/keyboard.ts";
+import { signal } from "./support/held-navigation.ts";
 import { seedInbox } from "./support/seed.ts";
 import { signInAs } from "./support/sign-in.ts";
 
@@ -202,8 +203,18 @@ test("a row is a 44 px tap target, to its far edge", async ({
   const row = taskList(page).getByRole("listitem").first();
   const { width, height } = await box(row);
   expect(height).toBeGreaterThanOrEqual(44);
+  // The tap saves the task, and the row leaves once the save finishes. Hold the save so the
+  // checked box can be seen for as long as the assertion needs.
+  const release = signal();
+  await page.route("**/inbox.data*", async (route) => {
+    if (route.request().method() === "POST") await release.promise;
+    await route.continue();
+  });
   await row.click({ position: { x: width - 3, y: height / 2 } });
   await expect(taskList(page).getByRole("checkbox").first()).toBeChecked();
+  release.resolve();
+  await expect(taskList(page).getByRole("listitem")).toHaveCount(20);
+  await expect(page.getByText("Newest 20 of 24")).toBeVisible();
 });
 
 test.describe("the slow state", () => {
@@ -230,8 +241,16 @@ test.describe("the slow state", () => {
   }, testInfo) => {
     await signInSeeded(page, testInfo);
     await openInbox(page);
+    // The page's timers are the test's to move, so how long the server takes can't decide it: a
+    // busy machine makes a real 100 ms navigation last past 300 ms. The 300 ms timer starts
+    // with the navigation and has to be cancelled when it ends, however long that took.
+    await page.clock.install();
+    await page.clock.pauseAt(new Date(Date.now() + 60_000));
+    const held = signal();
+    const release = signal();
     await page.route("**/*.data*", async (route) => {
-      await new Promise((resolve) => setTimeout(resolve, 100));
+      held.resolve();
+      await release.promise;
       await route.continue();
     });
     await page.evaluate(() => {
@@ -253,14 +272,33 @@ test.describe("the slow state", () => {
         attributeFilter: ["aria-busy"],
       });
     });
+    const busyTargets = () =>
+      page.evaluate(async () => {
+        // Let React render what the moved clock just asked for: its scheduler runs on messages,
+        // which the page clock doesn't fake, so two round trips come after its work.
+        for (let turn = 0; turn < 2; turn += 1) {
+          await new Promise<void>((resolve) => {
+            const channel = new MessageChannel();
+            channel.port1.onmessage = () => {
+              resolve();
+            };
+            channel.port2.postMessage(null);
+          });
+        }
+        const targets: unknown = Reflect.get(window, "busyTargets");
+        return Array.isArray(targets) ? targets.map(String) : ["no observer"];
+      });
     await olderTasksLink(page).click();
-    const seen = await page.evaluate(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 500));
-      const targets: unknown = Reflect.get(window, "busyTargets");
-      return Array.isArray(targets) ? targets.map(String) : ["no observer"];
-    });
-    expect(seen).toEqual([]);
+    await held.promise;
+    // Let React start the navigation's timer before the clock moves.
+    await busyTargets();
+    // The navigation is in flight; 200 ms of the page's time is under the 300 ms threshold.
+    await page.clock.runFor(200);
+    expect(await busyTargets()).toEqual([]);
+    release.resolve();
     await expect(taskList(page).getByRole("listitem")).toHaveCount(5);
+    await page.clock.runFor(1000);
+    expect(await busyTargets()).toEqual([]);
   });
 });
 
