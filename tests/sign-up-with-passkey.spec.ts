@@ -8,6 +8,7 @@ import {
   openCreateAccount,
 } from "./support/passkey.ts";
 import { signInAs } from "./support/sign-in.ts";
+import { isSessionCookie } from "./support/session-cookie.ts";
 
 const inviteError = "That invite code isn't right. Check it and try again.";
 
@@ -66,7 +67,7 @@ test("creates an account, signs in and ends at the Inbox", async ({ page }) => {
   await submit(page);
   await expectPath(page, "/inbox");
   const cookies = await page.context().cookies();
-  expect(cookies.find((cookie) => cookie.name === "session")?.httpOnly).toBe(
+  expect(cookies.find((cookie) => isSessionCookie(cookie))?.httpOnly).toBe(
     true,
   );
   expect(await credentialCount(authenticator)).toBe(1);

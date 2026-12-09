@@ -3,6 +3,7 @@ import { expectNoSeriousViolations } from "./support/accessibility.ts";
 import { uniqueDevName } from "./support/development-user.ts";
 import { tabTo } from "./support/keyboard.ts";
 import { signInAs } from "./support/sign-in.ts";
+import { isSessionCookie } from "./support/session-cookie.ts";
 
 const formPath = "/sign-in/development";
 
@@ -42,7 +43,7 @@ test("signing in lands on the Inbox and keeps the person signed in", async ({
   expect(new URL(page.url()).pathname).toBe("/inbox");
   await expectNoSeriousViolations(page);
   const cookies = await context.cookies();
-  expect(cookies.find((cookie) => cookie.name === "session")?.httpOnly).toBe(
+  expect(cookies.find((cookie) => isSessionCookie(cookie))?.httpOnly).toBe(
     true,
   );
   await page.reload();
@@ -61,7 +62,7 @@ test("signing out ends the session and pauses adoption until the next sign-in", 
   const landed = new URL(response.url());
   expect(landed.pathname + landed.search).toBe("/sign-in?notice=signed-out");
   const cookies = await context.cookies();
-  expect(cookies.some((cookie) => cookie.name === "session")).toBe(false);
+  expect(cookies.some((cookie) => isSessionCookie(cookie))).toBe(false);
   await page.goto("/");
   expect(new URL(page.url()).pathname).toBe("/sign-in");
   await expectNoSeriousViolations(page);
@@ -266,7 +267,7 @@ test.describe("without JavaScript", () => {
     await submitButton(page).click();
     await page.waitForURL((url) => url.pathname === "/inbox");
     const cookies = await context.cookies();
-    expect(cookies.some((cookie) => cookie.name === "session")).toBe(true);
+    expect(cookies.some((cookie) => isSessionCookie(cookie))).toBe(true);
     await context.close();
   });
 });

@@ -14,7 +14,20 @@ cp applications/web/.dev.vars.example applications/web/.dev.vars
 pnpm run dev
 ```
 
-Open the URL printed by the server. The example variables let you use the app as `dev-alex` without setting up a passkey. Each worktree has its own development port and local data. [Development user](documentation/decisions/0007-development-user.md) · [Per-worktree local state](documentation/decisions/0008-per-worktree-local-state.md)
+Open the URL printed by the server. The example variables let you use the app as `dev-alex` without setting up a passkey. Each worktree has its own development port and local data. [Development user](documentation/decisions/0042-adopt-the-development-user-on-named-local-hosts.md) · [Per-worktree local state](documentation/decisions/0008-per-worktree-local-state.md)
+
+### Work on several branches at once
+
+Each checkout gets a stable HTTPS address named after its branch, so `steve/move-seed-fixtures` is `https://steve-move-seed-fixtures.narrowleaf.localhost`, and its Playwright servers never collide with another checkout's. [Worktrunk](https://worktrunk.dev) (`wt`) creates the checkout and installs dependencies, and [Portless](https://github.com/vercel-labs/portless) puts the name in front of the dev server. [Naming local addresses](documentation/decisions/0041-name-local-addresses-from-the-branch.md)
+
+```sh
+wt switch --create steve/move-seed-fixtures     # installs, copies .dev.vars, generates types
+node scripts/worktree-dev.ts start --wait       # runs the dev server as a Pueue task
+node scripts/worktree-dev.ts status             # stopped, starting, ready, failed, unavailable
+node scripts/worktree-dev.ts stop               # also runs before `wt remove`
+```
+
+One-time setup on each machine: install [Worktrunk](https://worktrunk.dev), [Pueue](https://github.com/Nukesor/pueue) and start its daemon (`pueued -d`), approve the project hooks the first time `wt` asks, and run `pnpm exec portless trust` so your browser trusts the local certificate (it asks for your password). Without Portless, `pnpm run dev` still serves `http://localhost:<port>`. Playwright uses loopback ports when `CI` is set or `PORTLESS=0`.
 
 ### Work with local data
 

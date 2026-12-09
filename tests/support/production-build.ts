@@ -1,9 +1,9 @@
-import { derivePorts } from "../../scripts/ports.ts";
+import { loadEndpoints } from "../../scripts/worktree-dev/endpoints.ts";
 
-const ports = derivePorts();
+const endpoints = loadEndpoints();
 
 /** The production-build preview whose built `.dev.vars` sets `NARROWLEAF_DEV_USER`. */
-export const guardedOrigin = `http://localhost:${String(ports.preview)}`;
+export const guardedOrigin = endpoints.preview.origin;
 
 /** The production-build preview whose built `.dev.vars` sets no variables. */
-export const unguardedOrigin = `http://localhost:${String(ports.previewUnguarded)}`;
+export const unguardedOrigin = endpoints.previewUnguarded.origin;

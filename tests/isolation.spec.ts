@@ -30,6 +30,7 @@ import {
   type Pair,
   type Person,
 } from "./support/two-people.ts";
+import { isSessionCookie } from "./support/session-cookie.ts";
 
 const uuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -157,7 +158,7 @@ async function expectSessionEnded(sam: Person) {
   expect(url.search).toContain("notice=session-ended");
   await expect(page.getByText(meetup)).toHaveCount(0);
   expect(
-    (await context.cookies()).find((cookie) => cookie.name === "session"),
+    (await context.cookies()).find((cookie) => isSessionCookie(cookie)),
   ).toBeUndefined();
   await expectNoSeriousViolations(page);
 }

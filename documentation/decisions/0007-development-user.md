@@ -1,7 +1,7 @@
 # 0007. Local development adopts a development user, and authorization still runs
 
 - Date: 2026-12-08
-- Status: Accepted
+- Status: Superseded by 0042
 
 ## Choice
 

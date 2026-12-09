@@ -1,7 +1,7 @@
 # 0038. Worktrunk, Portless, and Pueue compose the local worktree lifecycle
 
 - Date: 2026-12-09
-- Status: Accepted
+- Status: Superseded by 0041
 
 ## Choice
 

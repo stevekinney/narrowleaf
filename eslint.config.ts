@@ -68,6 +68,8 @@ const thirdPartyNames = {
   params: true,
   // WebAuthn's `PublicKeyCredentialCreationOptions.pubKeyCredParams`
   pubKeyCredParams: true,
+  // Node's `child_process` spawn option `env`
+  env: true,
 };
 
 const nameReplacements = Object.fromEntries(
@@ -84,6 +86,10 @@ export default defineConfig(
     "**/.wrangler/",
     "**/worker-configuration.d.ts",
     "tmp/",
+    // The plugin imports `claude-code`, whose types the engine writes beside it when it loads, so
+    // typed lint can't run in a fresh checkout or in CI. `pnpm run plugin:test` and
+    // `pnpm run plugin:validate` check it instead.
+    ".claude/skills/narrowleaf-worktree/",
   ]),
   {
     linterOptions: { reportUnusedDisableDirectives: "error" },
@@ -232,7 +238,8 @@ export default defineConfig(
             ...thirdPartyNames,
             testDir: true,
             outputDir: true,
-            env: true,
+            // Playwright's `launchOptions.args`
+            args: true,
             configPath: true,
           },
         },

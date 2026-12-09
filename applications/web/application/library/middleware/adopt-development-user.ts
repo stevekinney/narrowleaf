@@ -4,22 +4,22 @@ import type { RouterContextProvider } from "react-router";
 import { findOrCreateUser, userForId } from "../authentication/sign-in.ts";
 import { cloudflareContext, requestIdContext } from "../context.ts";
 import { developmentUserName } from "../development-user.ts";
+import { isLocalDevelopmentHost } from "../local-host.ts";
 import { serverError } from "../responses.ts";
 import { hasAdoptionPausedCookie } from "../session-cookie.ts";
 
 type Context = Readonly<RouterContextProvider>;
 type Owner = { ownerId: string; user: DurableObjectStub<User> };
 
-const localHosts = new Set(["localhost", "127.0.0.1"]);
-
 function isLocalHost(request: Request): boolean {
-  return localHosts.has(new URL(request.url).hostname);
+  return isLocalDevelopmentHost(new URL(request.url).hostname);
 }
 
 /**
  * Signs a request in as the development user without a cookie or a session, in development builds on
- * localhost only (documentation/decisions/0007-development-user.md). A valid cookie is checked first
- * by the session middleware, so it always wins.
+ * loopback and `.narrowleaf.localhost` names only
+ * (documentation/decisions/0042-adopt-the-development-user-on-named-local-hosts.md). A valid cookie is
+ * checked first by the session middleware, so it always wins.
  */
 export async function adoptDevelopmentUser(
   context: Context,

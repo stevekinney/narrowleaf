@@ -10,6 +10,7 @@ import {
   type TestInfo,
 } from "@playwright/test";
 import { uniqueDevName } from "./development-user.ts";
+import { isSessionCookie } from "./session-cookie.ts";
 
 type ProjectUse = TestInfo["project"]["use"];
 export type Person = { name: string; context: BrowserContext; page: Page };
@@ -21,9 +22,12 @@ export type Pair = { alex: Person; sam: Person };
  * `desktop` and `phone` projects set is carried over by name.
  */
 function projectContextOptions(use: ProjectUse): BrowserContextOptions {
-  const { baseURL, viewport, isMobile, hasTouch } = use;
+  const { baseURL, viewport, isMobile, hasTouch, ignoreHTTPSErrors } = use;
   return {
     ...(baseURL === undefined ? {} : { baseURL }),
+    // Chromium's launch flag doesn't reach a context's API client, so a named HTTPS origin whose
+    // certificate isn't trusted would fail `page.request` calls without this.
+    ...(ignoreHTTPSErrors === undefined ? {} : { ignoreHTTPSErrors }),
     ...(viewport === undefined ? {} : { viewport }),
     ...(isMobile === undefined ? {} : { isMobile }),
     ...(hasTouch === undefined ? {} : { hasTouch }),
@@ -51,8 +55,8 @@ export const test = base.extend<{ pair: Pair }>({
 export async function sessionCookieOf(
   context: BrowserContext,
 ): Promise<Cookie> {
-  const cookie = (await context.cookies()).find(
-    (candidate) => candidate.name === "session",
+  const cookie = (await context.cookies()).find((candidate) =>
+    isSessionCookie(candidate),
   );
   if (cookie === undefined) throw new Error("There is no session cookie.");
   return cookie;
