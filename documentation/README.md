@@ -21,4 +21,4 @@ corepack pnpm exec playwright test --config scripts/mark-done-review.config.ts
 node scripts/render-mark-done-review.ts
 ```
 
-Open the printed path, `tmp/screenshots/NL-17/index.html`. The annotated PNGs are next to it and the recording is in `tmp/recordings/NL-17/walkthrough.webm`. Keep both ignored directories in the worktree so the relative media links resolve.
+Open the printed path, `tmp/screenshots/NL-17/index.html`. Use a chapter button or enter a timestamp to jump to an exact point. The annotated PNGs are next to it and the recording is in `tmp/recordings/NL-17/walkthrough.webm`. Keep both ignored directories in the worktree so the relative media links resolve.
