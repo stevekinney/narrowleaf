@@ -280,6 +280,31 @@ describe("stopOperation", () => {
   });
 });
 
+describe("stopOperation when lsof can't answer", () => {
+  it("fails instead of claiming there is nothing to stop", async () => {
+    const world = fakeWorld({
+      strays: [{ pid: 31, group: 900, cwd: identity.path }],
+      lsofFails: true,
+    });
+    const outcome = await stopOperation(identity, world.dependencies);
+    expect(outcome.exitCode).toBe(1);
+    expect(outcome.message).toContain("lsof didn't answer");
+  });
+
+  it("fails after stopping a task it can't confirm the port for", async () => {
+    const world = fakeWorld({ tasks: [task(5, mine)], lsofFails: true });
+    const outcome = await stopOperation(identity, world.dependencies);
+    expect(outcome.exitCode).toBe(1);
+    expect(outcome.message).toContain("couldn't check whether port");
+  });
+
+  it("still reports nothing to stop when lsof answers with no listeners", async () => {
+    const world = fakeWorld({});
+    const outcome = await stopOperation(identity, world.dependencies);
+    expect(outcome).toEqual({ exitCode: 0, message: "Nothing to stop." });
+  });
+});
+
 describe("stopOperation confirms the task is gone", () => {
   const jumpingClock = (world: ReturnType<typeof fakeWorld>) => {
     let clock = Date.now();

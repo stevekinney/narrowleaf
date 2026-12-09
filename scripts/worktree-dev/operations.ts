@@ -24,12 +24,7 @@ import {
   type CheckoutStatus,
   type Dependencies,
 } from "./status.ts";
-import {
-  listenersOnPort,
-  portIsFree,
-  sweepStrays,
-  terminateProcess,
-} from "./processes.ts";
+import { listenersOnPort, sweepStrays, terminateProcess } from "./processes.ts";
 import { findOwnedRoute, probeSignIn, readAuthority } from "./readiness.ts";
 
 export type Outcome = { exitCode: 0 | 1; message: string };
@@ -324,7 +319,11 @@ async function clearLeftovers(
   if (!(await routeIsGone(identity, dependencies))) {
     return "its route is still registered";
   }
-  return portIsFree(identity, dependencies.run)
+  const holders = listenersOnPort(identity.ports.dev, dependencies.run);
+  if (holders === null) {
+    return `it couldn't check whether port ${String(identity.ports.dev)} is free, because lsof didn't answer`;
+  }
+  return holders.length === 0
     ? null
     : `something in this checkout still listens on port ${String(identity.ports.dev)}`;
 }
@@ -372,6 +371,12 @@ function nothingToStop(
     !routes.ok ||
     routes.routes.some((route) => route.port === identity.ports.dev);
   const holders = listenersOnPort(identity.ports.dev, dependencies.run);
+  if (holders === null) {
+    return {
+      exitCode: 1,
+      message: `Not stopping: lsof didn't answer, so port ${String(identity.ports.dev)} can't be checked.`,
+    };
+  }
   if (!routeHeld && holders.length === 0) {
     return { exitCode: 0, message: "Nothing to stop." };
   }

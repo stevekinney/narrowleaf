@@ -37,6 +37,8 @@ export type WorldOptions = {
   removeRoutesOnKill?: boolean;
   /** `pueue kill` fails. */
   killFails?: boolean;
+  /** `lsof` can't run, as when it isn't installed. */
+  lsofFails?: boolean;
   /** `pueue kill` succeeds, but the task never finishes. */
   neverFinishes?: boolean;
   /** `pueue remove` fails. */
@@ -144,6 +146,7 @@ function pueue(state: State, commandArguments: string[]): RunResult {
 }
 
 function lsof(state: State, commandArguments: string[]): RunResult {
+  if (state.options.lsofFails === true) return { status: null, stdout: "" };
   if (commandArguments.some((a) => a.startsWith("-iTCP"))) {
     const listening = state.strays
       .filter((stray) => stray.listens !== false)

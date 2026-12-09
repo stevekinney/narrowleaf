@@ -23,18 +23,22 @@ function numbers(text: string, prefix: string): number[] {
     .filter((value) => Number.isInteger(value) && value > 0);
 }
 
-/** Processes listening on a TCP port. */
+/**
+ * Processes listening on a TCP port, or null when `lsof` couldn't answer. `lsof` exits 1 with no
+ * output when nothing listens, which is an answer; a missing binary or any other exit is not.
+ */
 export function listenersOnPort(
   port: number,
   run: Runner = runCommand,
-): number[] {
+): number[] | null {
   const result = run("lsof", [
     "-nP",
     `-iTCP:${String(port)}`,
     "-sTCP:LISTEN",
     "-Fp",
   ]);
-  return result.status === 0 ? numbers(result.stdout, "p") : [];
+  if (result.status === 0) return numbers(result.stdout, "p");
+  return result.status === 1 && result.stdout.trim() === "" ? [] : null;
 }
 
 /** Every process and its group, from `ps`. */
@@ -79,7 +83,9 @@ export function strayProcesses(
   run: Runner = runCommand,
 ): number[] {
   const inCheckout = (pid: number) => isInCheckout(identity, pid, run);
-  const listeners = listenersOnPort(identity.ports.dev, run).filter(inCheckout);
+  const listeners = (listenersOnPort(identity.ports.dev, run) ?? []).filter(
+    inCheckout,
+  );
   if (listeners.length === 0) return [];
   const table = processGroups(run);
   const groups = new Set(
@@ -117,11 +123,4 @@ export async function sweepStrays(
     }
   }
   return strays.length;
-}
-
-export function portIsFree(
-  identity: CheckoutIdentity,
-  run: Runner = runCommand,
-): boolean {
-  return listenersOnPort(identity.ports.dev, run).length === 0;
 }
