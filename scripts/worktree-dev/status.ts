@@ -201,6 +201,8 @@ export type Dependencies = {
   terminate?: Terminate;
   /** Waits between steps. Tests replace it so they don't sleep. */
   wait?: (milliseconds: number) => Promise<void>;
+  /** Where the start lock lives. Tests give each run its own folder. */
+  lockDirectory?: string;
 };
 
 export const defaultDependencies: Dependencies = {

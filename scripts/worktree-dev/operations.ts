@@ -24,6 +24,7 @@ import {
   type CheckoutStatus,
   type Dependencies,
 } from "./status.ts";
+import { withCheckoutLock } from "./lock.ts";
 import { listenersOnPort, sweepStrays, terminateProcess } from "./processes.ts";
 import { findOwnedRoute, probeSignIn, readAuthority } from "./readiness.ts";
 
@@ -185,24 +186,59 @@ export async function startOperation(
   options: StartOptions,
 ): Promise<Outcome> {
   const dependencies = options.dependencies ?? defaultDependencies;
+  // Looking for a task and adding one happen under a lock shared by every CLI process, so two
+  // starts can't both see none. Waiting for readiness happens after it is released.
+  const locked = await withCheckoutLock(
+    identity,
+    async () => await findOrAddTask(identity, dependencies),
+    dependencies.lockDirectory === undefined
+      ? {}
+      : { directory: dependencies.lockDirectory },
+  );
+  if (!locked.acquired) {
+    return {
+      exitCode: 1,
+      message: "Another start of this checkout is still running; try again.",
+    };
+  }
+  const { value } = locked;
+  if ("outcome" in value) return value.outcome;
+  if (options.wait) {
+    return await settledOutcome(value.taskId, identity, dependencies);
+  }
+  return (
+    value.existing ?? {
+      exitCode: 0,
+      message: `Started task ${String(value.taskId)}.`,
+    }
+  );
+}
+
+/** Either the answer already, or the task to report: `existing` is set when it was reused. */
+type TaskFound =
+  { outcome: Outcome } | { taskId: number; existing: Outcome | null };
+
+async function findOrAddTask(
+  identity: CheckoutIdentity,
+  dependencies: Dependencies,
+): Promise<TaskFound> {
   const status = await observeCheckout(identity, dependencies);
   const existing = existingTaskOutcome(status);
   if (existing !== null) {
     // Reusing a task still has to honor --wait, so it works as a readiness gate.
-    return options.wait && status.taskId !== undefined
-      ? await settledOutcome(status.taskId, identity, dependencies)
-      : existing;
+    return status.taskId === undefined
+      ? { outcome: existing }
+      : { taskId: status.taskId, existing };
   }
   const replaced = replaceFinishedTask(status, dependencies);
-  if (replaced !== null) return replaced;
+  if (replaced !== null) return { outcome: replaced };
   const id = addTask(identity, dependencies.run);
   if (id === null) {
-    return { exitCode: 1, message: "Pueue wouldn't add the task." };
+    return {
+      outcome: { exitCode: 1, message: "Pueue wouldn't add the task." },
+    };
   }
-  if (!options.wait) {
-    return { exitCode: 0, message: `Started task ${String(id)}.` };
-  }
-  return await settledOutcome(id, identity, dependencies);
+  return { taskId: id, existing: null };
 }
 
 async function settledOutcome(

@@ -163,6 +163,28 @@ describe("startOperation", () => {
     expect(verbs).not.toContain("remove");
   });
 
+  it("two starts at once add one task, and the second reports the first's", async () => {
+    const world = fakeWorld({});
+    const [first, second] = await Promise.all([
+      startOperation(identity, {
+        wait: false,
+        dependencies: world.dependencies,
+      }),
+      startOperation(identity, {
+        wait: false,
+        dependencies: world.dependencies,
+      }),
+    ]);
+    const adds = world.commands.filter(([, verb]) => verb === "add");
+    expect(adds).toHaveLength(1);
+    expect([first.exitCode, second.exitCode]).toEqual([0, 0]);
+    expect(
+      [first.message, second.message].filter((message) =>
+        message.startsWith("Started task"),
+      ),
+    ).toHaveLength(1);
+  });
+
   it("applies --wait to a task that is already starting", async () => {
     const world = fakeWorld({
       tasks: [task(5, mine)],

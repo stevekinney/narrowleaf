@@ -22,9 +22,12 @@ export type Pair = { alex: Person; sam: Person };
  * `desktop` and `phone` projects set is carried over by name.
  */
 function projectContextOptions(use: ProjectUse): BrowserContextOptions {
-  const { baseURL, viewport, isMobile, hasTouch } = use;
+  const { baseURL, viewport, isMobile, hasTouch, ignoreHTTPSErrors } = use;
   return {
     ...(baseURL === undefined ? {} : { baseURL }),
+    // Chromium's launch flag doesn't reach a context's API client, so a named HTTPS origin whose
+    // certificate isn't trusted would fail `page.request` calls without this.
+    ...(ignoreHTTPSErrors === undefined ? {} : { ignoreHTTPSErrors }),
     ...(viewport === undefined ? {} : { viewport }),
     ...(isMobile === undefined ? {} : { isMobile }),
     ...(hasTouch === undefined ? {} : { hasTouch }),

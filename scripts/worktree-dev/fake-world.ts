@@ -1,5 +1,8 @@
 // A stateful stand-in for Pueue, Portless, lsof and ps, shared by the operation tests. It records
 // every command it is given and every signal it is asked to send.
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { checkoutIdentity } from "./checkout.ts";
 import type { Route, Runner, RunResult } from "./portless.ts";
 import { signInTitle } from "./readiness.ts";
@@ -202,6 +205,8 @@ export function fakeWorld(options: WorldOptions) {
   const dependencies: Dependencies = {
     run: runner(state, commands),
     now: () => Date.now(),
+    // Each world has its own lock folder, so test files running side by side never share a lock.
+    lockDirectory: mkdtempSync(join(tmpdir(), "narrowleaf-lock-test-")),
     wait: () => Promise.resolve(),
     terminate: (pid, signal) => {
       signalled.push(`${signal}:${String(pid)}`);
