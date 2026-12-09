@@ -8,16 +8,17 @@ https://narrowleaf.lostgradient.workers.dev
 
 ## Deploy run
 
-- URL: https://github.com/stevekinney/narrowleaf/actions/runs/48318244717
-- `headSha`: `5382d66c159e134d980b9f33eb5b935d9d0e3ad7`
+- URL: https://github.com/stevekinney/narrowleaf/actions/runs/48322167529
+- `headSha`: `cfc2cbf7e10706e7688744d95a7aef75ce4eab82`
 
-It was the last `Deploy` run on `main` when the journey ran, and it succeeded. This pull request's own post-merge deploy run is reported in the pull request comment, not here.
+It was the last `Deploy` run on `main` before this pull request was merged, and it succeeded. The smoke check below ran against it. This pull request's own post-merge deploy run is reported in the pull request comment, not here.
 
 ## Steel-thread commits
 
 `git log --oneline --first-parent d852a2a..origin/main`
 
 ```text
+cfc2cbf Keep shared web fixtures in test-support (#38)
 5382d66 Lower the invite code minimum to 8 characters (#36)
 9fc7b2a Record approved workshop decisions (#35)
 73a6eca Add a command that sets the invite code from a hidden prompt (#34)
@@ -69,7 +70,7 @@ PASS 3 development routes are 404
 PASS 4 GET /inbox redirects to /sign-in?return=%2Finbox
 PASS 5 POST /inbox from a foreign origin is 403
 PASS 6 GET /no-such-page is 404 with the not-found page
-PASS 7 cf-ray a674967ecb6adfc1-PIT
+PASS 7 cf-ray a674ae988c4bd320-MCI
 7 of 7 checks passed
 ```
 
@@ -77,7 +78,7 @@ PASS 7 cf-ray a674967ecb6adfc1-PIT
 
 `pnpm run verify:production -- https://narrowleaf.lostgradient.workers.dev --screenshots <directory outside the repository> --run 2`
 
-Run 2 of the three allowed. Run 1 failed at step 2 because of two defects in the script itself (see Findings), so this is the first complete walkthrough. The script redacts the invite code from everything it prints; `grep -c -F` for the code over this output and over this file counts 0.
+Run 2, made against the deploy of `5382d66` (https://github.com/stevekinney/narrowleaf/actions/runs/48318244717). `main` has moved to `cfc2cbf` since, and the journey wasn't repeated: #36 changed only the local `set-invite-code` script (its minimum length), and #38 moved test fixtures into `test-support` and added decision record 0037. Neither changes anything the journey exercises. The smoke check above was taken again on the `cfc2cbf` deploy. Run 1 failed at step 2 because of two defects in the script itself (see Findings), so this is the first complete walkthrough. The script redacts the invite code from everything it prints; `grep -c -F` for the code over this output and over this file counts 0.
 
 ```text
 $ node scripts/verify-production.ts -- https://narrowleaf.lostgradient.workers.dev --screenshots /private/tmp/claude-501/s/615458672591/scratchpad/production-shots --run 2
@@ -143,7 +144,8 @@ Release verification stays open until someone records the VoiceOver observations
 
 ## Findings
 
-- **Run 1 failed at step 2, and the failure was in the script.** The first run (`--run 1`, account `Production check one`) printed `FAIL 2 captured, reloaded and completed` with `expect(locator).toHaveCount(expected) failed`, `Expected: 1`, `Received: 0`, `Timeout: 5000ms` for the Inbox row after the reload. Two script defects explain it. `expect.configure` returns a new `expect` and the script ignored the return value, so the 20-second timeout never applied. And the capture step waited only for the checkbox, not for `Captured just now`, so the reload could cut off the capture request while it was in flight. Both were fixed (the script now uses the configured `expect` and waits for `Captured just now`) and run 2 passed every step. Run 1 isn't evidence of a product defect, but it also isn't evidence against one: whether the task reached the server in run 1 isn't known.
+- **Run 1 failed at step 2, and the failure was in the script.** The first run (`--run 1`, account `Production check one`) printed `FAIL 2 captured, reloaded and completed` with `expect(locator).toHaveCount(expected) failed`, `Expected: 1`, `Received: 0`, `Timeout: 5000ms` for the Inbox row after the reload. Two script defects explain it. `expect.configure` returns a new `expect` and the script ignored the return value, so the 20-second timeout never applied. And the capture step waited only for the checkbox, not for `Captured just now`, so the reload could cut off the capture request while it was in flight. Both were fixed (the script now uses the configured `expect` and waits for `Captured just now`) and run 2 passed every step. Run 1 isn't evidence of a product defect on its own.
+- **Run 1's capture request, from Workers Logs** (`cf o11y telemetry query`, every event in run 1's window, 1796825372000 to 1796825470000 ms). The request log shows `POST /inbox.data` finishing with status 500 at 1796825375176, 21 ms after the reload's `GET /inbox` (status 200) finished, and the OwnerStore call that follows the 500 line is 9 ms later. That fits the reload overlapping the capture request: the list was read before the capture ran, and the capture's response was a 500, most likely because the browser dropped the connection. The logs don't say whether the task was stored: the log lines carry no error text, and run 1 made no later request that would list the Inbox. That `Production check one` may hold an open `Organize a meetup`, and that a cancelled capture is logged as a 500, are both unresolved. Run 2, which waited for the server to store the task before reloading, saw the task stored and listed.
 - Step 4 needed no fallback: authenticator B created the second credential while A was silent, with no `InvalidStateError`.
 - Both sign-up finishes answered 200.
 - `verify-production.ts` is 579 lines of code, which trips the 400-line `max-lines` warning (the error limit is 600). The issue's file list allows no second file.
@@ -152,16 +154,15 @@ Release verification stays open until someone records the VoiceOver observations
 
 - The account's `workers.dev` subdomain through `cf`: no `cf` command that reads it turned up in `cf cli search`. The URL is the one the deploy issue verified, and every check above answered from that host.
 - VoiceOver, on every screen, and forced colours on every screen but the Inbox (see above).
-- Whether run 1's captured task was stored.
 
 ## Accounts left in production
 
 Pre-merge runs only. The post-merge receipt on the pull request records the final run and the cumulative counts. Nothing was deleted.
 
-| Run | Account                      | Outcome   | Tasks it holds                                                         |
-| --- | ---------------------------- | --------- | ---------------------------------------------------------------------- |
-| 1   | `Production check one`       | confirmed | `Organize a meetup`, open, if the capture reached the server (unknown) |
-| 2   | `Production check one run 2` | confirmed | `Organize a meetup`, completed                                         |
-| 2   | `Production check two run 2` | confirmed | `Forced colours check`, open                                           |
+| Run | Account                      | Outcome   | Tasks it holds                                                      |
+| --- | ---------------------------- | --------- | ------------------------------------------------------------------- |
+| 1   | `Production check one`       | confirmed | `Organize a meetup`, open, if the capture was stored (see Findings) |
+| 2   | `Production check one run 2` | confirmed | `Organize a meetup`, completed                                      |
+| 2   | `Production check two run 2` | confirmed | `Forced colours check`, open                                        |
 
 Pre-merge subtotal: 3 accounts confirmed, 0 possible.
