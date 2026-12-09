@@ -48,6 +48,8 @@ type Engine = EngineInterface;
 export async function refreshLocal($: Engine): Promise<void> {
   const info = await currentCheckout($);
   if (info === null) return;
+  // An action in flight owns the busy flag; reading in the middle would re-enable its buttons.
+  if ((await readLocalBusy($)) !== null) return;
   await changeLocalBusy($, () => "refresh");
   try {
     const observation = await observeLocal($, info.root);

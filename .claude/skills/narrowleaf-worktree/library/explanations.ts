@@ -25,7 +25,8 @@ const secretPatterns: readonly RegExp[] = [
   /\blin_(?:api|oauth)_[A-Za-z0-9]{16,}/g,
   /\bcf[a-z]{1,3}_[A-Za-z0-9]{16,}/g,
   /\b(?:sk|pk|rk)-[A-Za-z0-9_-]{16,}/g,
-  /\b(token|secret|password|api[_-]?key|authorization)\b\s*[:=]\s*\S+/gi,
+  // A name that merely contains the word counts too: CLOUDFLARE_API_TOKEN, SESSION_SECRET, CF_API_KEY.
+  /\b([A-Za-z0-9_-]*(?:token|secret|passw(?:or)?d|api[_-]?key|authorization)[A-Za-z0-9_-]*)\s*[:=]\s*\S+/gi,
 ];
 
 /** Removes anything shaped like a credential. The prompt is built from this, never from raw text. */

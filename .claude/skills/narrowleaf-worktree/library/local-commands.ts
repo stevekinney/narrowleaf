@@ -7,6 +7,7 @@ import type {
   LocalActionResult,
   LocalObservation,
 } from "../types";
+import { redact } from "./explanations";
 import {
   boundOutput,
   parseStatusOutput,
@@ -109,10 +110,12 @@ export async function runLocalAction(
       action,
       at,
       isOk: result.exitCode === 0,
-      output: boundOutput(printed.trim() === "" ? result.stdout : printed),
+      output: redact(
+        boundOutput(printed.trim() === "" ? result.stdout : printed),
+      ),
     };
   } catch (error) {
-    return { action, at, isOk: false, output: messageOf(error) };
+    return { action, at, isOk: false, output: redact(messageOf(error)) };
   }
 }
 

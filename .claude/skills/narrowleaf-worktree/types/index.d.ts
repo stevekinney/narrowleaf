@@ -17,6 +17,7 @@ export type LocalStatus = {
   state: LocalState;
   observedAt: string;
   taskId?: number;
+  taskEnded?: true;
   httpsUrl?: string;
   loopbackUrl?: string;
   reason?: string;

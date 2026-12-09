@@ -83,7 +83,7 @@ const rows: Row[] = [
   },
   {
     state: "failed",
-    extra: { taskId: 3, reason: "The task ended: Failed." },
+    extra: { taskId: 3, taskEnded: true, reason: "The task ended: Failed." },
     start: true,
     stop: true,
     logs: true,
@@ -91,10 +91,13 @@ const rows: Row[] = [
   },
   {
     state: "failed",
-    extra: { reason: "No route appeared." },
-    start: true,
-    stop: false,
-    logs: false,
+    extra: {
+      taskId: 3,
+      reason: "No route appeared inside the startup window.",
+    },
+    start: false,
+    stop: true,
+    logs: true,
     open: false,
   },
   {

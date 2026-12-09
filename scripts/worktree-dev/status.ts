@@ -40,6 +40,8 @@ export type CheckoutStatus = {
   state: CheckoutState;
   observedAt: string;
   taskId?: number;
+  /** True for a failed status whose task has finished, so start may clear it and go again. */
+  taskEnded?: true;
   httpsUrl?: string;
   loopbackUrl?: string;
   reason?: string;
@@ -148,6 +150,7 @@ function idleStatus(
       ...base,
       state: "failed",
       taskId: finished.id,
+      taskEnded: true,
       reason: `The task ended: ${finished.outcome ?? "unknown"}.`,
     };
   }

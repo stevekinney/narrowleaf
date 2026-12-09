@@ -199,6 +199,7 @@ describe("deriveStatus", () => {
     expect(status).toMatchObject({
       state: "failed",
       taskId: 7,
+      taskEnded: true,
       reason: "The task ended: failed (exit 1).",
     });
   });

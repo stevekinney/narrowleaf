@@ -22,6 +22,8 @@ async function openDetails($: Engine, options: PluginOptions): Promise<string> {
     closeOnEscape: true,
   });
   if (!opened.isPlaced) return `Details could not open: ${opened.reason}`;
+  // The band shows what Local last read, which may be old; reading it is one quick CLI call.
+  void refreshLocal($);
   const active = await readTab($);
   if (await isStale($, active)) {
     void refreshTab($, active, { sources: createSources($, options), options });

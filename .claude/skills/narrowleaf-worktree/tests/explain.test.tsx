@@ -16,6 +16,9 @@ describe("redaction and bounds", () => {
       "ghp_abcdefghijklmnopqrstuvwxyz0123456789",
       "lin_api_abcdefghijklmnopqrstuvwx",
       "CLOUDFLARE_API_TOKEN=cfut_abcdefghijklmnopqrstuvwxyz",
+      "SESSION_SECRET=0123456789abcdef0123456789abcdef",
+      "CF_API_KEY=deadbeefdeadbeefdeadbeef",
+      "DATABASE_PASSWORD=correct-horse-battery",
       "password: hunter2",
       "sk-abcdefghijklmnopqrstuvwxyz",
     ].join("\n");
@@ -27,6 +30,9 @@ describe("redaction and bounds", () => {
       "cfut_",
       "hunter2",
       "sk-abc",
+      "0123456789abcdef0123456789abcdef",
+      "deadbeefdeadbeefdeadbeef",
+      "correct-horse-battery",
     ]) {
       expect(clean).not.toContain(secret);
     }
@@ -45,14 +51,15 @@ describe("redaction and bounds", () => {
         reason: "boom",
       },
     };
-    const long = "x".repeat(10_000);
     const built = localExplanation(observation, {
       action: "logs",
       isOk: true,
       at: 0,
-      output: `${long} token=abc123`,
+      output: `API_TOKEN=abc123\n${"x".repeat(10_000)}`,
     });
     expect(built.prompt.length).toBeLessThanOrEqual(maximumPromptCharacters);
+    expect(built.prompt).not.toContain("abc123");
+    expect(built.prompt).toContain("API_TOKEN=[redacted]");
     expect(built.prompt).toContain("State: Failed");
     expect(built.prompt).toContain("Reason: boom");
     expect(built.prompt).toContain("Do not run commands");

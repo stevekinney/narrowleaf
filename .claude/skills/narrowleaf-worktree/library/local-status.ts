@@ -54,7 +54,7 @@ export function unavailableObservation(
 
 type OptionalFields = Pick<
   LocalStatus,
-  "httpsUrl" | "loopbackUrl" | "reason" | "taskId"
+  "httpsUrl" | "loopbackUrl" | "reason" | "taskId" | "taskEnded"
 >;
 
 const wrongType = "one of its optional fields has the wrong type";
@@ -72,7 +72,11 @@ function readOptionalFields(
       fields[key] = value;
     }
   }
-  const { reason, taskId } = record;
+  const { reason, taskId, taskEnded } = record;
+  if (taskEnded !== undefined) {
+    if (taskEnded !== true) return wrongType;
+    fields.taskEnded = true;
+  }
   if (reason !== undefined) {
     if (typeof reason !== "string") return wrongType;
     fields.reason = reason;
@@ -169,8 +173,15 @@ const hasTaskStates: readonly LocalState[] = [
 ];
 
 function startAvailability(status: LocalStatus): Availability {
-  if (status.state === "stopped" || status.state === "failed") {
-    return { isEnabled: true, reason: "" };
+  if (status.state === "stopped") return { isEnabled: true, reason: "" };
+  // A failed task that is still running makes the CLI refuse; only an ended one can be replaced.
+  if (status.state === "failed") {
+    return status.taskEnded === true
+      ? { isEnabled: true, reason: "" }
+      : {
+          isEnabled: false,
+          reason: "The task is still running but isn't ready. Stop it first.",
+        };
   }
   const reasons: Record<LocalState, string> = {
     stopped: "",
