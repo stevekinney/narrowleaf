@@ -44,6 +44,9 @@ describe("applyMigrations", () => {
       });
       expect(names(state.storage)).toEqual([
         "metadata",
+        "next_actions",
+        "next_actions_done",
+        "next_actions_open",
         "passkeys",
         "profile",
         "schema_version",
@@ -53,7 +56,7 @@ describe("applyMigrations", () => {
         "tasks_inbox",
         "write_limit",
       ]);
-      expect(schemaVersion(state.storage)).toBe(1);
+      expect(schemaVersion(state.storage)).toBe(2);
       const rows = state.storage.sql
         .exec<{ version: number }>("SELECT version FROM metadata")
         .toArray();
@@ -86,7 +89,7 @@ describe("applyMigrations", () => {
         .exec<{ version: number }>("SELECT version FROM metadata")
         .toArray();
       expect(rows).toEqual([{ version: 0 }]);
-      expect(schemaVersion(state.storage)).toBe(1);
+      expect(schemaVersion(state.storage)).toBe(2);
     });
   });
 

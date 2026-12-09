@@ -42,4 +42,21 @@ export const userMigrations: MigrationStep[] = [
       "CREATE TABLE write_limit (id INTEGER PRIMARY KEY CHECK (id = 1), window_started_at INTEGER NOT NULL, count INTEGER NOT NULL)",
     ],
   },
+  // Authored next actions, each linked to the capture it came from
+  // (documentation/decisions/0033-link-next-actions-to-original-captures.md).
+  // Additive: no existing row or timestamp changes, and no action is minted.
+  {
+    statements: [
+      `CREATE TABLE next_actions (
+        id TEXT PRIMARY KEY,
+        source_task_id TEXT NOT NULL UNIQUE REFERENCES tasks(id),
+        title TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        completed_at INTEGER,
+        version INTEGER NOT NULL
+      )`,
+      "CREATE INDEX next_actions_open ON next_actions (created_at DESC, id) WHERE completed_at IS NULL",
+      "CREATE INDEX next_actions_done ON next_actions (completed_at DESC, id) WHERE completed_at IS NOT NULL",
+    ],
+  },
 ];
