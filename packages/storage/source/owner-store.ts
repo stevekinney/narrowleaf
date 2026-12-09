@@ -1,5 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { decodeCursor, encodeCursor } from "@narrowleaf/domain/cursor";
+import { isUuid } from "@narrowleaf/domain/is-uuid";
+import { normalizeTitle } from "@narrowleaf/domain/normalize-title";
 import type { Task, TaskStatus } from "@narrowleaf/domain/task";
 import { normalizeTimeZone } from "@narrowleaf/domain/time-zone";
 import { applyMigrations } from "./migrations.ts";
@@ -12,6 +14,7 @@ import {
   hashSecret,
   secretByteLength,
 } from "./session-secret.ts";
+import { takeWriteAllowance } from "./write-limit.ts";
 
 const sessionLifetimeMilliseconds = 2_592_000_000;
 const defaultListLimit = 20;
@@ -51,6 +54,11 @@ export type NewPasskey = {
   name: string;
   lastUsedAt: number | null;
 };
+
+export type CaptureResult =
+  | { task: Task }
+  | { fieldErrors: { title: "invalid-id" | "empty" | "too-long" } }
+  | { status: 429; retryAfterSeconds: number };
 
 type NewOwner = { userId: string; displayName: string; timeZone: string };
 
@@ -189,6 +197,44 @@ export class OwnerStore extends DurableObject<unknown> {
     return titles.length;
   }
 
+  /**
+   * Checks run in this order, and a step that returns writes nothing
+   * (documentation/steel-thread-contract.md, "Capturing"). A repeated id returns the task already
+   * stored, so a retry never duplicates and never overwrites the title.
+   */
+  captureToInbox(id: string, title: string): CaptureResult {
+    if (!isUuid(id)) return { fieldErrors: { title: "invalid-id" } };
+    const normalized = normalizeTitle(title);
+    if (!normalized.ok) return { fieldErrors: { title: normalized.error } };
+    const storage = this.ctx.storage;
+    const existing = this.findTask(id);
+    if (existing !== null) return { task: existing };
+    return storage.transactionSync(() => {
+      const allowance = takeWriteAllowance(storage.sql, Date.now());
+      if (!allowance.allowed) {
+        return { status: 429, retryAfterSeconds: allowance.retryAfterSeconds };
+      }
+      const now = Date.now();
+      const version = this.bumpVersion();
+      storage.sql.exec(
+        "INSERT INTO tasks (id, title, status, created_at, completed_at, version) VALUES (?, ?, 'inbox', ?, NULL, ?) ON CONFLICT(id) DO NOTHING",
+        id,
+        normalized.title,
+        now,
+        version,
+      );
+      const task: Task = {
+        id,
+        title: normalized.title,
+        status: "inbox",
+        createdAt: now,
+        completedAt: null,
+        version,
+      };
+      return { task };
+    });
+  }
+
   /** The count of open tasks, capped at 1,000 (documentation/decisions/0015-task-list-contract.md). */
   inboxTotal(): number {
     return this.ctx.storage.sql
@@ -234,6 +280,16 @@ export class OwnerStore extends DurableObject<unknown> {
     return this.ctx.storage.sql
       .exec<{ version: number }>("SELECT version FROM metadata WHERE id = 1")
       .one().version;
+  }
+
+  private findTask(id: string): Task | null {
+    const row = this.ctx.storage.sql
+      .exec<TaskRow>(
+        "SELECT id, title, status, created_at, completed_at, version FROM tasks WHERE id = ?",
+        id,
+      )
+      .toArray()[0];
+    return row === undefined ? null : toTask(row);
   }
 
   private insertPasskey(passkey: NewPasskey, now: number): void {
