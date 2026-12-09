@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  classifyAccount,
   inviteCodeVariable,
   readProductionArguments,
   redact,
@@ -115,6 +116,37 @@ describe("redactAndClip", () => {
 
   it("cuts to the limit when the secret isn't there", () => {
     expect(redactAndClip("abcdefghij", fake, 4)).toBe("abcd");
+  });
+});
+
+describe("classifyAccount", () => {
+  const answered = (status: number) => ({ status, cfRay: "ray" });
+
+  it("counts a 200 as created", () => {
+    expect(classifyAccount("inbox", answered(200))).toBe("created");
+  });
+
+  it("counts a server error as possibly created", () => {
+    expect(classifyAccount("timeout", answered(500))).toBe("possibly created");
+    expect(classifyAccount("timeout", answered(503))).toBe("possibly created");
+  });
+
+  it("counts a failed call or a timeout as possibly created", () => {
+    expect(classifyAccount("timeout", null)).toBe("possibly created");
+  });
+
+  it("counts the invite-code error as not created", () => {
+    expect(classifyAccount("invite error", null)).toBe("not created");
+    expect(classifyAccount("invite error", answered(422))).toBe("not created");
+  });
+
+  it("counts the 400 and rate-limit answers as not created", () => {
+    expect(classifyAccount("timeout", answered(400))).toBe("not created");
+    expect(classifyAccount("timeout", answered(429))).toBe("not created");
+  });
+
+  it("treats an unexpected status as possibly created", () => {
+    expect(classifyAccount("timeout", answered(404))).toBe("possibly created");
   });
 });
 

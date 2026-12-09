@@ -71,11 +71,11 @@ export function redactAndClip(
   return redact(text, secret).slice(0, limit);
 }
 
-type AccountOutcome = "created" | "not created" | "possibly created";
+export type AccountOutcome = "created" | "not created" | "possibly created";
 
 type Account = { name: string; outcome: AccountOutcome };
 
-type FinishRecord = { status: number; cfRay: string };
+export type FinishRecord = { status: number; cfRay: string };
 
 type Session = {
   context: BrowserContext;
@@ -173,7 +173,7 @@ function watchFinish(page: Page): Promise<FinishRecord | null> {
     );
 }
 
-type SettledSignUp = "inbox" | "invite error" | "timeout";
+export type SettledSignUp = "inbox" | "invite error" | "timeout";
 
 function settleSignUp(page: Page): Promise<SettledSignUp> {
   return Promise.any([
@@ -185,12 +185,32 @@ function settleSignUp(page: Page): Promise<SettledSignUp> {
   ]).catch(() => "timeout" as const);
 }
 
-function classify(
+/**
+ * The statuses of `/auth/passkey/finish` that come before anything is created: 400 (the route's
+ * `jsonError`: `verification_failed`, `attempt_missing`, `attempt_expired`, `unsupported_purpose`),
+ * 422 (`jsonFieldErrors`, the wrong invite code) and 429 (the rate limit). Each returns from
+ * `finishSignUp` or `finish` before `completeSignIn` runs, and `completeSignIn` is what initializes
+ * the user and links its identity.
+ */
+const statusesBeforeCreation = new Set([400, 422, 429]);
+
+/**
+ * Whether the account exists. Only a 200, or landing on the Inbox, is a confirmed account, and only
+ * a response known to precede creation is `not created`. Any other answer is ambiguous: a 5xx can
+ * come after `findOrCreateUser` committed the account and `createSession` failed, and a network
+ * failure or a timeout says nothing. Those are `possibly created`.
+ */
+export function classifyAccount(
   settled: SettledSignUp,
   record: FinishRecord | null,
 ): AccountOutcome {
-  if (record !== null) return record.status === 200 ? "created" : "not created";
-  return settled === "invite error" ? "not created" : "possibly created";
+  if (record?.status === 200 || settled === "inbox") return "created";
+  if (record === null) {
+    return settled === "invite error" ? "not created" : "possibly created";
+  }
+  return statusesBeforeCreation.has(record.status)
+    ? "not created"
+    : "possibly created";
 }
 
 function describeFinish(record: FinishRecord | null): string {
@@ -221,7 +241,7 @@ async function createAccount(
     settled === "invite error"
       ? null
       : await Promise.race([finish, sleep(3000).then(() => null)]);
-  journey.accounts.push({ name, outcome: classify(settled, record) });
+  journey.accounts.push({ name, outcome: classifyAccount(settled, record) });
   session.signUpFinish = record;
   journey.options.emit(`SIGNUP ${name}: ${describeFinish(record)}`);
   if (settled === "invite error") {
