@@ -28,6 +28,7 @@ import {
 import { chooseCaptureMessage } from "./capture/choose-capture-message.ts";
 import { mergeFailedText } from "./capture/merge-failed-text.ts";
 import { nextCaptureId } from "./capture/next-capture-id.ts";
+import { shouldFocusOnLoad } from "./capture/should-focus-on-load.ts";
 import { useConnectionState } from "./connection-state.ts";
 import { useAnnounce } from "./status-announcement.tsx";
 
@@ -274,10 +275,13 @@ function useFocusOnLoad(
   onLaterPage: boolean,
 ): void {
   useEffect(() => {
-    if (onLaterPage) return;
-    if (!window.matchMedia("(pointer: fine)").matches) return;
-    if (document.activeElement !== document.body) return;
-    inputRef.current?.focus();
+    const focus = shouldFocusOnLoad({
+      onLaterPage,
+      precisePointer: window.matchMedia("(pointer: fine)").matches,
+      activeElement: document.activeElement,
+      body: document.body,
+    });
+    if (focus) inputRef.current?.focus();
   }, []);
 }
 
