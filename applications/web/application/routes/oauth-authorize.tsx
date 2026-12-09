@@ -14,16 +14,18 @@ import {
   serializeBindingCookie,
 } from "../library/mcp/consent-binding.ts";
 import {
-  authorizationTarget,
-  clientNameFor,
   connectFailedMessage,
-  denialRedirect,
   invalidRequestMessage,
-  parseAuthorization,
-  postedScopes,
   scopeRequiredMessage,
   scopeWidenedMessage,
   staleConsentMessage,
+} from "../library/mcp/consent-messages.ts";
+import {
+  authorizationTarget,
+  clientNameFor,
+  denialRedirect,
+  parseAuthorization,
+  postedScopes,
 } from "../library/mcp/consent.ts";
 import { requireOwner } from "../library/middleware/session.ts";
 import { notFound } from "../library/responses.ts";
@@ -109,9 +111,12 @@ type ConsentInput = {
 const staleResponse = () =>
   data({ view: "stale" as const }, { status: 400, headers: noStore });
 
-function refused(message: string, selected: McpScope[]) {
+/** What the consent screen shows again after a refusal: the action keeps it, since a document POST has no query for the loader. */
+type Screen = { clientName: string; reference: string; requested: McpScope[] };
+
+function refused(screen: Screen, message: string, selected: McpScope[]) {
   return data(
-    { view: "refused" as const, error: message, selected },
+    { view: "refused" as const, error: message, selected, screen },
     { status: 422, headers: noStore },
   );
 }
@@ -129,13 +134,13 @@ async function deny(input: ConsentInput, authRequestFor: Request) {
 }
 
 /** Both refusals leave the pending consent live and grant nothing. */
-function selectionProblem(form: FormData, requested: McpScope[]) {
+function selectionProblem(form: FormData, screen: Screen) {
   const { chosen, unsupported } = postedScopes(form);
-  const inRequest = chosen.filter((scope) => requested.includes(scope));
+  const inRequest = chosen.filter((scope) => screen.requested.includes(scope));
   if (unsupported || inRequest.length !== chosen.length) {
-    return refused(scopeWidenedMessage, inRequest);
+    return refused(screen, scopeWidenedMessage, inRequest);
   }
-  return chosen.length === 0 ? refused(scopeRequiredMessage, []) : null;
+  return chosen.length === 0 ? refused(screen, scopeRequiredMessage, []) : null;
 }
 
 async function allow(
@@ -146,11 +151,12 @@ async function allow(
   const { owner, oauth, context, reference, bindingHash } = input;
   const parsed = await parseAuthorization(oauth, authorization);
   if (!parsed.ok) return staleResponse();
-  const problem = selectionProblem(form, parsed.requested);
-  if (problem !== null) return problem;
-  const { chosen } = postedScopes(form);
   const options = { requestId: context.get(requestIdContext) };
   const clientName = await clientNameFor(oauth, parsed.authRequest.clientId);
+  const screen = { clientName, reference, requested: parsed.requested };
+  const problem = selectionProblem(form, screen);
+  if (problem !== null) return problem;
+  const { chosen } = postedScopes(form);
   const approved = await callDurableObject(
     async () =>
       await owner.user.approvePendingConsent(reference, bindingHash, {
@@ -179,7 +185,7 @@ async function allow(
       options,
     ).catch(() => null);
     return data(
-      { view: "failed" as const, selected: chosen },
+      { view: "failed" as const, selected: chosen, screen },
       { status: 503, headers: noStore },
     );
   }
@@ -225,28 +231,37 @@ export async function action({ request, context }: Route.ActionArgs) {
 
 export default function Authorize({ loaderData }: Route.ComponentProps) {
   const actionData = useActionData<typeof action>();
-  if (loaderData.view === "invalid") {
-    return (
-      <ConsentError heading="Can’t connect" message={invalidRequestMessage} />
-    );
-  }
   if (actionData?.view === "stale") {
     return (
       <ConsentError heading="Can’t connect" message={staleConsentMessage} />
     );
   }
-  const selected =
-    actionData !== undefined && "selected" in actionData
-      ? actionData.selected
-      : loaderData.requested;
+  if (actionData !== undefined) {
+    const { screen, selected } = actionData;
+    return (
+      <ConsentForm
+        clientName={screen.clientName}
+        reference={screen.reference}
+        requested={screen.requested}
+        selected={selected}
+        error={actionData.view === "refused" ? actionData.error : null}
+        failure={actionData.view === "failed" ? connectFailedMessage : null}
+      />
+    );
+  }
+  if (loaderData.view === "invalid") {
+    return (
+      <ConsentError heading="Can’t connect" message={invalidRequestMessage} />
+    );
+  }
   return (
     <ConsentForm
       clientName={loaderData.clientName}
       reference={loaderData.reference}
       requested={loaderData.requested}
-      selected={selected}
-      error={actionData?.view === "refused" ? actionData.error : null}
-      failure={actionData?.view === "failed" ? connectFailedMessage : null}
+      selected={loaderData.requested}
+      error={null}
+      failure={null}
     />
   );
 }

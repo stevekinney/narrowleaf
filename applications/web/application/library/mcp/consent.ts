@@ -10,16 +10,6 @@ import {
   type McpScope,
 } from "@narrowleaf/domain/mcp-scopes";
 
-export const scopeRequiredMessage = "Select at least one permission.";
-export const scopeWidenedMessage =
-  "Choose only the permissions this app asked for.";
-export const staleConsentMessage =
-  "This connection request is no longer active. Start again in your client.";
-export const invalidRequestMessage =
-  "This connection request isn’t valid. Start again in your client.";
-export const connectFailedMessage =
-  "Couldn’t connect. Start again in your client.";
-
 const maximumClientNameLength = 100;
 const unnamedClient = "An unnamed application";
 
