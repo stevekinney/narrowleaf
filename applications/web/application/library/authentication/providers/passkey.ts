@@ -16,6 +16,7 @@ import {
   verifyRegistration,
 } from "../passkey-registration.ts";
 import type { SignInProvider, VerifiedIdentity } from "../provider.ts";
+import { finishPasskeySignIn, startPasskeySignIn } from "./passkey-sign-in.ts";
 import { signInRateLimited } from "../rate-limit.ts";
 import { directoryStub } from "../sign-in.ts";
 
@@ -199,7 +200,6 @@ async function limited(request: Request, context: Context): Promise<boolean> {
   return await signInRateLimited(request, environment);
 }
 
-// The sign-in issue adds its `sign-in` case here.
 export const passkeyProvider: SignInProvider = {
   name: "passkey",
 
@@ -210,6 +210,8 @@ export const passkeyProvider: SignInProvider = {
     switch (await purposeOfForm(request)) {
       case "sign-up":
         return await startSignUp(request, context);
+      case "sign-in":
+        return await startPasskeySignIn(request, context);
       default:
         return jsonError(context, "unsupported_purpose");
     }
@@ -222,6 +224,8 @@ export const passkeyProvider: SignInProvider = {
     switch (await purposeOfJson(request)) {
       case "sign-up":
         return await finishSignUp(request, context);
+      case "sign-in":
+        return await finishPasskeySignIn(request, context);
       default:
         return jsonError(context, "unsupported_purpose");
     }

@@ -160,8 +160,18 @@ describe("passkey purposes", () => {
     expect((await attemptRow(attempt.attemptId)).finish_tries).toBe(0);
   }
 
-  it("start with purpose sign-in is 400 unsupported_purpose and creates no attempt", async () => {
-    await startLeavesAttempts({ ...signUpFields, purpose: "sign-in" });
+  it("start with purpose sign-in is 200 with options and creates one sign-in attempt", async () => {
+    const before = await countRows("sign_in_attempts");
+    const response = await provider().start(
+      startRequest({ ...signUpFields, purpose: "sign-in" }),
+    );
+    expect(response.status).toBe(200);
+    const body = await bodyOf(response);
+    expect(isRecord(body) ? challengeOf(body.options) : "").not.toBe("");
+    expect(response.headers.get("Set-Cookie")).toContain(
+      `${attemptCookieName}=`,
+    );
+    expect(await countRows("sign_in_attempts")).toBe(before + 1);
   });
 
   it("start with no purpose is 400 unsupported_purpose and creates no attempt", async () => {
@@ -173,10 +183,13 @@ describe("passkey purposes", () => {
     await startLeavesAttempts({ ...signUpFields, purpose: "other" });
   });
 
-  it("finish with purpose sign-in is 400 unsupported_purpose and takes no attempt", async () => {
-    await finishLeavesTries(
-      JSON.stringify({ ...defaultBody, purpose: "sign-in" }),
+  it("finish with purpose sign-in and no attempt cookie is 400 attempt_missing and takes no attempt", async () => {
+    const attempt = await startedSignUp();
+    const result = await provider().finish(
+      finishRequest({ ...defaultBody, purpose: "sign-in" }),
     );
+    await expectFailure(failureOf(result), 400, "attempt_missing");
+    expect((await attemptRow(attempt.attemptId)).finish_tries).toBe(0);
   });
 
   it("finish with a body that isn't JSON is 400 unsupported_purpose and takes no attempt", async () => {
