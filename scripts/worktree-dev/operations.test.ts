@@ -17,6 +17,7 @@ import {
   startOperation,
   stopOperation,
 } from "./operations.ts";
+import { signInTitle } from "./readiness.ts";
 
 const killed = (world: World) =>
   world.commands.filter(([, verb]) => verb === "kill").map(([, , id]) => id);
@@ -160,6 +161,46 @@ describe("startOperation", () => {
     const verbs = world.commands.map(([, verb]) => verb);
     expect(verbs).not.toContain("add");
     expect(verbs).not.toContain("remove");
+  });
+
+  it("applies --wait to a task that is already starting", async () => {
+    const world = fakeWorld({
+      tasks: [task(5, mine)],
+      routes: [routeFor(identity.ports.dev, identity.path, 11)],
+    });
+    let answers = 0;
+    const dependencies = {
+      ...world.dependencies,
+      fetcher: () => {
+        answers += 1;
+        return Promise.resolve(
+          answers < 3
+            ? { status: 503, body: "" }
+            : { status: 200, body: `<title>${signInTitle}</title>` },
+        );
+      },
+    };
+    const outcome = await startOperation(identity, {
+      wait: true,
+      dependencies,
+    });
+    expect(outcome).toMatchObject({ exitCode: 0 });
+    expect(answers).toBeGreaterThanOrEqual(3);
+    expect(world.commands.some(([, verb]) => verb === "add")).toBe(false);
+  });
+
+  it("fails --wait for an existing task that never becomes ready", async () => {
+    const world = fakeWorld({ tasks: [task(5, mine)] });
+    let clock = Date.now();
+    const dependencies = {
+      ...world.dependencies,
+      now: () => (clock += 30_000),
+    };
+    const outcome = await startOperation(identity, {
+      wait: true,
+      dependencies,
+    });
+    expect(outcome.exitCode).toBe(1);
   });
 
   it("replaces a finished task", async () => {
@@ -334,6 +375,25 @@ describe("stopOperation leftovers of a stopped task", () => {
     expect(world.signalled).toEqual([]);
     expect(outcome.exitCode).toBe(1);
     expect(outcome.message).toContain("still listens");
+  });
+
+  it("escalates for a group member that ignores SIGTERM after its listener has exited", async () => {
+    const world = fakeWorld({
+      tasks: [task(5, mine)],
+      strays: [listener(31, identity.path), member(32, identity.path)],
+    });
+    const cooperative = {
+      ...world.dependencies,
+      terminate: (pid: number, signal: "SIGTERM" | "SIGKILL") => {
+        world.signalled.push(`${signal}:${String(pid)}`);
+        const exits = signal === "SIGKILL" || pid === 31;
+        const at = world.strays.findIndex((stray) => stray.pid === pid);
+        if (exits && at !== -1) world.strays.splice(at, 1);
+      },
+    };
+    const outcome = await stopOperation(identity, cooperative);
+    expect(world.signalled).toEqual(["SIGTERM:31", "SIGTERM:32", "SIGKILL:32"]);
+    expect(outcome.exitCode).toBe(0);
   });
 
   it("escalates to SIGKILL for a process that ignores SIGTERM", async () => {

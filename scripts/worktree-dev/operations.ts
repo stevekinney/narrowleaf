@@ -192,7 +192,12 @@ export async function startOperation(
   const dependencies = options.dependencies ?? defaultDependencies;
   const status = await observeCheckout(identity, dependencies);
   const existing = existingTaskOutcome(status);
-  if (existing !== null) return existing;
+  if (existing !== null) {
+    // Reusing a task still has to honor --wait, so it works as a readiness gate.
+    return options.wait && status.taskId !== undefined
+      ? await settledOutcome(status.taskId, identity, dependencies)
+      : existing;
+  }
   const replaced = replaceFinishedTask(status, dependencies);
   if (replaced !== null) return replaced;
   const id = addTask(identity, dependencies.run);
@@ -202,10 +207,17 @@ export async function startOperation(
   if (!options.wait) {
     return { exitCode: 0, message: `Started task ${String(id)}.` };
   }
+  return await settledOutcome(id, identity, dependencies);
+}
+
+async function settledOutcome(
+  id: number,
+  identity: CheckoutIdentity,
+  dependencies: Dependencies,
+): Promise<Outcome> {
   const settled = await waitForSettled(identity, dependencies);
-  const good = settled.state === "ready";
   return {
-    exitCode: good ? 0 : 1,
+    exitCode: settled.state === "ready" ? 0 : 1,
     message: `Task ${String(id)} is ${describeStatus(settled)}`,
   };
 }

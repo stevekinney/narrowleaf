@@ -59,6 +59,16 @@ function isInside(folder: string, path: string): boolean {
   );
 }
 
+/** True while the process exists and its working directory is inside the checkout. */
+export function isInCheckout(
+  identity: CheckoutIdentity,
+  pid: number,
+  run: Runner = runCommand,
+): boolean {
+  const folder = workingDirectoryOf(pid, run);
+  return folder !== null && isInside(identity.path, folder);
+}
+
 /**
  * The processes to end: listeners on the dev port whose working directory is in this checkout, and
  * the members of their process groups that are in this checkout too. A process that can't be
@@ -68,10 +78,7 @@ export function strayProcesses(
   identity: CheckoutIdentity,
   run: Runner = runCommand,
 ): number[] {
-  const inCheckout = (pid: number) => {
-    const folder = workingDirectoryOf(pid, run);
-    return folder !== null && isInside(identity.path, folder);
-  };
+  const inCheckout = (pid: number) => isInCheckout(identity, pid, run);
   const listeners = listenersOnPort(identity.ports.dev, run).filter(inCheckout);
   if (listeners.length === 0) return [];
   const table = processGroups(run);
@@ -102,8 +109,12 @@ export async function sweepStrays(
   for (const pid of strays) options.terminate(pid, "SIGTERM");
   if (strays.length === 0) return 0;
   await options.wait(3000);
-  for (const pid of strayProcesses(identity, options.run)) {
-    options.terminate(pid, "SIGKILL");
+  // Escalate for everything first found that is still alive and still in the checkout, even when
+  // its listener has already exited, and re-check each one so a reused pid is never signalled.
+  for (const pid of strays) {
+    if (isInCheckout(identity, pid, options.run)) {
+      options.terminate(pid, "SIGKILL");
+    }
   }
   return strays.length;
 }
