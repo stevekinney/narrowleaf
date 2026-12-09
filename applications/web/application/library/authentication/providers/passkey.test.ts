@@ -346,6 +346,43 @@ describe("a whole sign-up through the Worker", () => {
     };
   }
 
+  async function signUpWith(aaguid: string) {
+    const clientAddress = address();
+    const { cookie, challenge } = await startThroughWorker(clientAddress);
+    const registration = await buildRegistrationResponse({
+      challenge,
+      origin,
+      rpId: "example.com",
+      aaguid,
+    });
+    const finished = await post(
+      "/auth/passkey/finish",
+      {
+        "Content-Type": "application/json",
+        "cf-connecting-ip": clientAddress,
+        Cookie: cookie,
+      },
+      JSON.stringify({
+        purpose: "sign-up",
+        inviteCode,
+        response: registration,
+      }),
+    );
+    expect(finished.status).toBe(200);
+    const userId = sessionOf(finished)?.userId ?? "";
+    return { passkeys: await passkeysOf(userId) };
+  }
+
+  it("names the passkey after its authenticator and stores the AAGUID", async () => {
+    const googleAaguid = "ea9b8d66-4d01-1d21-3ce4-b6b48cb575d4";
+    const { passkeys } = await signUpWith(googleAaguid);
+    expect(passkeys).toHaveLength(1);
+    expect(passkeys[0]).toMatchObject({
+      name: "Google Password Manager",
+      aaguid: googleAaguid,
+    });
+  });
+
   it("creates the person, their passkey and a session, and a replay is refused", async () => {
     const clientAddress = address();
     const { cookie, challenge } = await startThroughWorker(clientAddress);
@@ -390,6 +427,7 @@ describe("a whole sign-up through the Worker", () => {
     expect(passkeys).toHaveLength(1);
     expect(passkeys[0]).toMatchObject({
       credential_id: registration.id,
+      aaguid: "00000000-0000-0000-0000-000000000000",
       name: "Passkey",
       transports: JSON.stringify(["internal"]),
     });
