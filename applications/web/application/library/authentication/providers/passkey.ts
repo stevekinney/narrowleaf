@@ -171,11 +171,14 @@ async function finishSignUp(
   }
 
   // The finish route runs nothing after `completeSignIn`, so the attempt is spent here: a replay
-  // of this response can't mint a second session.
+  // of this response can't mint a second session. Verification above is asynchronous, so two
+  // finishes can both get past `takeAttempt`; only the one that claims the row goes on.
   const directory = directoryStub(environment);
-  await callDurableObject(() => directory.markAttemptUsed(attempt.attemptId), {
-    requestId,
-  });
+  const claimed = await callDurableObject(
+    async () => await directory.markAttemptUsed(attempt.attemptId),
+    { requestId },
+  );
+  if (!claimed) return jsonError(context, "attempt_missing");
   const { userId, displayName, timeZone } = attempt.details;
   return {
     provider: "passkey",

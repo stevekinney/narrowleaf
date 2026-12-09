@@ -167,11 +167,13 @@ export class Directory extends DurableObject<unknown> {
     });
   }
 
-  markAttemptUsed(attemptId: string): void {
-    this.ctx.storage.sql.exec(
+  /** True only for the call that spent the attempt, so of two racing finishes exactly one wins. */
+  markAttemptUsed(attemptId: string): boolean {
+    const cursor = this.ctx.storage.sql.exec(
       "UPDATE sign_in_attempts SET used_at = ? WHERE id = ? AND used_at IS NULL",
       Date.now(),
       attemptId,
     );
+    return cursor.rowsWritten > 0;
   }
 }

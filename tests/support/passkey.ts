@@ -1,4 +1,4 @@
-import type { CDPSession, Page } from "@playwright/test";
+import { expect, type CDPSession, type Page } from "@playwright/test";
 
 /** The value in `applications/web/.dev.vars.end-to-end`, which the end-to-end server reads. */
 export const endToEndInviteCode = "narrowleaf-end-to-end";
@@ -36,7 +36,9 @@ export async function openCreateAccount(
 ): Promise<void> {
   await page.goto(path);
   await page.locator('form[data-hydrated="true"]').waitFor();
-  await page.getByRole("button", { name: /^Create a passkey/ }).waitFor();
+  await expect(
+    page.getByRole("button", { name: /^Create a passkey/ }),
+  ).toBeEnabled();
 }
 
 /** Creates an account through the page with the end-to-end invite code, and waits for the Inbox. */

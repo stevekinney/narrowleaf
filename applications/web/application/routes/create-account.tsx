@@ -39,7 +39,10 @@ export default function CreateAccount({ loaderData }: Route.ComponentProps) {
           </p>
           <p className="border-t border-border pt-3 text-center text-sm text-muted-foreground sm:hidden">
             Already have an account?{" "}
-            <a href={signInHref} className="inline-block py-3 font-semibold">
+            <a
+              href={signInHref}
+              className="inline-flex min-h-11 items-center px-2 font-semibold"
+            >
               Sign in
             </a>
           </p>

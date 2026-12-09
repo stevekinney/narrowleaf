@@ -160,9 +160,10 @@ describe("Directory attempts", () => {
   it("marks an attempt used once", async () => {
     const directory = freshDirectory();
     const { attemptId } = await newAttempt(directory);
-    await directory.markAttemptUsed(attemptId);
+    expect(await directory.markAttemptUsed(attemptId)).toBe(true);
     const first = (await rowOf(directory, attemptId))?.used_at;
-    await directory.markAttemptUsed(attemptId);
+    expect(await directory.markAttemptUsed(attemptId)).toBe(false);
     expect((await rowOf(directory, attemptId))?.used_at).toBe(first);
+    expect(await directory.markAttemptUsed("no-such-attempt")).toBe(false);
   });
 });

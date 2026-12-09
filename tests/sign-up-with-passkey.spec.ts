@@ -150,6 +150,16 @@ test("the Sign in link keeps the return path", async ({ page }) => {
   );
 });
 
+test("the visible Sign in link is a 44 pixel target", async ({ page }) => {
+  await page.goto("/create-account");
+  const box = await page
+    .getByRole("link", { name: "Sign in" })
+    .filter({ visible: true })
+    .boundingBox();
+  expect(box?.height).toBeGreaterThanOrEqual(44);
+  expect(box?.width).toBeGreaterThanOrEqual(44);
+});
+
 test("has its title, one heading and one main landmark", async ({ page }) => {
   await page.goto("/create-account");
   await expect(page).toHaveTitle("Create a Narrowleaf account");

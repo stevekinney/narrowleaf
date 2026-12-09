@@ -335,7 +335,10 @@ export function CreateAccountForm({
       </p>
       <p className="hidden border-t border-border pt-5 text-center text-sm text-muted-foreground sm:block">
         Already have an account?{" "}
-        <a href={signInHref} className="font-semibold">
+        <a
+          href={signInHref}
+          className="inline-flex min-h-11 items-center px-2 font-semibold"
+        >
           Sign in
         </a>
       </p>
