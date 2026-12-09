@@ -84,7 +84,9 @@ test("the first page lists the newest 20 tasks", async ({ page }, testInfo) => {
 
   await expect(page).toHaveTitle("Inbox · Narrowleaf");
   await expect(page.locator("h1")).toHaveText("Inbox");
-  const inboxLink = listsNavigation(page).getByRole("link");
+  const inboxLink = listsNavigation(page).getByRole("link", {
+    name: /^Inbox/,
+  });
   await expect(inboxLink).toHaveAttribute("aria-current", "page");
   await expect(inboxLink).toHaveAccessibleName(/, 25 tasks$/);
 
@@ -146,9 +148,9 @@ test("a person with no tasks sees the empty state", async ({
   await expect(taskList(page)).toHaveCount(0);
   await expect(page.getByRole("navigation", { name: "Pages" })).toHaveCount(0);
   await expect(page.getByText("to mark it done")).toHaveCount(0);
-  await expect(listsNavigation(page).getByRole("link")).toHaveAccessibleName(
-    /, 0 tasks$/,
-  );
+  await expect(
+    listsNavigation(page).getByRole("link", { name: /^Inbox/ }),
+  ).toHaveAccessibleName(/, 0 tasks$/);
 });
 
 test.describe("widths", () => {
