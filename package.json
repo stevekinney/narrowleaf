@@ -23,6 +23,7 @@
     "release": "CLOUDFLARE_ENV=production pnpm run build && pnpm --filter @narrowleaf/web exec wrangler deploy",
     "deploy:preview": "CLOUDFLARE_ENV=preview pnpm run build && pnpm --filter @narrowleaf/web exec wrangler deploy",
     "set-invite-code": "node scripts/set-invite-code.ts",
+    "merge-into-project-branch": "node scripts/merge-into-project-branch.ts",
     "check:production": "node scripts/check-production.ts",
     "verify:production": "node scripts/verify-production.ts",
     "test": "vitest run",

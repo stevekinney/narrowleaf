@@ -23,6 +23,8 @@ An issue in a project with a contract also starts with a "Before you start" chec
 
 A small issue can take [the fast path](#the-fast-path-for-small-issues) instead.
 
+Once an issue is Ready, `deliver-issue` and `deliver-project` build it. See [the delivery workflow](delivery-workflow.md).
+
 ## The "Groomed against" section
 
 Every Ready issue ends with this section:
@@ -73,6 +75,8 @@ A copy edit, a version bump, a piece of development tooling or a small tweak doe
      ```
 
    It skips the story, the prototype and the junior engineer review.
+
+   Add the Linear label `Fast path` to the issue as well. Delivery skips its Stickler review only when the label and this line are both present ([0040](decisions/0040-agents-merge-into-project-branches-and-the-owner-merges-main.md)). Re-grooming removes the label.
 
 4. **Ready.** Ask the owner whether to move it to Ready.
 

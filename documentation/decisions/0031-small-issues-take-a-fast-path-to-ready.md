@@ -2,6 +2,7 @@
 
 - Date: 2026-12-08
 - Status: Accepted
+- Amended 2026-12-09 by [0040](0040-agents-merge-into-project-branches-and-the-owner-merges-main.md): an approved fast-path issue also gets the Linear label `Fast path`. Delivery checks the label and the stamp together and skips the Stickler review only when both are there.
 
 ## Choice
 

@@ -59,7 +59,7 @@ As someone who …, I can … so that ….
 
 ## Fast-path issue body
 
-For an issue that took [the fast path](definition-of-ready.md#the-fast-path-for-small-issues). Paste it over the issue template's body; it doesn't need its own Linear template.
+For an issue that took [the fast path](definition-of-ready.md#the-fast-path-for-small-issues). Paste it over the issue template's body; it doesn't need its own Linear template. Also add the Linear label `Fast path`.
 
 ```markdown
 ## Outcome
