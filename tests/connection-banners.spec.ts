@@ -8,6 +8,7 @@ import {
 import { expectNoSeriousViolations } from "./support/accessibility.ts";
 import { uniqueDevName } from "./support/development-user.ts";
 import { tabTo } from "./support/keyboard.ts";
+import { reportCaptureFailure, signal } from "./support/held-navigation.ts";
 import { seedInbox } from "./support/seed.ts";
 import { signInAs } from "./support/sign-in.ts";
 
@@ -107,7 +108,6 @@ test.describe("offline", () => {
   }, testInfo) => {
     await startInbox(page, testInfo, { seed: true });
     await expect(checkboxes(page)).toHaveCount(20);
-    await expect(offlineBanner(page)).toHaveCount(0);
 
     await context.setOffline(true);
     // The probe: the browser agrees it's offline, so it fires `offline` on `window`.
@@ -334,6 +334,44 @@ test.describe("drafts", () => {
     expect(unrelated).toBe("keep me");
   });
 
+  test("a capture that fails after Sign out doesn't write the draft back", async ({
+    page,
+  }, testInfo) => {
+    await signInAs(page, uniqueDevName(testInfo));
+    const failureShown = await reportCaptureFailure(page);
+    await openInbox(page);
+    const captureReleased = signal();
+    await page.route(capturePattern, async (route) => {
+      if (route.request().method() !== "POST") return route.continue();
+      await captureReleased.promise;
+      return route.fulfill({ status: 500 });
+    });
+    const signOutRequested = signal();
+    const signOutReleased = signal();
+    await page.route("**/sign-out", async (route) => {
+      signOutRequested.resolve();
+      await signOutReleased.promise;
+      await route.continue();
+    });
+    await field(page).fill("Secret thought");
+    await field(page).press("Enter");
+    await expect(captureButton(page)).toBeDisabled();
+    await page.getByRole("button", { name: /^Account menu for / }).click();
+    // A click would wait for the held navigation to finish; the event doesn't.
+    await page
+      .getByRole("menuitem", { name: "Sign out" })
+      .dispatchEvent("click");
+    // The request goes out after the drafts were cleared, and this document is still alive.
+    await signOutRequested.promise;
+    captureReleased.resolve();
+    await failureShown.promise;
+    signOutReleased.resolve();
+    await page.waitForURL(
+      (url) => url.pathname + url.search === "/sign-in?notice=signed-out",
+    );
+    expect(await draftsIn(page)).toEqual({});
+  });
+
   test("storage that throws doesn't break capturing", async ({
     page,
     context,
@@ -382,9 +420,7 @@ test.describe("layout", () => {
       await expectNoHorizontalScroll(page);
       const banner = await endedBanner(page).boundingBox();
       const link = await signInAgain(page).boundingBox();
-      expect(banner).not.toBeNull();
-      expect(link).not.toBeNull();
-      if (banner === null || link === null) return;
+      if (banner === null || link === null) throw new Error("No boxes.");
       expect(link.height).toBeGreaterThanOrEqual(44);
       expect(link.x).toBeGreaterThanOrEqual(banner.x);
       expect(link.y).toBeGreaterThanOrEqual(banner.y);

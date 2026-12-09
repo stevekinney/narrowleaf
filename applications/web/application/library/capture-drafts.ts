@@ -7,6 +7,18 @@
 
 const keyPrefix = "narrowleaf:capture-draft:";
 
+/**
+ * Set when Sign out starts, and for the rest of this document. A capture still in flight can fail
+ * after the drafts were cleared, and its settle would write the text back onto a shared device.
+ * Signing in again is a full navigation, so a new document starts with it unset.
+ */
+let signedOut = false;
+
+/** Called as Sign out clears the drafts: from here on `writeCaptureDraft` writes nothing. */
+export function stopWritingCaptureDrafts(): void {
+  signedOut = true;
+}
+
 export function captureDraftKey(ownerId: string): string {
   return `${keyPrefix}${ownerId}`;
 }
@@ -38,6 +50,7 @@ export function writeCaptureDraft(
   ownerId: string,
   text: string,
 ): void {
+  if (signedOut) return;
   try {
     if (text === "") storage.removeItem(captureDraftKey(ownerId));
     else storage.setItem(captureDraftKey(ownerId), text);

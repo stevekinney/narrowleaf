@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   browserStorage,
   captureDraftKey,
@@ -113,5 +113,22 @@ describe("storage that throws", () => {
 describe("browserStorage", () => {
   it("is null where there is no window", () => {
     expect(browserStorage()).toBeNull();
+  });
+});
+
+describe("after signing out", () => {
+  it("writes nothing, so a capture that fails late can't put a draft back", async () => {
+    // A fresh module, because the flag lasts for the rest of the document.
+    vi.resetModules();
+    const drafts = await import("./capture-drafts.ts");
+    const storage = fakeStorage();
+    drafts.writeCaptureDraft(storage, "abc", "before");
+    expect(drafts.readCaptureDraft(storage, "abc")).toBe("before");
+
+    drafts.clearAllCaptureDrafts(storage);
+    drafts.stopWritingCaptureDrafts();
+    drafts.writeCaptureDraft(storage, "abc", "Secret thought");
+    drafts.writeCaptureDraft(storage, "someone-else", "Another");
+    expect(storage.map.size).toBe(0);
   });
 });

@@ -14,6 +14,7 @@ import { Form, Link, useLocation } from "react-router";
 import {
   browserStorage,
   clearAllCaptureDrafts,
+  stopWritingCaptureDrafts,
 } from "../library/capture-drafts.ts";
 import {
   ariaCurrentFor,
@@ -35,6 +36,8 @@ function firstGrapheme(text: string): string {
  * that ended on its own doesn't, because the banner promises the drafts are kept.
  */
 function clearDrafts(): void {
+  // First, so a capture that fails while the sign-out request is in flight can't write one back.
+  stopWritingCaptureDrafts();
   const storage = browserStorage();
   if (storage !== null) clearAllCaptureDrafts(storage);
 }
