@@ -74,13 +74,20 @@ async function getIssue($: Engine, request: IssueRequest): Promise<RawResult> {
   }
 }
 
+/** Each lookup is one Linear call, so only this many blockers get their status read. */
+const maximumBlockerLookups = 8;
+
 async function completeBlockers(
   $: Engine,
   server: string,
   blockers: readonly Blocker[],
 ): Promise<Blocker[]> {
   const completed: Blocker[] = [];
-  for (const blocker of blockers) {
+  for (const [index, blocker] of blockers.entries()) {
+    if (index >= maximumBlockerLookups) {
+      completed.push(blocker);
+      continue;
+    }
     const raw = await getIssue($, {
       server,
       identifier: blocker.identifier,

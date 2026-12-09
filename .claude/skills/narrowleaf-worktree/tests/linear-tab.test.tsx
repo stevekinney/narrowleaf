@@ -219,3 +219,46 @@ test("a branch switched during the session is noticed and the old issue's eviden
   ).toBeUndefined();
   await ui.unmount();
 });
+
+test("blockers past the lookup limit stay open and unknown instead of disappearing", async ($, on) => {
+  const identifiers = Array.from({ length: 10 }, (_, at) => `NL-${100 + at}`);
+  const done = (id: string) => ({
+    ...issue83,
+    id,
+    title: `Blocker ${id}`,
+    status: "Done",
+    statusType: "completed",
+  });
+  const issues: Record<string, unknown> = {
+    "NL-84": {
+      ...issue84,
+      relations: {
+        blocks: [],
+        blockedBy: identifiers.map((id) => ({ id, title: `Blocker ${id}` })),
+      },
+    },
+    ...Object.fromEntries(identifiers.map((id) => [id, done(id)])),
+  };
+  const { mcp } = linearHost(on, issues);
+  const ui = await $.ui.mount({ ...PANE, surface: "terminal" });
+  await ui.press({ key: "tab:linear" });
+
+  // The first eight are looked up and done; the ninth and tenth were never checked.
+  expect(mcp).toHaveLength(9);
+  expect(
+    await ui.find({
+      type: "Text",
+      text: /NL-108 Blocker NL-108 \(status unknown\)/,
+    }),
+  ).toBeDefined();
+  expect(
+    await ui.find({
+      type: "Text",
+      text: /NL-109 Blocker NL-109 \(status unknown\)/,
+    }),
+  ).toBeDefined();
+  expect(
+    await ui.find({ type: "Link", text: /NL-100 Blocker NL-100/ }),
+  ).toBeUndefined();
+  await ui.unmount();
+});

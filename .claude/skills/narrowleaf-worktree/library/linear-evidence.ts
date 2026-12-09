@@ -10,7 +10,6 @@ import type {
 import { describeAge } from "./freshness";
 
 const maximumGroomingCharacters = 600;
-const maximumBlockers = 8;
 
 /** `nl-54-next-actions`, `steve/NL-54-x` and `nl-54` all name NL-54; `nl-540` is not NL-54. */
 export function issueIdentifierFromBranch(
@@ -88,7 +87,8 @@ function blockersOf(issue: Record<string, unknown>): Blocker[] {
   const list = relations?.["blockedBy"];
   if (!Array.isArray(list)) return [];
   const blockers: Blocker[] = [];
-  for (const entry of list.slice(0, maximumBlockers)) {
+  // Every blocker is kept: one that is never looked up stays open with an unknown status.
+  for (const entry of list) {
     const record = asRecord(entry);
     const identifier = record === null ? null : text(record, "id");
     if (record !== null && identifier !== null) {

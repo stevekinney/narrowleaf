@@ -137,6 +137,9 @@ export async function refreshLinear(
     error: null,
   }));
   const result = await sources.linear.fetchIssue(selection.identifier);
+  // Someone may have selected another issue while this one was loading; that refresh owns the view.
+  const latest = await currentSelection($);
+  if (latest?.identifier !== selection.identifier) return;
   const now = await $.clock.now();
   await changeLinear($, () => {
     if (result.kind === "ok") {
