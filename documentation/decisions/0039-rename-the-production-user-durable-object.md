@@ -1,4 +1,4 @@
-# 0038. Production registers the Durable Object as User
+# 0039. Production registers the Durable Object as User
 
 - Date: 2026-12-09
 - Status: Accepted

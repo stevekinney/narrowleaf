@@ -12,7 +12,7 @@
 
 The application class is now `User`. Wrangler still binds the object through `OWNER_STORE`. The Worker exports it under the registered name `OwnerStore` to keep existing Cloudflare namespaces and local workerd objects addressable. Keep `OwnerStore` in Wrangler's `class_name` and original `v1` migration, and continue deriving object IDs from the same user IDs. The rename needs no SQLite schema migration or data copy.
 
-The production registration now follows [0038](0038-rename-the-production-user-durable-object.md).
+The production registration now follows [0039](0039-rename-the-production-user-durable-object.md).
 
 ## Why
 
