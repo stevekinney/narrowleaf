@@ -1,7 +1,7 @@
 # 0016. Every route action answers errors the same way, with a request id that matches the logs
 
 - Date: 2026-12-08
-- Status: Accepted
+- Status: Superseded by 0035
 
 ## Choice
 
