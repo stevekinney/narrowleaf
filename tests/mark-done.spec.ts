@@ -6,6 +6,7 @@ import {
   box,
   capture,
   countCompletes,
+  countReads,
   dataPattern,
   failedCopy,
   failWith,
@@ -38,9 +39,13 @@ for (const status of [500, "abort"] as const) {
     await capture(page, "Renew passport");
     const id = await idOf(page, "Renew passport");
     await interceptComplete(page, id, failWith(status));
+    const reads = countReads(page);
     await tick(page, "Renew passport");
 
     await expect(failure(page)).toBeVisible();
+    // A returned failure skips the automatic revalidation, so the loader doesn't run again.
+    await page.waitForTimeout(300);
+    expect(reads()).toBe(0);
     await expect(page.getByText(failedCopy)).toBeVisible();
     await expect(page.locator("h1")).toHaveText("Inbox");
     await expect(box(page, "Renew passport")).not.toBeChecked();
@@ -336,24 +341,19 @@ test("a task the server doesn't know disappears quietly and the list is asked ag
 }, testInfo) => {
   await openInbox(page, testInfo);
   await capture(page, "A", "B");
-  let reads = 0;
-  page.on("request", (request) => {
-    if (request.method() === "GET" && request.url().includes("/inbox.data")) {
-      reads += 1;
-    }
-  });
   await interceptComplete(page, await idOf(page, "B"), async (route) => {
     await route.continue({
       postData: `intent=complete&id=${crypto.randomUUID()}`,
     });
   });
-  const before = reads;
+  const reads = countReads(page);
   await tick(page, "B");
 
   await expect(box(page, "B")).toHaveCount(0);
   await expect(page.getByRole("alert")).toHaveCount(0);
   await expect(statusRegion(page)).not.toContainText("moved to Done");
-  await expect.poll(() => reads).toBeGreaterThan(before);
+  // The 404 skips the automatic revalidation, so this read is the row's own request for one.
+  await expect.poll(reads).toBe(1);
 });
 
 test("a session that ended keeps the row, shows the banner and holds every box", async ({
@@ -393,6 +393,28 @@ test("offline holds every box until the browser is back", async ({
   await expect(
     page.locator('input[type="checkbox"][aria-disabled="true"]'),
   ).toHaveCount(0);
+});
+
+test("Try again waits while the browser is offline", async ({
+  page,
+  context,
+}, testInfo) => {
+  await openInbox(page, testInfo);
+  await capture(page, "Renew passport");
+  const id = await idOf(page, "Renew passport");
+  const posts = countCompletes(page, id);
+  await interceptComplete(page, id, failWith(500));
+  await tick(page, "Renew passport");
+  await expect(failure(page)).toBeVisible();
+
+  await context.setOffline(true);
+  await expect(tryAgain(page)).toHaveAttribute("aria-disabled", "true");
+  // Playwright treats `aria-disabled` as disabled, so skip its checks to make the click anyway.
+  await tryAgain(page).click({ force: true });
+  await page.waitForTimeout(300);
+  expect(posts()).toBe(1);
+  await expect(failure(page)).toBeVisible();
+  await context.setOffline(false);
 });
 
 test("without JavaScript the checked tasks are posted together", async ({

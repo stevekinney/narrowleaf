@@ -81,7 +81,10 @@ export function CompletableTaskRow({
           <button
             type="button"
             ref={row.retryReference}
-            onClick={row.retry}
+            aria-disabled={disabled ? "true" : undefined}
+            onClick={() => {
+              if (!disabled) row.retry();
+            }}
             className="relative z-10 min-h-11 rounded-lg border border-border bg-background px-3 text-sm font-medium md:min-h-8"
           >
             Try again

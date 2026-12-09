@@ -110,7 +110,18 @@ export function failWith(status: number | "abort") {
   };
 }
 
-/** Counts the `POST`s that carry this id, and records each body's id field. */
+/** Counts the `GET`s of the Inbox's data from now on: the loader running again. */
+export function countReads(page: Page): () => number {
+  let count = 0;
+  page.on("request", (request) => {
+    if (request.method() === "GET" && request.url().includes("/inbox.data")) {
+      count += 1;
+    }
+  });
+  return () => count;
+}
+
+/** Counts the `POST`s that carry this id. */
 export function countCompletes(page: Page, id: string): () => number {
   let count = 0;
   page.on("request", (request) => {
