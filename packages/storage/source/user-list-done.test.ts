@@ -189,3 +189,103 @@ test("reading never changes the version", async () => {
   await store.listDone({ cursor: null, limit: 20 });
   expect(await store.getVersion()).toBe(before);
 });
+
+/** A capture, clarified and completed, so its action is a done row with `originalTitle`. */
+async function addCompletedAction(
+  store: ReturnType<typeof freshStore>,
+  { title, completedAt }: { title: string; completedAt: number },
+) {
+  const id = crypto.randomUUID();
+  await runInDurableObject(store, (_instance, state) => {
+    state.storage.sql.exec(
+      "INSERT INTO tasks (id, title, status, created_at, completed_at, version) VALUES (?, ?, 'inbox', ?, NULL, 1)",
+      id,
+      `capture ${title}`,
+      completedAt - 900,
+    );
+    state.storage.sql.exec(
+      "INSERT INTO next_actions (id, source_task_id, title, created_at, completed_at, version) VALUES (?, ?, ?, ?, ?, 1)",
+      id,
+      id,
+      title,
+      completedAt - 500,
+      completedAt,
+    );
+  });
+  return id;
+}
+
+test("a completed action is a done row with the wording of its capture, and legacy rows have none", async () => {
+  const store = freshStore();
+  const [legacy] = numberedRows(1, 1_000_000);
+  if (legacy === undefined) throw new Error("no row");
+  await insertRows(store, [legacy]);
+  const id = await addCompletedAction(store, {
+    title: "Email the venue",
+    completedAt: 2_000_000,
+  });
+  const page = await store.listDone({ cursor: null, limit: 20 });
+  expect(page.items).toEqual([
+    {
+      id,
+      title: "Email the venue",
+      status: "done",
+      createdAt: 1_999_500,
+      completedAt: 2_000_000,
+      version: 1,
+      originalTitle: "capture Email the venue",
+    },
+    expect.not.objectContaining({
+      originalTitle: expect.anything() as unknown,
+    }),
+  ]);
+  expect(page.total).toBe(2);
+});
+
+test("tasks and actions page together by completion time with no gaps or repeats", async () => {
+  const store = freshStore();
+  const tasks = numberedRows(6, 1_000_000);
+  await insertRows(store, tasks);
+  const actionIds: string[] = [];
+  for (let index = 0; index < 5; index += 1) {
+    actionIds.push(
+      await addCompletedAction(store, {
+        title: `Action ${String(index)}`,
+        completedAt: 1_000_500 - index * 1000,
+      }),
+    );
+  }
+  const expected = [...tasks.map((row) => row.id), ...actionIds];
+  const pages = await pageThrough(store, 3);
+  expect(pages.flat()).toHaveLength(11);
+  expect(new Set(pages.flat())).toEqual(new Set(expected));
+  const times = (await store.listDone({ cursor: null, limit: 100 })).items.map(
+    (item) => item.completedAt ?? 0,
+  );
+  expect(times).toEqual(times.toSorted((a, b) => b - a));
+});
+
+test("an open action is not on Done, and the total counts tasks and actions together", async () => {
+  const store = freshStore();
+  await insertRows(store, numberedRows(2));
+  await addCompletedAction(store, {
+    title: "Done action",
+    completedAt: 5_000_000,
+  });
+  const open = crypto.randomUUID();
+  await runInDurableObject(store, (_instance, state) => {
+    state.storage.sql.exec(
+      "INSERT INTO tasks (id, title, status, created_at, completed_at, version) VALUES (?, 'open capture', 'inbox', 1, NULL, 1)",
+      open,
+    );
+    state.storage.sql.exec(
+      "INSERT INTO next_actions (id, source_task_id, title, created_at, completed_at, version) VALUES (?, ?, 'open action', 2, NULL, 1)",
+      open,
+      open,
+    );
+  });
+  const page = await store.listDone({ cursor: null, limit: 20 });
+  expect(page.items).toHaveLength(3);
+  expect(page.total).toBe(3);
+  expect(page.items.map((item) => item.id)).not.toContain(open);
+});
