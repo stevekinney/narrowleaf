@@ -86,6 +86,10 @@ export default defineConfig(
     "**/.wrangler/",
     "**/worker-configuration.d.ts",
     "tmp/",
+    // The plugin imports `claude-code`, whose types the engine writes beside it when it loads, so
+    // typed lint can't run in a fresh checkout or in CI. `pnpm run plugin:test` and
+    // `pnpm run plugin:validate` check it instead.
+    ".claude/skills/narrowleaf-worktree/",
   ]),
   {
     linterOptions: { reportUnusedDisableDirectives: "error" },

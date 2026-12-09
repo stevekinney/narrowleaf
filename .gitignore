@@ -6,6 +6,9 @@ build/
 .react-router/
 worker-configuration.d.ts
 
+# Types the Claude Code engine writes beside the worktree plugin each time it loads
+.claude/skills/narrowleaf-worktree/.claude-plugin/types/
+
 # Local Cloudflare state: Durable Object storage, per worktree
 .wrangler/
 

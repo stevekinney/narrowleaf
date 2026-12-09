@@ -18,6 +18,8 @@
     "dev": "node scripts/dev.ts",
     "seed": "node scripts/seed.ts",
     "worktree": "node scripts/worktree-dev.ts",
+    "plugin:test": "claude plugin test .claude/skills/narrowleaf-worktree",
+    "plugin:validate": "claude plugin validate .claude/skills/narrowleaf-worktree",
     "import:issues": "bun scripts/import-linear-team.ts",
     "database:reset": "node scripts/reset-database.ts",
     "build": "pnpm --filter @narrowleaf/web run build",
