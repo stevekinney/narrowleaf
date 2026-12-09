@@ -2,7 +2,7 @@ import { redirect } from "react-router";
 import type { Route } from "./+types/sign-out";
 import {
   ownerIdContext,
-  ownerStoreContext,
+  userContext,
   requestIdContext,
 } from "../library/context.ts";
 import { callDurableObject } from "../library/durable-object-call.ts";
@@ -15,11 +15,11 @@ import {
 // A resource route. It never calls `requireOwner`, so signing out twice is harmless.
 export async function action({ request, context }: Route.ActionArgs) {
   const ownerId = context.get(ownerIdContext);
-  const ownerStore = context.get(ownerStoreContext);
+  const user = context.get(userContext);
   const session = parseSessionCookie(request);
   // A development user adopted without a cookie has no session to revoke.
-  if (ownerStore !== null && session !== null && session.userId === ownerId) {
-    await callDurableObject(() => ownerStore.revokeSession(session.sessionId), {
+  if (user !== null && session !== null && session.userId === ownerId) {
+    await callDurableObject(() => user.revokeSession(session.sessionId), {
       requestId: context.get(requestIdContext),
     });
   }

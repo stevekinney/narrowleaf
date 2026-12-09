@@ -1,17 +1,14 @@
 import { normalizeDisplayName } from "@narrowleaf/domain/normalize-display-name";
-import type { OwnerStore } from "@narrowleaf/storage/owner-store";
+import type { User } from "@narrowleaf/storage/user";
 import type { RouterContextProvider } from "react-router";
-import {
-  findOrCreateUser,
-  ownerStoreForUser,
-} from "../authentication/sign-in.ts";
+import { findOrCreateUser, userForId } from "../authentication/sign-in.ts";
 import { cloudflareContext, requestIdContext } from "../context.ts";
 import { developmentUserName } from "../development-user.ts";
 import { serverError } from "../responses.ts";
 import { hasAdoptionPausedCookie } from "../session-cookie.ts";
 
 type Context = Readonly<RouterContextProvider>;
-type Owner = { ownerId: string; ownerStore: DurableObjectStub<OwnerStore> };
+type Owner = { ownerId: string; user: DurableObjectStub<User> };
 
 const localHosts = new Set(["localhost", "127.0.0.1"]);
 
@@ -50,6 +47,6 @@ export async function adoptDevelopmentUser(
   if ("error" in found) throw serverError(context);
   return {
     ownerId: found.userId,
-    ownerStore: ownerStoreForUser(environment, found.userId),
+    user: userForId(environment, found.userId),
   };
 }

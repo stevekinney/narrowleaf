@@ -11,7 +11,7 @@ import type { VerifiedIdentity } from "./provider.ts";
 
 // Only this file and library/middleware/session.ts call `getByName`
 // (documentation/steel-thread-contract.md, "Request pipeline").
-export function ownerStoreForUser(environment: Env, userId: string) {
+export function userForId(environment: Env, userId: string) {
   return environment.OWNER_STORE.getByName(userId);
 }
 
@@ -47,9 +47,9 @@ export async function findOrCreateUser(
     displayName: identity.displayName,
     timeZone: identity.timeZone,
   };
-  const store = ownerStoreForUser(environment, userId);
+  const user = userForId(environment, userId);
   await callDurableObject(
-    () => store.initializeOwner(owner, identity.passkey),
+    () => user.initializeOwner(owner, identity.passkey),
     options,
   );
   const linked = await callDurableObject(
@@ -92,8 +92,8 @@ export async function completeSignIn(
   const found = await findOrCreateUser({ environment, requestId, identity });
   if ("error" in found) return found;
 
-  const store = ownerStoreForUser(environment, found.userId);
-  const session = await callDurableObject(() => store.createSession(), {
+  const user = userForId(environment, found.userId);
+  const session = await callDurableObject(() => user.createSession(), {
     requestId,
   });
   return {

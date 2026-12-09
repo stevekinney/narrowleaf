@@ -24,10 +24,10 @@ export function meta() {
 }
 
 export async function loader({ request, context }: Route.LoaderArgs) {
-  const { ownerStore } = requireOwner(context, request);
+  const { user } = requireOwner(context, request);
   const cursor = new URL(request.url).searchParams.get("cursor");
   const page = await callDurableObject(
-    () => ownerStore.listDone({ cursor, limit: pageSize }),
+    () => user.listDone({ cursor, limit: pageSize }),
     { requestId: context.get(requestIdContext) },
   );
   const onLaterPage = decodeCursor(cursor) !== null;

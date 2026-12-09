@@ -6,9 +6,10 @@
     "typecheck": "tsc -p ."
   },
   "exports": {
-    "./owner-store": "./source/owner-store.ts",
+    "./user": "./source/user.ts",
     "./directory": "./source/directory.ts",
     "./migrations": "./source/migrations.ts",
+    "./passkeys": "./source/passkeys.ts",
     "./session-secret": "./source/session-secret.ts"
   },
   "dependencies": {

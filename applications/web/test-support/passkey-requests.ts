@@ -155,7 +155,7 @@ export function failureOf(result: VerifiedIdentity | Response): Response {
   throw new Error("expected a failure Response, got an identity");
 }
 
-/** The passkey rows in one person's `OwnerStore`. */
+/** The passkey rows in one person's `User`. */
 export function passkeysOf(userId: string) {
   return runInDurableObject(
     environment.OWNER_STORE.getByName(userId),

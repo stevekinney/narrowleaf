@@ -58,8 +58,8 @@ export function meta() {
 }
 
 export async function loader({ request, context }: Route.LoaderArgs) {
-  const { ownerStore } = requireOwner(context, request);
-  const passkeys = await callDurableObject(() => ownerStore.listPasskeys(), {
+  const { user } = requireOwner(context, request);
+  const passkeys = await callDurableObject(() => user.listPasskeys(), {
     requestId: context.get(requestIdContext),
   });
   const parameters = new URL(request.url).searchParams;
@@ -71,7 +71,7 @@ async function rename(owner: Owner, form: FormData, context: Context) {
   const submitted = form.get("displayName");
   const displayName = typeof submitted === "string" ? submitted : "";
   const result = await callDurableObject(
-    async () => await owner.ownerStore.renameProfile(displayName),
+    async () => await owner.user.renameProfile(displayName),
     { requestId: context.get(requestIdContext) },
   );
   if ("error" in result) {
@@ -93,16 +93,13 @@ async function removePasskey(owner: Owner, form: FormData, context: Context) {
     return data({ error: "invalid" }, { status: 422 });
   }
   const options = { requestId: context.get(requestIdContext) };
-  const { ownerId, ownerStore } = owner;
-  const listed = await callDurableObject(
-    () => ownerStore.listPasskeys(),
-    options,
-  );
+  const { ownerId, user } = owner;
+  const listed = await callDurableObject(() => user.listPasskeys(), options);
   const name = listed.find(
     (passkey) => passkey.credentialId === credentialId,
   )?.name;
   const result = await callDurableObject(
-    async () => await ownerStore.removePasskey(credentialId),
+    async () => await user.removePasskey(credentialId),
     options,
   );
   if ("status" in result && result.status === 409) {

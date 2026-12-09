@@ -1,4 +1,4 @@
-import type { OwnerStore } from "@narrowleaf/storage/owner-store";
+import type { User } from "@narrowleaf/storage/user";
 import type { RouterContextProvider } from "react-router";
 import { data, redirect } from "react-router";
 import { requestIdContext } from "./context.ts";
@@ -8,15 +8,15 @@ import { ownerOrNull, requireOwner } from "./middleware/session.ts";
 import { tooManyRequests } from "./responses.ts";
 
 type Context = Readonly<RouterContextProvider>;
-type Store = DurableObjectStub<OwnerStore>;
+type Store = DurableObjectStub<User>;
 
 /** A document submit completes this many ids and ignores the rest. */
 const documentIdLimit = 100;
 
-function completeOne(context: Context, ownerStore: Store, id: string) {
+function completeOne(context: Context, user: Store, id: string) {
   return callDurableObject(
     // `async` so a union of results is awaited into one type, not inferred from the first.
-    async () => await ownerStore.completeTask(id),
+    async () => await user.completeTask(id),
     { requestId: context.get(requestIdContext) },
   );
 }
@@ -27,10 +27,10 @@ function completeOne(context: Context, ownerStore: Store, id: string) {
  */
 export async function completeTaskForFetcher(
   context: Context,
-  ownerStore: Store,
+  user: Store,
   id: string,
 ) {
-  const result = await completeOne(context, ownerStore, id);
+  const result = await completeOne(context, user, id);
   if ("task" in result) {
     return data({
       ok: true,
@@ -56,12 +56,12 @@ export async function completeTaskForFetcher(
  */
 export async function completeTasksForDocument(
   context: Context,
-  ownerStore: Store,
+  user: Store,
   ids: readonly string[],
 ): Promise<void> {
   const distinct = [...new Set(ids)].slice(0, documentIdLimit);
   for (const id of distinct) {
-    const result = await completeOne(context, ownerStore, id);
+    const result = await completeOne(context, user, id);
     if ("status" in result && result.status === 429) {
       throw tooManyRequests(context, result.retryAfterSeconds);
     }
@@ -84,8 +84,8 @@ export async function completeFromForm({
     .getAll("id")
     .filter((value): value is string => typeof value === "string");
   if (!isDataRequest(request)) {
-    const { ownerStore } = requireOwner(context, request);
-    await completeTasksForDocument(context, ownerStore, ids);
+    const { user } = requireOwner(context, request);
+    await completeTasksForDocument(context, user, ids);
     const url = new URL(request.url);
     return redirect(url.pathname + url.search, 303);
   }
@@ -95,5 +95,5 @@ export async function completeFromForm({
   if (ids.length !== 1 || id === undefined) {
     return data({ error: "invalid" }, { status: 422 });
   }
-  return completeTaskForFetcher(context, owner.ownerStore, id);
+  return completeTaskForFetcher(context, owner.user, id);
 }

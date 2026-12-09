@@ -21,17 +21,11 @@ export async function action({ request, context }: Route.ActionArgs) {
   const owner = ownerOrNull(context);
   if (owner === null) return data({ error: "session-ended" }, { status: 401 });
 
-  const { ownerId, ownerStore } = owner;
+  const { ownerId, user } = owner;
   const options = { requestId: context.get(requestIdContext) };
-  const profile = await callDurableObject(
-    () => ownerStore.getProfile(),
-    options,
-  );
+  const profile = await callDurableObject(() => user.getProfile(), options);
   if (profile === null) throw serverError(context);
-  const passkeys = await callDurableObject(
-    () => ownerStore.listPasskeys(),
-    options,
-  );
+  const passkeys = await callDurableObject(() => user.listPasskeys(), options);
   const registrationOptions = await registrationOptionsFor({
     request,
     userId: ownerId,

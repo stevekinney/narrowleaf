@@ -1,8 +1,8 @@
-import type { NewPasskey } from "@narrowleaf/storage/owner-store";
+import type { NewPasskey } from "@narrowleaf/storage/passkeys";
 import { callDurableObject } from "../durable-object-call.ts";
 
 /** The two calls into the person's own object that adding a passkey needs. */
-export type PasskeyOwnerStore = {
+export type PasskeyUser = {
   getPasskey(credentialId: string): Promise<unknown>;
   addPasskey(passkey: NewPasskey): Promise<void>;
 };
@@ -22,7 +22,7 @@ export type PasskeyDirectory = {
 };
 
 type AddPasskeyInput = {
-  ownerStore: PasskeyOwnerStore;
+  user: PasskeyUser;
   directory: PasskeyDirectory;
   ownerId: string;
   passkey: NewPasskey;
@@ -57,7 +57,7 @@ async function attemptQuietly<Result>(
 export async function addPasskeyForOwner(
   input: AddPasskeyInput,
 ): Promise<"added" | "taken"> {
-  const { ownerStore, directory, ownerId, passkey, requestId } = input;
+  const { user, directory, ownerId, passkey, requestId } = input;
   const credentialId = passkey.credentialId;
   const unlink = async () => {
     await directory.unlinkIdentity("passkey", credentialId, ownerId);
@@ -78,14 +78,14 @@ export async function addPasskeyForOwner(
   try {
     await callDurableObject(
       async () => {
-        await ownerStore.addPasskey(passkey);
+        await user.addPasskey(passkey);
       },
       { requestId },
     );
     return "added";
   } catch (error) {
     const stored = await attemptQuietly(
-      async () => await ownerStore.getPasskey(credentialId),
+      async () => await user.getPasskey(credentialId),
       requestId,
     );
     // The commit went through and only its answer was lost: the passkey is there and linked.
