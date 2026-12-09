@@ -2,7 +2,7 @@
 // expected path. Run it before changing a question, a threshold or the pinned model, and add the
 // cases you meet in real grooming. Needs TYPESAFE_API_KEY. Cases in the "hold" set were never used
 // for tuning; keep it that way.
-// See “0031 Small issues take a fast path to ready”.
+// See documentation/decisions/0031-small-issues-take-a-fast-path-to-ready.md.
 import { readFileSync } from "node:fs";
 import { askJev, buildRequest } from "./issue-size/ask-jev.ts";
 import { decide } from "./issue-size/decide.ts";

@@ -5,7 +5,7 @@ description: Use when the owner wants to break a body of Narrowleaf work (a feat
 
 # Plan work
 
-Turns a body of work into a Linear project in the team `NL`: a contract, an outcome, milestones, Backlog issues and native "blocks" and "blocked by" relations. The rules come from `documentation/definition-of-ready.md` and “0032 Contract before issues”. Read the two rules and `documentation/linear-templates.md` first. Use the Narrowleaf `obsidian-vault` skill to find the record.
+Turns a body of work into a Linear project in the team `NL`: a contract, an outcome, milestones, Backlog issues and native "blocks" and "blocked by" relations. The rules come from `documentation/definition-of-ready.md` and `documentation/decisions/0032-contract-before-issues.md`. Read both first, along with `documentation/linear-templates.md`.
 
 ## Gotchas
 
@@ -18,7 +18,7 @@ Turns a body of work into a Linear project in the team `NL`: a contract, an outc
 
 ## Steps
 
-1. **Orient.** Use the Narrowleaf `obsidian-vault` skill to read “Architecture decision records” and the records that touch the work. Read the relevant code and the [mockup canvas](https://claude.ai/artifact/1gWP5shNHxMiqZzZjNZAFc). List existing `NL` projects and issues.
+1. **Orient.** Read `documentation/decisions/README.md` and every record that touches the work, the relevant code, and the [mockup canvas](https://claude.ai/artifact/1gWP5shNHxMiqZzZjNZAFc). List existing `NL` projects and issues.
 2. **Settle the project.** Agree with the owner on:
    - **Outcome:** one sentence that someone could observe.
    - **Why it matters:** what it unlocks, and what goes wrong without it.
@@ -35,9 +35,9 @@ Turns a body of work into a Linear project in the team `NL`: a contract, an outc
    - Its `blocks` and `blocked by` edges, and a `Created by blockers:` line for paths its blockers create.
    - **Split it now** if the draft runs past about 250 lines, builds more than two screens, or `pnpm run --silent classify-issue-size` gives reasons it won't fit one pull request.
    - Fill in the sections you can, and leave "Groomed against" empty. Grooming fills that in.
-6. **One junior engineer round.** Spawn `junior-engineer` on each drafted issue, with the draft, the contract, the relevant text of the records it cites, and the planned relations as its context packet. Fix whatever the plan itself can answer. A question that changes a shared name goes into a new contract commit, never into one issue. Put the questions that need the owner into `AskUserQuestion`, or into the issue's "Open questions" section if they can wait for grooming. One round only: the full loop happens at grooming.
+6. **One junior engineer round.** Spawn `junior-engineer` on each drafted issue, with the draft, the contract and the records it cites, and the planned relations as its context packet. Fix whatever the plan itself can answer. A question that changes a shared name goes into a new contract commit, never into one issue. Put the questions that need the owner into `AskUserQuestion`, or into the issue's "Open questions" section if they can wait for grooming. One round only: the full loop happens at grooming.
 7. **Junior engineer on the project.** Run the full loop from "The junior engineer review" in the definition of ready on the project body, up to five rounds. Record the pass as the last line of the project description. If it hasn't passed, the project stays in Backlog and you report the open questions.
 8. **Check the graph.** Every story in the project maps to at least one issue. There are no cycles. At least one issue has no blocker.
 9. **Preview everything** in one message: the contract commit, the project body, the milestones, each issue's title, milestone and summary, and the dependency edges as a list (`NL-a → NL-b`). Wait for the owner's yes.
-10. **Write in order.** Create the project (`save_project`, team `NL`, state Backlog), then the milestones (`save_milestone`), then the issues (`save_issue`, state Backlog, with project and milestone). Add relations once both ends exist. Read each description back and diff it against the draft before handing the issue to grooming. Correct any content difference and read it back again. In particular, check Unicode escapes, code spans and links.
+10. **Write in order.** Create the project (`save_project`, team `NL`, state Backlog), then the milestones (`save_milestone`), then the issues (`save_issue`, state Backlog, with project and milestone). Add relations once both ends exist. Read each one back and fix any mismatch. Linear rewrites some Markdown: check that escapes, code spans and links survived.
 11. **Report** the project link, the contract commit, the issue identifiers by milestone, and which issues are ready to groom first: the ones with no blocker.

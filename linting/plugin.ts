@@ -1,5 +1,5 @@
-// The project's own ESLint rules. See “0011 Kebab case names and full words”
-// and “0012 Lint limits for readable code”.
+// The project's own ESLint rules. See documentation/decisions/0011-kebab-case-names-and-full-words.md
+// and documentation/decisions/0012-lint-limits-for-readable-code.md.
 import type { ESLint } from "eslint";
 import { fileName } from "./rules/file-name.ts";
 import { maxLinesOfCode } from "./rules/max-lines-of-code.ts";

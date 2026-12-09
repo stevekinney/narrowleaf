@@ -4,7 +4,7 @@ import { join } from "node:path";
 /**
  * The state directory for this end-to-end run. Playwright starts its web server before global
  * setup, so the run id is made when the configuration loads; `??=` keeps it the same in every
- * Playwright process (“0008 Per worktree local state”).
+ * Playwright process (documentation/decisions/0008-per-worktree-local-state.md).
  */
 export function endToEndStateDirectory(): string {
   const runId =

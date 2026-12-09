@@ -43,7 +43,7 @@ from outside this list, stop and ask me.
 
 ## Read first
 
-1. CLAUDE.md, “Architecture decision records” in the Narrowleaf vault and every record the eleven issues
+1. CLAUDE.md, documentation/decisions/README.md and every record the eleven issues
    rely on (the project description lists them).
 2. documentation/steel-thread-contract.md and documentation/definition-of-ready.md,
    all of it, including "Checking an issue at pickup".

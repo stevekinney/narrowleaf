@@ -2,7 +2,7 @@ import { decodeCursor, encodeCursor } from "@narrowleaf/domain/cursor";
 import type { Task } from "@narrowleaf/domain/task";
 import { clampLimit, taskColumns, toTask, type TaskRow } from "./task-rows.ts";
 
-/** The count of done tasks, capped at 1,000 (“0015 Task list contract”). */
+/** The count of done tasks, capped at 1,000 (documentation/decisions/0015-task-list-contract.md). */
 export function doneTotal(sql: SqlStorage): number {
   return sql
     .exec<{ total: number }>(

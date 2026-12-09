@@ -58,7 +58,7 @@ function markSessionEnded(): void {
 /**
  * Whether the browser is offline and whether the session ended, shared by everything on the
  * page. There's no service worker: offline is a banner
- * (“0030 No service worker yet”).
+ * (documentation/decisions/0030-no-service-worker-yet.md).
  */
 export function useConnectionState(): ConnectionState & {
   markSessionEnded: () => void;

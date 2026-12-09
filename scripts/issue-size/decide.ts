@@ -1,5 +1,5 @@
 // The truth table that turns Jev's answers into a grooming path. Jev judges; this decides.
-// See “0031 Small issues take a fast path to ready”.
+// See documentation/decisions/0031-small-issues-take-a-fast-path-to-ready.md.
 import {
   disqualifyingQuestions,
   qualifyingQuestions,

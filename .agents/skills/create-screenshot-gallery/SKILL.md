@@ -10,8 +10,8 @@ Shows the owner, in pictures, what one issue's change did to the app. The output
 ## Gotchas
 
 - **The gallery script is scratch.** Write it under `tmp/screenshots/` in this worktree and never commit it. Don't add it to `tests/`, and don't change `playwright.config.ts` for it.
-- **Use the worktree's own dev server.** Its port comes from `scripts/ports.ts` (“0008 Per worktree local state”), and the dev script prints the URL. Never point the script at another worktree's port or at production.
-- **Sign in the way local development does.** Use the development user, or the `dev` provider's "Sign in as" for a second person (“0007 Development user”). Never use a real passkey or a real account.
+- **Use the worktree's own dev server.** Its port comes from `scripts/ports.ts` ([0008](../../../documentation/decisions/0008-per-worktree-local-state.md)), and the dev script prints the URL. Never point the script at another worktree's port or at production.
+- **Sign in the way local development does.** Use the development user, or the `dev` provider's "Sign in as" for a second person ([0007](../../../documentation/decisions/0007-development-user.md)). Never use a real passkey or a real account.
 - **Seed what the screen needs, through the app.** Use `pnpm run seed`, or create the data through the UI in the script. Never write to `.wrangler/state` by hand.
 - **Annotations are removed before the next shot.** Inject them, take the screenshot, then remove them, so one shot's callouts never leak into the next.
 - **Callout labels must never cover what they point at.** Put a label to the right of its box when there's room, else to the left, else on the box's top edge. Put it under the box when the space beside it is taken by another box or by a control, such as an error line under a field. Mark the whole field rather than the input when a button shares its row.

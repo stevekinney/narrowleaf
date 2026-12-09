@@ -1,4 +1,4 @@
-// The cookie's shape is “0027 Hand written sessions”.
+// The cookie's shape is documentation/decisions/0027-hand-written-sessions.md.
 export const uuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -42,7 +42,7 @@ export function clearSessionCookie(requestUrl: string | URL): string {
 }
 
 // Development builds only: signing out sets it so adoption stops, and a sign-in clears it
-// (“0007 Development user”). It is a session cookie, so it carries no
+// (documentation/decisions/0007-development-user.md). It is a session cookie, so it carries no
 // Secure attribute: it only exists on localhost and 127.0.0.1.
 export const adoptionPausedCookieName = "development-adoption-paused";
 
