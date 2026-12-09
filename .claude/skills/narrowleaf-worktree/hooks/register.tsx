@@ -54,6 +54,14 @@ export const register: Register = (on, options) => {
     return started;
   });
 
+  // Nothing else refreshes the band between turns, so a server started or stopped outside the pane
+  // would show its old state until Details opened. A turn ending is a cheap, natural moment to
+  // read again: one CLI call, never from a render.
+  on("session.state", async ($, event, next) => {
+    if (event.status === "idle") void refreshLocal($);
+    return next(event);
+  });
+
   on("command.run", { command: COMMAND }, async ($) => ({
     text: await openDetails($, options),
   }));

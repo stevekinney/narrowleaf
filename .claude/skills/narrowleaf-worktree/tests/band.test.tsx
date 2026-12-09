@@ -75,6 +75,29 @@ test("trouble outranks blockers, and blockers outrank a quiet server", () => {
   );
 });
 
+test("a reading older than a minute says how old it is, and a fresh one stays plain", () => {
+  const old = { ...observation("ready"), receivedAt: 1_000 };
+  const at = (milliseconds: number) => 1_000 + milliseconds;
+  const textAt = (milliseconds: number, local = old) =>
+    bandText({ local, linear: emptyLinear, now: at(milliseconds) }, 80);
+  expect(textAt(30_000)).toBe("No issue · Local ready");
+  expect(textAt(60_000)).toBe("No issue · Local ready");
+  expect(textAt(61_000)).toBe("No issue · Local ready (1 min old)");
+  expect(textAt(5 * 60_000)).toBe("No issue · Local ready (5 min old)");
+  expect(textAt(2 * 3_600_000)).toBe("No issue · Local ready (2 h old)");
+  // Trouble is dated too: an old "unavailable" is exactly the reading that misleads.
+  expect(
+    textAt(5 * 60_000, {
+      ...old,
+      status: { ...old.status, state: "unavailable" },
+    }),
+  ).toBe("No issue · Local unavailable (5 min old)");
+  // A model with no clock keeps the plain text.
+  expect(bandText({ local: old, linear: emptyLinear }, 80)).toBe(
+    "No issue · Local ready",
+  );
+});
+
 test("a narrow band drops the address, then the issue, then truncates", () => {
   const model = {
     local: observation("ready", {

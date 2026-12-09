@@ -1,18 +1,41 @@
 // The one-row band above the prompt: the issue and one relevant condition, sized to the width.
-import type { LinearView, LocalObservation } from "../types";
+import type { LinearView, LocalObservation, LocalState } from "../types";
+import { describeAge } from "./freshness";
 import { headlineFor } from "./local-status";
 
 export type BandModel = {
   local: LocalObservation | null;
   linear: LinearView;
+  /** The clock now, so an old reading says so. Absent in a model that has no clock. */
+  now?: number;
 };
+
+/** A reading older than this is dated in the band, because nothing refreshes it in between. */
+export const bandStaleAfterMilliseconds = 60_000;
+
+function oldBy(milliseconds: number): string {
+  const minutes = Math.round(milliseconds / 60_000);
+  return minutes < 60
+    ? `${String(minutes)} min`
+    : `${String(Math.round(minutes / 60))} h`;
+}
+
+function localCondition(model: BandModel, state: LocalState): string {
+  const headline = `Local ${headlineFor(state).toLowerCase()}`;
+  const { local, now } = model;
+  if (local === null || now === undefined) return headline;
+  const age = describeAge(local.receivedAt, now, bandStaleAfterMilliseconds);
+  return age.isStale
+    ? `${headline} (${oldBy(now - local.receivedAt)} old)`
+    : headline;
+}
 
 /** The condition most worth a glance: trouble first, then blockers, then the server. */
 export function relevantCondition(model: BandModel): string {
   const { local, linear } = model;
   const state = local?.status.state ?? null;
   if (state === "failed" || state === "unavailable" || state === "starting") {
-    return `Local ${headlineFor(state).toLowerCase()}`;
+    return localCondition(model, state);
   }
   const openBlockers =
     linear.evidence?.blockers.filter((blocker) => blocker.isOpen).length ?? 0;
@@ -20,7 +43,7 @@ export function relevantCondition(model: BandModel): string {
     return `blocked by ${String(openBlockers)}`;
   }
   if (state === null) return "Local not read yet";
-  return `Local ${headlineFor(state).toLowerCase()}`;
+  return localCondition(model, state);
 }
 
 function issueLabel(linear: LinearView): string {
