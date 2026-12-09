@@ -17,7 +17,6 @@ folder_literal="$(node -e 'process.stdout.write(JSON.stringify(process.argv[1]))
 # below avoids backslashes and builds newlines with String.fromCharCode(10).
 read -r -d '' code <<'JAVASCRIPT' || true
 const newline = String.fromCharCode(10);
-const skipped = new Set(['Templates']);
 const pad = (value) => String(value).padStart(2, '0');
 const timestamp = () => {
   const now = new Date();
@@ -34,15 +33,17 @@ const byName = (left, right) => left.name.localeCompare(right.name);
 
 const folder = folderPath === '' ? app.vault.getRoot() : app.vault.getAbstractFileByPath(folderPath);
 if (!folder || !folder.children) return JSON.stringify({ error: 'Not a folder: ' + folderPath });
-if (skipped.has(folder.path)) return JSON.stringify({ error: 'This folder has no index: ' + folderPath });
 
 const indexPath = folderPath === '' ? '+index.md' : folderPath + '/+index.md';
 const missing = [];
 const subfolders = folder.children
   .filter((child) => child.children && !child.name.startsWith('.') && !child.name.startsWith('_'))
-  .filter((child) => !skipped.has(child.path))
   .sort(byName)
   .map((child) => {
+    const basePath = child.name + '.base';
+    if (folderPath === '' && app.vault.getAbstractFileByPath(basePath)?.extension === 'base') {
+      return '- [[' + basePath + '|' + child.name + ']]';
+    }
     const description = describe(app.vault.getAbstractFileByPath(child.path + '/+index.md'));
     if (!description) missing.push(child.path + '/+index.md');
     return '- [[' + child.path + '/+index|' + child.name + ']]' + (description ? ': ' + description : '');

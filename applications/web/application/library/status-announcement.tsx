@@ -30,7 +30,7 @@ function announce(message: string): void {
   for (const listener of listeners) listener();
 }
 
-/** The page's one `role="status"` region (documentation/decisions/0024-accessibility-target-and-checks.md). */
+/** The page's one `role="status"` region (“0024 Accessibility target and checks”). */
 export function StatusRegion() {
   const { text, serial } = useSyncExternalStore(
     subscribe,

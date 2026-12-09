@@ -1,4 +1,4 @@
-// The naming rules from documentation/decisions/0011-kebab-case-names-and-full-words.md.
+// The naming rules from “0011 Kebab case names and full words”.
 // The file-name check, the ESLint file-name rule and the ESLint identifier rule all read these lists.
 
 /**

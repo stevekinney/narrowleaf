@@ -1,5 +1,5 @@
 // Derives this worktree's ports from its path, so worktrees never collide
-// (documentation/decisions/0008-per-worktree-local-state.md).
+// (“0008 Per worktree local state”).
 import { realpathSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";

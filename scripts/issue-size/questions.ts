@@ -1,5 +1,5 @@
 // Every question Jev is asked about an issue, in one place, so the wording can be audited and tuned.
-// See documentation/decisions/0031-small-issues-take-a-fast-path-to-ready.md.
+// See “0031 Small issues take a fast path to ready”.
 
 /** The Jev model the thresholds were tuned against. Change it only after re-running the probe cases. */
 export const model = "jev-1.14.0";

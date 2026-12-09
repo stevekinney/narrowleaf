@@ -22,7 +22,7 @@ type Owner = { ownerId: string; ownerStore: DurableObjectStub<OwnerStore> };
 
 /**
  * Asks the Directory first, so a forged user id never opens an `OwnerStore`
- * (documentation/decisions/0027-hand-written-sessions.md).
+ * (“0027 Hand written sessions”).
  */
 async function findValidSession(
   context: Context,

@@ -10,7 +10,7 @@ export type VerifiedIdentity = {
   passkey?: NewPasskey;
 };
 
-// documentation/decisions/0005-passkeys-behind-a-provider-seam.md. A `Response` returned from
+// “0005 Passkeys behind a provider seam”. A `Response` returned from
 // `finish` is a failure, and the route sends it unchanged.
 export type SignInProvider = {
   name: string;

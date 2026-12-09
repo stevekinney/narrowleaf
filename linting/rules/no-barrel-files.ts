@@ -1,5 +1,5 @@
 // Reports a module that only re-exports other modules. Imports should point at
-// the file that defines the thing (documentation/decisions/0012-lint-limits-for-readable-code.md).
+// the file that defines the thing (“0012 Lint limits for readable code”).
 import type { Rule } from "eslint";
 import type { Program } from "estree";
 

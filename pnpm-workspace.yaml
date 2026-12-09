@@ -1,4 +1,4 @@
-# See documentation/decisions/0023-pnpm-workspace.md and 0021-pnpm-with-pinned-dependencies.md.
+# See “0023 Pnpm workspace” and 0021-pnpm-with-pinned-dependencies.md.
 packages:
   - applications/*
   - packages/*

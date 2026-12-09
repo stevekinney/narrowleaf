@@ -1,5 +1,5 @@
 // Vitest runs the repository's own scripts in plain Node and the Worker's tests inside workerd
-// (documentation/decisions/0009-test-stack.md).
+// (“0009 Test stack”).
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({

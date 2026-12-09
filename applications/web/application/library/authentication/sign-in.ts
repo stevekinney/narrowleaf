@@ -69,7 +69,7 @@ export async function findOrCreateUser(
 
 type SignInOptions = { request: Request; returnPath: string | null };
 
-/** A successful sign-in ends the pause that signing out sets (documentation/decisions/0007-development-user.md). */
+/** A successful sign-in ends the pause that signing out sets (“0007 Development user”). */
 function resumeAdoptionCookies(): string[] {
   return import.meta.env.DEV ? [clearAdoptionPausedCookie()] : [];
 }

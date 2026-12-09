@@ -21,7 +21,7 @@ function signedInResponse(request: Request, signedIn: SignedIn): Response {
   return new Response(null, { status: 303, headers });
 }
 
-// The one finish route for every provider (documentation/decisions/0005-passkeys-behind-a-provider-seam.md).
+// The one finish route for every provider (“0005 Passkeys behind a provider seam”).
 export async function action({ request, params, context }: Route.ActionArgs) {
   const provider = providerFor(params.provider);
   if (provider === null) throw notFound(context);

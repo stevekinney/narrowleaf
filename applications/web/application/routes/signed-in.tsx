@@ -9,7 +9,7 @@ import { serverError } from "../library/responses.ts";
 import { skipLinkTextFor } from "../library/signed-in-navigation.ts";
 
 // `now` is read once, here, so the server and the browser print the same times
-// (documentation/decisions/0019-each-person-has-a-time-zone.md).
+// (“0019 Each person has a time zone”).
 export async function loader({ request, context }: Route.LoaderArgs) {
   const { ownerStore } = requireOwner(context, request);
   const options = { requestId: context.get(requestIdContext) };
