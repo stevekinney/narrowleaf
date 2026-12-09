@@ -1,5 +1,5 @@
 // Deletes this worktree's local dev data, but only while the dev server is stopped
-// (“0008 Per worktree local state”).
+// (documentation/decisions/0008-per-worktree-local-state.md).
 import { rm, stat } from "node:fs/promises";
 import { connect } from "node:net";
 import { dirname, resolve } from "node:path";

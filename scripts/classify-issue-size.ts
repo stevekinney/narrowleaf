@@ -1,7 +1,7 @@
 // Asks Jev whether an NL issue is small enough for the fast path to Ready.
 // Reads {"identifier", "title", "description"} as JSON on standard input and prints the verdict,
 // Jev's answers and the exact request as JSON. Needs TYPESAFE_API_KEY.
-// See “0031 Small issues take a fast path to ready”.
+// See documentation/decisions/0031-small-issues-take-a-fast-path-to-ready.md.
 import { text } from "node:stream/consumers";
 import { askJev, buildRequest } from "./issue-size/ask-jev.ts";
 import { decide } from "./issue-size/decide.ts";

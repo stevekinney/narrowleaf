@@ -1,4 +1,4 @@
-/** Ten calls a minute per IP address, for every `start` and `finish` of every purpose (“0016 Error contract and request ids”). */
+/** Ten calls a minute per IP address, for every `start` and `finish` of every purpose (documentation/decisions/0016). */
 export async function signInRateLimited(
   request: Request,
   environment: { SIGN_IN_RATE_LIMITER: RateLimit },

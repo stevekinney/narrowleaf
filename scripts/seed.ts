@@ -1,6 +1,6 @@
 // Adds the sample tasks to the development user's Inbox by posting to the running dev server's
-// development-only seed route (“0007 Development user”,
-// “0008 Per worktree local state”).
+// development-only seed route (documentation/decisions/0007-development-user.md,
+// documentation/decisions/0008-per-worktree-local-state.md).
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { parseEnv } from "node:util";

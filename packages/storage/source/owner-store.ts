@@ -92,7 +92,7 @@ export type CompleteResult =
 
 type NewOwner = { userId: string; displayName: string; timeZone: string };
 
-// One person's data (“0004 Durable object per person”).
+// One person's data (documentation/decisions/0004-durable-object-per-person.md).
 export class OwnerStore extends DurableObject<unknown> {
   constructor(state: DurableObjectState, environment: unknown) {
     super(state, environment);
@@ -245,7 +245,7 @@ export class OwnerStore extends DurableObject<unknown> {
   }
 
   // The cookie holds the secret; only the SHA-256 of its 32 raw bytes is stored
-  // (“0027 Hand written sessions”).
+  // (documentation/decisions/0027-hand-written-sessions.md).
   async createSession(): Promise<{
     sessionId: string;
     secret: string;
@@ -403,7 +403,7 @@ export class OwnerStore extends DurableObject<unknown> {
     });
   }
 
-  /** The count of open tasks, capped at 1,000 (“0015 Task list contract”). */
+  /** The count of open tasks, capped at 1,000 (documentation/decisions/0015-task-list-contract.md). */
   inboxTotal(): number {
     return this.ctx.storage.sql
       .exec<{ total: number }>(
@@ -443,7 +443,7 @@ export class OwnerStore extends DurableObject<unknown> {
     return { items: kept.map(toTask), nextCursor, total: this.inboxTotal() };
   }
 
-  /** Newest completion first, then by id (“0015 Task list contract”). */
+  /** Newest completion first, then by id (documentation/decisions/0015-task-list-contract.md). */
   listDone(options: { cursor: string | null; limit: number }): {
     items: Task[];
     nextCursor: string | null;
@@ -485,7 +485,7 @@ export class OwnerStore extends DurableObject<unknown> {
   }
 
   // Every write method calls this once, inside its own transactionSync
-  // (“0018 Change versions before sync”).
+  // (documentation/decisions/0018-change-versions-before-sync.md).
   private bumpVersion(): number {
     this.ctx.storage.sql.exec(
       "UPDATE metadata SET version = version + 1 WHERE id = 1",

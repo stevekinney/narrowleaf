@@ -1,6 +1,6 @@
 import { constantTimeEqual } from "@narrowleaf/storage/session-secret";
 
-// “0028 Sign up needs an invite code”
+// documentation/decisions/0028-sign-up-needs-an-invite-code.md
 export const inviteCodeErrorMessage =
   "That invite code isn't right. Check it and try again.";
 

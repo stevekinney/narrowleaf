@@ -1,6 +1,6 @@
 ---
 name: obsidian-vault
-description: Use to find, read, write, move, or delete Narrowleaf vault notes, including architecture decisions and retrospectives.
+description: Use to find, read, write, move, or delete Narrowleaf vault notes, including project notes and retrospectives. Architecture decisions live in the code repository.
 ---
 
 # Narrowleaf vault
@@ -21,7 +21,7 @@ Start with the vault's `+index.md` and the likely folder index. Search with `obs
 
 | Folder            | Holds                                         | Default type |
 | ----------------- | --------------------------------------------- | ------------ |
-| `Decisions/`      | Numbered architecture decisions               | `reference`  |
+| `Decisions/`      | Archived copies of architecture decisions     | `reference`  |
 | `Retrospectives/` | Workflow retrospectives and evidence          | `reference`  |
 | `Reference/`      | Settings, commands and other facts to look up | `reference`  |
 | `Research/`       | Spikes, comparisons and findings              | `research`   |
@@ -44,9 +44,7 @@ Use a local timestamp with an offset from `scripts/timestamp.sh` in this skill d
 
 ## Architecture decisions
 
-Open `Decisions/Architecture decision records.md` before planning or scoping and read the records whose “Where it applies” covers the work. Use “Decision record format” to draft a new decision. Keep the number in the title, check for collisions against a fresh folder listing immediately before saving, and add the properties in “Decision record format”: `id` as text, `status`, `decided-on`, `supercedes` and `superceded-by`. The Base lists numbered records from their metadata. Preserve the record's number when correcting its links or paths. Supersede an accepted choice with a new record once the owner accepts it.
-
-Cite the decision title or number outside the vault. Include relevant excerpts in a reviewer context packet when the reviewer cannot access the vault. Keep private paths and excerpts out of published issue descriptions.
+Read and update architecture decisions in the code repository under `documentation/decisions/`. The vault's `Decisions/` folder and `Decisions.base` preserve historical copies and existing links. For planning, grooming and readiness checks, use the repository records at the recorded source commit.
 
 ## Retrospectives
 

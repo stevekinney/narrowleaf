@@ -1,5 +1,5 @@
 // Transactional, additive schema migrations, applied per object
-// (“0017 Additive transactional schema migrations”).
+// (documentation/decisions/0017-additive-transactional-schema-migrations.md).
 export type MigrationStep = { statements: string[] };
 
 type MigrationOptions = { className: string; requestId?: string | null };

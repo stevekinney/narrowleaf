@@ -1,4 +1,4 @@
-// The only owner of the list cursor format (“0015 Task list contract”).
+// The only owner of the list cursor format (documentation/decisions/0015-task-list-contract.md).
 // Hand-written base64url, so the domain needs no DOM or Node types.
 export type Cursor = { timestamp: number; id: string };
 

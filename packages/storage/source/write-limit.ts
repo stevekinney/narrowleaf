@@ -6,7 +6,7 @@ export type WriteAllowance =
 
 /**
  * Counts one write against the person's 120 a minute
- * (“0016 Error contract and request ids”). It runs inside the caller's
+ * (documentation/decisions/0016-error-contract-and-request-ids.md). It runs inside the caller's
  * `transactionSync` and adds no version bump of its own.
  */
 export function takeWriteAllowance(

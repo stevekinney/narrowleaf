@@ -21,7 +21,7 @@ function isLocalHost(request: Request): boolean {
 
 /**
  * Signs a request in as the development user without a cookie or a session, in development builds on
- * localhost only (“0007 Development user”). A valid cookie is checked first
+ * localhost only (documentation/decisions/0007-development-user.md). A valid cookie is checked first
  * by the session middleware, so it always wins.
  */
 export async function adoptDevelopmentUser(

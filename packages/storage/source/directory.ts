@@ -50,7 +50,7 @@ function parseDetails(text: string): AttemptDetails | null {
   }
 }
 
-// Maps sign-in identities to user ids (“0004 Durable object per person”).
+// Maps sign-in identities to user ids (documentation/decisions/0004-durable-object-per-person.md).
 export class Directory extends DurableObject<unknown> {
   constructor(state: DurableObjectState, environment: unknown) {
     super(state, environment);
