@@ -1,9 +1,9 @@
 import type { Route } from "./+types/development-seed";
+import { sampleTaskTitles } from "../../test-support/sample-task-titles.ts";
 import { requestIdContext } from "../library/context.ts";
 import { callDurableObject } from "../library/durable-object-call.ts";
 import { requireOwner } from "../library/middleware/session.ts";
 import { notFound } from "../library/responses.ts";
-import { sampleTaskTitles } from "../library/sample-task-titles.ts";
 
 // Development only: adds the sample tasks to the signed-in person's Inbox
 // (documentation/decisions/0007-development-user.md).
