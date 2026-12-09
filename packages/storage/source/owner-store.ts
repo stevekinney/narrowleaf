@@ -1,4 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
+import { decodeCursor, encodeCursor } from "@narrowleaf/domain/cursor";
+import type { Task, TaskStatus } from "@narrowleaf/domain/task";
 import { normalizeTimeZone } from "@narrowleaf/domain/time-zone";
 import { applyMigrations } from "./migrations.ts";
 import { ownerStoreMigrations } from "./owner-store-migrations.ts";
@@ -12,6 +14,33 @@ import {
 } from "./session-secret.ts";
 
 const sessionLifetimeMilliseconds = 2_592_000_000;
+const defaultListLimit = 20;
+const maximumListLimit = 100;
+
+type TaskRow = {
+  id: string;
+  title: string;
+  status: TaskStatus;
+  created_at: number;
+  completed_at: number | null;
+  version: number;
+};
+
+function toTask(row: TaskRow): Task {
+  return {
+    id: row.id,
+    title: row.title,
+    status: row.status,
+    createdAt: row.created_at,
+    completedAt: row.completed_at,
+    version: row.version,
+  };
+}
+
+function clampLimit(limit: number): number {
+  if (!Number.isFinite(limit)) return defaultListLimit;
+  return Math.min(maximumListLimit, Math.max(1, Math.trunc(limit)));
+}
 
 export type NewPasskey = {
   credentialId: string;
@@ -158,6 +187,47 @@ export class OwnerStore extends DurableObject<unknown> {
       });
     });
     return titles.length;
+  }
+
+  /** The count of open tasks, capped at 1,000 (documentation/decisions/0015-task-list-contract.md). */
+  inboxTotal(): number {
+    return this.ctx.storage.sql
+      .exec<{ total: number }>(
+        "SELECT count(*) AS total FROM (SELECT 1 FROM tasks WHERE status = 'inbox' LIMIT 1000)",
+      )
+      .one().total;
+  }
+
+  /** Newest first, then by id. A cursor that doesn't decode counts as none. */
+  listInbox({ cursor, limit }: { cursor: string | null; limit: number }): {
+    items: Task[];
+    nextCursor: string | null;
+    total: number;
+  } {
+    const pageSize = clampLimit(limit);
+    const position = decodeCursor(cursor);
+    const columns = "id, title, status, created_at, completed_at, version";
+    const rows =
+      position === null
+        ? this.ctx.storage.sql.exec<TaskRow>(
+            `SELECT ${columns} FROM tasks WHERE status = 'inbox' ORDER BY created_at DESC, id ASC LIMIT ?`,
+            pageSize + 1,
+          )
+        : this.ctx.storage.sql.exec<TaskRow>(
+            `SELECT ${columns} FROM tasks WHERE status = 'inbox' AND (created_at < ? OR (created_at = ? AND id > ?)) ORDER BY created_at DESC, id ASC LIMIT ?`,
+            position.timestamp,
+            position.timestamp,
+            position.id,
+            pageSize + 1,
+          );
+    const found = rows.toArray();
+    const kept = found.slice(0, pageSize);
+    const last = kept.at(-1);
+    const nextCursor =
+      found.length > pageSize && last !== undefined
+        ? encodeCursor({ timestamp: last.created_at, id: last.id })
+        : null;
+    return { items: kept.map(toTask), nextCursor, total: this.inboxTotal() };
   }
 
   getVersion(): number {

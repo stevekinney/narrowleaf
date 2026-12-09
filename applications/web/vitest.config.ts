@@ -22,6 +22,22 @@ export default defineProject({
   ],
   test: {
     name: "web",
+    deps: {
+      // Every test file's first request loads the whole route tree in its own Worker. Base UI's menu
+      // and React Router are hundreds of small modules, and loading them one by one took 1.3 s
+      // alone and past the 5 s test timeout when the files load in parallel. Bundling them once
+      // brings the first request back to about 0.7 s. Add a dependency here when a new one makes
+      // the first request slow again.
+      optimizer: {
+        ssr: {
+          enabled: true,
+          include: [
+            "@narrowleaf/components > @base-ui/react/menu",
+            "react-router",
+          ],
+        },
+      },
+    },
     include: ["**/*.test.{ts,tsx}"],
     exclude: ["node_modules/**", "build/**", ".wrangler/**"],
   },
