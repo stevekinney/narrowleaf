@@ -75,6 +75,17 @@ describe("recordPasskeyUse", () => {
     expect(await store.getVersion()).toBe(before + 1);
   });
 
+  it("keeps the highest counter when an older sign-in finishes last", async () => {
+    const store = await storeWithPasskey();
+    await store.recordPasskeyUse("credential-1", 5);
+    const before = await store.getVersion();
+    await store.recordPasskeyUse("credential-1", 3);
+    const stored = await store.getPasskey("credential-1");
+    expect(stored?.counter).toBe(5);
+    expect(stored?.lastUsedAt).not.toBeNull();
+    expect(await store.getVersion()).toBe(before + 1);
+  });
+
   it("changes nothing for an unknown id", async () => {
     const store = await storeWithPasskey();
     const before = await store.getVersion();

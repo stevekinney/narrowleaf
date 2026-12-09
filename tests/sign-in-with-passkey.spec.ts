@@ -406,13 +406,23 @@ test("two people on two browsers each get their own session", async ({
   const blair = await sessionUserId(otherPage);
   expect(alex).not.toBe(blair);
 
-  for (const current of [page, otherPage]) {
+  const people = [
+    { current: page, name: "Alex", userId: alex },
+    { current: otherPage, name: "Blair", userId: blair },
+  ];
+  for (const { current, name, userId } of people) {
     await signOut(current);
     await openSignIn(current);
+    const finished = current.waitForResponse(
+      (response) => new URL(response.url()).pathname === "/auth/passkey/finish",
+    );
     await signInButton(current).click();
+    expect((await finished).status()).toBe(200);
     await current.waitForURL((url) => url.pathname === "/inbox");
+    expect(await sessionUserId(current)).toBe(userId);
+    await expect(
+      current.getByRole("button", { name: `Account menu for ${name}` }),
+    ).toBeVisible();
   }
-  expect(await sessionUserId(page)).toBe(alex);
-  expect(await sessionUserId(otherPage)).toBe(blair);
   await other.close();
 });

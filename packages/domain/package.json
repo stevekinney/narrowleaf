@@ -11,7 +11,8 @@
     "./normalize-display-name": "./source/normalize-display-name.ts",
     "./time-zone": "./source/time-zone.ts",
     "./cursor": "./source/cursor.ts",
-    "./format-task-time": "./source/format-task-time.ts"
+    "./format-task-time": "./source/format-task-time.ts",
+    "./is-uuid": "./source/is-uuid.ts"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "catalog:",
