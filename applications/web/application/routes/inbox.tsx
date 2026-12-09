@@ -39,7 +39,12 @@ export async function action({ request, context }: Route.ActionArgs) {
     return captureTask({ context, request, form });
   }
   if (intent === "complete") {
-    return completeFromForm({ context, request, form });
+    return completeFromForm({
+      context,
+      request,
+      form,
+      method: "completeTask",
+    });
   }
   return data({ error: "invalid" }, { status: 422 });
 }

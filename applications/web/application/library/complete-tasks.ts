@@ -10,13 +10,23 @@ import { tooManyRequests } from "./responses.ts";
 type Context = Readonly<RouterContextProvider>;
 type Store = DurableObjectStub<User>;
 
+/** The store method that finishes a row: Inbox rows are tasks, Focus rows are next actions. */
+export type CompleteMethod = "completeTask" | "completeNextAction";
+
+/** Whose store, and which of its methods. */
+export type Completion = { user: Store; method: CompleteMethod };
+
 /** A document submit completes this many ids and ignores the rest. */
 const documentIdLimit = 100;
 
-function completeOne(context: Context, user: Store, id: string) {
+function completeOne(
+  context: Context,
+  { user, method }: Completion,
+  id: string,
+) {
   return callDurableObject(
     // `async` so a union of results is awaited into one type, not inferred from the first.
-    async () => await user.completeTask(id),
+    async () => await user[method](id),
     { requestId: context.get(requestIdContext) },
   );
 }
@@ -27,10 +37,10 @@ function completeOne(context: Context, user: Store, id: string) {
  */
 export async function completeTaskForFetcher(
   context: Context,
-  user: Store,
+  completion: Completion,
   id: string,
 ) {
-  const result = await completeOne(context, user, id);
+  const result = await completeOne(context, completion, id);
   if ("task" in result) {
     return data({
       ok: true,
@@ -56,12 +66,12 @@ export async function completeTaskForFetcher(
  */
 export async function completeTasksForDocument(
   context: Context,
-  user: Store,
+  completion: Completion,
   ids: readonly string[],
 ): Promise<void> {
   const distinct = [...new Set(ids)].slice(0, documentIdLimit);
   for (const id of distinct) {
-    const result = await completeOne(context, user, id);
+    const result = await completeOne(context, completion, id);
     if ("status" in result && result.status === 429) {
       throw tooManyRequests(context, result.retryAfterSeconds);
     }
@@ -72,20 +82,25 @@ type CompleteFromFormArguments = {
   context: Context;
   request: Request;
   form: FormData;
+  method: CompleteMethod;
 };
 
-/** What the Inbox action does for `intent=complete`; fetchers and plain forms get different shapes. */
+/**
+ * What the Inbox and Focus actions do for `intent=complete`; fetchers and plain forms get
+ * different shapes. Each route names the store method for its own rows.
+ */
 export async function completeFromForm({
   context,
   request,
   form,
+  method,
 }: CompleteFromFormArguments) {
   const ids = form
     .getAll("id")
     .filter((value): value is string => typeof value === "string");
   if (!isDataRequest(request)) {
     const { user } = requireOwner(context, request);
-    await completeTasksForDocument(context, user, ids);
+    await completeTasksForDocument(context, { user, method }, ids);
     const url = new URL(request.url);
     return redirect(url.pathname + url.search, 303);
   }
@@ -95,5 +110,5 @@ export async function completeFromForm({
   if (ids.length !== 1 || id === undefined) {
     return data({ error: "invalid" }, { status: 422 });
   }
-  return completeTaskForFetcher(context, owner.user, id);
+  return completeTaskForFetcher(context, { user: owner.user, method }, id);
 }

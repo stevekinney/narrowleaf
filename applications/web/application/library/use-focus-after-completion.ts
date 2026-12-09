@@ -1,6 +1,10 @@
 import { useLayoutEffect, useRef } from "react";
 import { useFetchers } from "react-router";
-import { focusTargetAfterCompletion } from "./focus-after-completion.ts";
+import {
+  focusFallbackIds,
+  focusTargetAfterCompletion,
+  type CompletionList,
+} from "./focus-after-completion.ts";
 
 const keyPrefix = "complete-";
 
@@ -8,6 +12,8 @@ type FocusParameters = {
   /** The ids the loader returned, in the order they are listed. */
   visibleIds: readonly string[];
   onLaterPage: boolean;
+  /** Where focus goes when the last row is gone; the Inbox by default. */
+  list?: CompletionList;
 };
 
 type Previous = { visibleIds: readonly string[]; onLaterPage: boolean };
@@ -19,24 +25,30 @@ function focusElement(id: string): boolean {
 }
 
 /**
- * The first list row that is left, else the capture field on the first page, or `main` when the
- * page the person was on is gone. The fallback follows what the previous render said, because the
- * resulting URL is already `/inbox` by the time this runs.
+ * The first list row that is left, else the list's own fallback (the capture field on the first
+ * Inbox page, the Focus heading), or `main` when the page the person was on is gone. The fallback
+ * follows what the previous render said, because the resulting URL is already the list's first
+ * page by the time this runs.
  */
-function focusAfterLastRow(wasOnLaterPage: boolean): void {
-  if (!wasOnLaterPage && focusElement("capture")) return;
-  focusElement("main");
+function focusAfterLastRow(
+  list: CompletionList,
+  wasOnLaterPage: boolean,
+): void {
+  for (const id of focusFallbackIds(list, wasOnLaterPage)) {
+    if (focusElement(id)) return;
+  }
 }
 
 function focusNext(
   completedIds: readonly string[],
   context: {
+    list: CompletionList;
     previous: Previous;
     visibleIds: readonly string[];
     pendingIds: ReadonlySet<string>;
   },
 ): void {
-  const { previous, visibleIds, pendingIds } = context;
+  const { list, previous, visibleIds, pendingIds } = context;
   const stillVisible = new Set(visibleIds);
   const unavailable = new Set([
     ...pendingIds,
@@ -52,7 +64,7 @@ function focusNext(
           unavailable,
         );
   if (target !== null && focusElement(`task-${target}`)) return;
-  focusAfterLastRow(previous.onLaterPage);
+  focusAfterLastRow(list, previous.onLaterPage);
 }
 
 /**
@@ -64,6 +76,7 @@ function focusNext(
 export function useFocusAfterCompletion({
   visibleIds,
   onLaterPage,
+  list = "inbox",
 }: FocusParameters): void {
   const fetchers = useFetchers();
   const submittedIds = useRef(new Set<string>());
@@ -96,6 +109,7 @@ export function useFocusAfterCompletion({
     const active = document.activeElement;
     if (active !== null && active !== document.body) return;
     focusNext(completedIds, {
+      list,
       previous: before,
       visibleIds,
       pendingIds: pendingIds.current,

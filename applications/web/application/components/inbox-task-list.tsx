@@ -43,6 +43,7 @@ export function InboxTaskList({
         {tasks.map((task, index) => (
           <CompletableTaskRow
             key={task.id}
+            list="inbox"
             task={task}
             now={now}
             timeZone={timeZone}

@@ -5,9 +5,9 @@ import {
 } from "./format-task-time.ts";
 import type { Task } from "./task.ts";
 
-export type DayGroup = {
+export type DayGroup<Item extends Task = Task> = {
   label: string;
-  items: { task: Task; meta: string }[];
+  items: { task: Item; meta: string }[];
 };
 
 function formatterFor(
@@ -82,15 +82,15 @@ function rowMeta(
  * valid IANA name (an invalid one throws a RangeError). A day after today counts as today, for a
  * clock that runs ahead. `now` is an argument so a test can fix it.
  */
-export function groupByDay(
-  tasks: Task[],
+export function groupByDay<Item extends Task>(
+  tasks: Item[],
   now: number,
   timeZone: string,
-): DayGroup[] {
+): DayGroup<Item>[] {
   const formatters = dayFormatters(timeZone);
   const today = calendarDate(formatters.parts, now);
   const clock = { now, timeZone, formatter: formatters.clock };
-  const groups: DayGroup[] = [];
+  const groups: DayGroup<Item>[] = [];
   for (const task of tasks) {
     const timestamp = task.completedAt ?? task.createdAt;
     const day = calendarDate(formatters.parts, timestamp);

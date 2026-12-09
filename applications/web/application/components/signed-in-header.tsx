@@ -4,6 +4,7 @@ import { Link, useLocation } from "react-router";
 import { formatTaskCount } from "../library/format-task-count.ts";
 import {
   ariaCurrentFor,
+  isFocusCurrent,
   isInboxCurrent,
 } from "../library/signed-in-navigation.ts";
 import { AccountMenu } from "./account-menu.tsx";
@@ -17,6 +18,7 @@ export function SignedInHeader({
 }: SignedInHeaderProperties) {
   const { pathname } = useLocation();
   const current = isInboxCurrent(pathname);
+  const focusCurrent = isFocusCurrent(pathname);
   const count = formatTaskCount(inboxTotal);
   return (
     <header className="border-b border-border">
@@ -49,6 +51,18 @@ export function SignedInHeader({
               {count.badge}
             </span>
             <span className="sr-only">{`, ${count.description}`}</span>
+          </Link>
+          <Link
+            to="/focus"
+            aria-current={ariaCurrentFor(focusCurrent)}
+            className={cn(
+              "inline-flex min-h-11 items-center rounded-lg px-3.5 text-[0.9375rem] font-semibold md:min-h-9 md:text-sm",
+              focusCurrent
+                ? "bg-secondary text-secondary-foreground"
+                : "text-foreground",
+            )}
+          >
+            Focus
           </Link>
         </nav>
         <AccountMenu displayName={displayName} />
