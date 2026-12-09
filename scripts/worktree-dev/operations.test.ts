@@ -280,6 +280,45 @@ describe("stopOperation", () => {
   });
 });
 
+describe("stopOperation confirms the task is gone", () => {
+  const jumpingClock = (world: ReturnType<typeof fakeWorld>) => {
+    let clock = Date.now();
+    return { ...world.dependencies, now: () => (clock += 3000) };
+  };
+
+  it("fails when Pueue won't kill the task", async () => {
+    const world = fakeWorld({ tasks: [task(5, mine)], killFails: true });
+    const outcome = await stopOperation(identity, jumpingClock(world));
+    expect(outcome.exitCode).toBe(1);
+    expect(outcome.message).toContain("wouldn't kill task 5");
+  });
+
+  it("fails when the task is still running after the deadline", async () => {
+    const world = fakeWorld({ tasks: [task(5, mine)], neverFinishes: true });
+    const outcome = await stopOperation(identity, jumpingClock(world));
+    expect(outcome.exitCode).toBe(1);
+    expect(outcome.message).toContain("still running");
+  });
+
+  it("fails when the finished task can't be removed", async () => {
+    const world = fakeWorld({ tasks: [task(5, mine)], removeFails: true });
+    const outcome = await stopOperation(identity, jumpingClock(world));
+    expect(outcome.exitCode).toBe(1);
+    expect(outcome.message).toContain("wouldn't remove task 5");
+  });
+
+  it("clears a finished task without trying to kill it", async () => {
+    const finished = {
+      ...task(5, mine),
+      status: { Done: { result: { Failed: 1 } } },
+    };
+    const world = fakeWorld({ tasks: [finished] });
+    const outcome = await stopOperation(identity, world.dependencies);
+    expect(outcome.exitCode).toBe(0);
+    expect(killed(world)).toEqual([]);
+  });
+});
+
 describe("stopOperation without Pueue or a task", () => {
   it("succeeds when nothing holds the route or the port, so a removal isn't blocked", async () => {
     const world = fakeWorld({ pueueDown: true });

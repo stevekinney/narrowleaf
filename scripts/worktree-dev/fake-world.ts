@@ -35,6 +35,12 @@ export type WorldOptions = {
   routes?: FakeRoute[];
   pueueDown?: boolean;
   removeRoutesOnKill?: boolean;
+  /** `pueue kill` fails. */
+  killFails?: boolean;
+  /** `pueue kill` succeeds, but the task never finishes. */
+  neverFinishes?: boolean;
+  /** `pueue remove` fails. */
+  removeFails?: boolean;
   /** Processes left behind after a kill: they listen on the checkout's port. */
   strays?: Stray[];
 };
@@ -93,6 +99,8 @@ function addTask(state: State, commandArguments: string[]): RunResult {
 }
 
 function killTask(state: State, id: number): RunResult {
+  if (state.options.killFails === true) return none;
+  if (state.options.neverFinishes === true) return ok();
   const found = state.tasks.find((t) => t.id === id);
   if (found !== undefined) found.status = { Done: { result: "Killed" } };
   if (state.options.removeRoutesOnKill !== false) {
@@ -121,6 +129,7 @@ function pueue(state: State, commandArguments: string[]): RunResult {
     case "kill":
       return killTask(state, id);
     case "remove":
+      if (state.options.removeFails === true) return none;
       state.tasks.splice(
         0,
         state.tasks.length,

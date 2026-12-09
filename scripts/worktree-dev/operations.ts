@@ -280,14 +280,35 @@ async function routeIsGone(
 async function waitUntilFinished(
   id: number,
   dependencies: Dependencies,
-): Promise<void> {
+): Promise<boolean> {
   const pause = dependencies.wait ?? sleep;
   const deadline = dependencies.now() + taskFinishInMilliseconds;
-  while (dependencies.now() < deadline) {
+  for (;;) {
     const task = queryTasks(dependencies.run)?.find((entry) => entry.id === id);
-    if (task === undefined || task.kind === "done") return;
+    if (task === undefined || task.kind === "done") return true;
+    if (dependencies.now() >= deadline) break;
     await pause(250);
   }
+  return false;
+}
+
+/** Kills a live task, waits until it has finished and clears it. Returns what went wrong, if anything. */
+async function endTask(
+  id: number,
+  dependencies: Dependencies,
+): Promise<string | null> {
+  const { run } = dependencies;
+  const name = `task ${String(id)}`;
+  const kind = queryTasks(run)?.find((entry) => entry.id === id)?.kind;
+  if (kind === "running" || kind === "paused") {
+    if (!killTask(id, run)) return `Pueue wouldn't kill ${name}`;
+    if (!(await waitUntilFinished(id, dependencies))) {
+      return `${name} was still running after ${String(taskFinishInMilliseconds / 1000)} seconds`;
+    }
+  }
+  removeTask(id, run);
+  const remains = queryTasks(run)?.some((entry) => entry.id === id) ?? true;
+  return remains ? `Pueue wouldn't remove ${name}` : null;
 }
 
 /** Ends what the task left behind, then reports whether the route and the port are both clear. */
@@ -327,11 +348,12 @@ export async function stopOperation(
   }
   const { taskId } = status;
   if (taskId === undefined) return nothingToStop(identity, dependencies);
-  killTask(taskId, dependencies.run);
-  await waitUntilFinished(taskId, dependencies);
-  removeTask(taskId, dependencies.run);
-  const problem = await clearLeftovers(identity, dependencies);
   const subject = `Stopped task ${String(taskId)}`;
+  const taskProblem = await endTask(taskId, dependencies);
+  if (taskProblem !== null) {
+    return { exitCode: 1, message: `Not stopped: ${taskProblem}.` };
+  }
+  const problem = await clearLeftovers(identity, dependencies);
   return problem === null
     ? { exitCode: 0, message: `${subject}.` }
     : { exitCode: 1, message: `${subject}, but ${problem}.` };
