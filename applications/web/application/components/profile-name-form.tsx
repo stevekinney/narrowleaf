@@ -94,7 +94,7 @@ export function ProfileNameForm({
   return (
     <section
       aria-labelledby="name-heading"
-      className="flex flex-col gap-4 border-t border-border pt-5 md:pt-6"
+      className="flex flex-col gap-4 pt-5 md:pt-6"
     >
       <h2 id="name-heading" className="text-lg leading-snug font-semibold">
         Name
@@ -106,7 +106,9 @@ export function ProfileNameForm({
         className="flex flex-col gap-2"
       >
         <input type="hidden" name="intent" value="rename" />
-        <Label htmlFor="display-name">Display name</Label>
+        <Label htmlFor="display-name" className="sr-only">
+          Display name
+        </Label>
         <div className="flex flex-wrap gap-2">
           <Input
             ref={inputRef}

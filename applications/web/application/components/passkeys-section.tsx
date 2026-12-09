@@ -119,7 +119,7 @@ export function PasskeysSection({
   return (
     <section
       aria-labelledby="passkeys-heading"
-      className="flex flex-col gap-4 border-t border-border pt-5 md:pt-6"
+      className="flex flex-col gap-4 pt-5 md:pt-6"
     >
       <div className="flex flex-col gap-1">
         <h2

@@ -37,7 +37,8 @@ Shows the owner the issue's Playwright specs running, slowly enough to follow, w
 
 2. Run it: `pnpm exec playwright test <spec files> --config tmp/recordings/playwright.config.ts --reporter line --project desktop`, adding `--project phone` when the issue changes the phone layout.
 3. Each test leaves a `video.webm` in its own folder under `results/`, plus `video-1.webm` and so on for each extra page it opened. Use `video.webm` unless the journey happens on the extra page. Rename each copy as `<issue id> Walkthrough <two-digit order> <Test title>.webm`, for example `NL-12 Walkthrough 01 Capture a task into the Inbox.webm`, ordered as the journey runs. A phone recording adds `phone` after the title: `NL-12 Walkthrough 02 Capture a task into the Inbox phone.webm`. Keep `# ^ [ ] | : / \` out of the title, so they work as local filenames.
-4. Watch the start and end of each video, or pull a few frames with `ffmpeg` if it's installed, and check the captions are readable and nothing was cut off.
+4. When the owner wants MP4 files (WebM won't open in many players and chat tools), convert each copy next to its WebM: `ffmpeg -v error -y -i "$f" -c:v libx264 -pix_fmt yuv420p -crf 20 -preset medium -movflags +faststart -an "${f%.webm}.mp4"`. Check each with `ffprobe` for the codec, size and length.
+5. Watch the start and end of each video, or pull a few frames with `ffmpeg` if it's installed, and check the captions are readable and nothing was cut off.
 
 ## 3. Save the walkthrough locally
 
