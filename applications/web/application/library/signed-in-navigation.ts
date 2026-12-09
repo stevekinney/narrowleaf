@@ -4,6 +4,11 @@ function withoutTrailingSlash(pathname: string): string {
     : pathname;
 }
 
+/** The value for `aria-current`: `page` on the current link, and no attribute on the others. */
+export function ariaCurrentFor(current: boolean): "page" | undefined {
+  return current ? "page" : undefined;
+}
+
 /** The text of the skip link, which names where it lands. */
 export function skipLinkTextFor(pathname: string): string {
   switch (withoutTrailingSlash(pathname)) {

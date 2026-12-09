@@ -10,7 +10,11 @@ import {
 import ChevronDown from "lucide-react/icons/chevron-down";
 import LogOut from "lucide-react/icons/log-out";
 import User from "lucide-react/icons/user";
-import { Form, Link } from "react-router";
+import { Form, Link, useLocation } from "react-router";
+import {
+  ariaCurrentFor,
+  isProfileCurrent,
+} from "../library/signed-in-navigation.ts";
 
 const signOutFormId = "sign-out-form";
 
@@ -28,6 +32,7 @@ function firstGrapheme(text: string): string {
  * browser sends `Origin`, the page state resets and the redirect is an ordinary one.
  */
 export function AccountMenu({ displayName }: { displayName: string }) {
+  const { pathname } = useLocation();
   return (
     <>
       <Form
@@ -69,7 +74,14 @@ export function AccountMenu({ displayName }: { displayName: string }) {
                 {displayName}
               </span>
             </DropdownMenuLabel>
-            <DropdownMenuItem render={<Link to="/profile" />}>
+            <DropdownMenuItem
+              render={
+                <Link
+                  to="/profile"
+                  aria-current={ariaCurrentFor(isProfileCurrent(pathname))}
+                />
+              }
+            >
               <User aria-hidden="true" />
               Profile
             </DropdownMenuItem>

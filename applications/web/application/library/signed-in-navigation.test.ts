@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import {
+  ariaCurrentFor,
   isInboxCurrent,
   isProfileCurrent,
   skipLinkTextFor,
@@ -25,4 +26,11 @@ test("Profile is current only on /profile", () => {
   expect(isProfileCurrent("/profile/")).toBe(true);
   expect(isProfileCurrent("/inbox")).toBe(false);
   expect(isProfileCurrent("/profile/passkeys")).toBe(false);
+});
+
+test("aria-current is `page` on the current link and absent on the others", () => {
+  expect(ariaCurrentFor(isProfileCurrent("/profile"))).toBe("page");
+  expect(ariaCurrentFor(isProfileCurrent("/inbox"))).toBeUndefined();
+  expect(ariaCurrentFor(isInboxCurrent("/inbox/done"))).toBe("page");
+  expect(ariaCurrentFor(isInboxCurrent("/profile"))).toBeUndefined();
 });

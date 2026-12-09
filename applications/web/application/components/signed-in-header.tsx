@@ -2,7 +2,10 @@ import { BrandMark } from "@narrowleaf/components/brand-mark";
 import { cn } from "@narrowleaf/components/class-names";
 import { Link, useLocation } from "react-router";
 import { formatTaskCount } from "../library/format-task-count.ts";
-import { isInboxCurrent } from "../library/signed-in-navigation.ts";
+import {
+  ariaCurrentFor,
+  isInboxCurrent,
+} from "../library/signed-in-navigation.ts";
 import { AccountMenu } from "./account-menu.tsx";
 
 type SignedInHeaderProperties = { displayName: string; inboxTotal: number };
@@ -30,7 +33,7 @@ export function SignedInHeader({
         >
           <Link
             to="/inbox"
-            aria-current={current ? "page" : undefined}
+            aria-current={ariaCurrentFor(current)}
             className={cn(
               "inline-flex min-h-11 items-center gap-2 rounded-lg px-3.5 text-[0.9375rem] font-semibold md:min-h-9 md:text-sm",
               current
