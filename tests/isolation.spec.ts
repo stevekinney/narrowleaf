@@ -52,6 +52,7 @@ function projectContextOptions(use: ProjectUse): BrowserContextOptions {
 /** Two people, each in a browser context of their own. */
 const test = base.extend<{ pair: Pair }>({
   pair: async ({ browser }, use, testInfo) => {
+    testInfo.slow(); // Two people, many steps and axe scans: three times the 30 s default.
     const newPerson = async (): Promise<Person> => {
       const context = await browser.newContext(
         projectContextOptions(testInfo.project.use),
