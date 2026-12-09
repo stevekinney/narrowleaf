@@ -167,11 +167,14 @@ describe("passkey purposes", () => {
     );
     expect(response.status).toBe(200);
     const body = await bodyOf(response);
-    expect(isRecord(body) ? challengeOf(body.options) : "").not.toBe("");
-    expect(response.headers.get("Set-Cookie")).toContain(
-      `${attemptCookieName}=`,
-    );
+    const challenge = isRecord(body) ? challengeOf(body.options) : "";
+    expect(challenge).not.toBe("");
+    const cookie = (response.headers.get("Set-Cookie") ?? "").split(";")[0];
+    expect(cookie?.startsWith(`${attemptCookieName}=`)).toBe(true);
     expect(await countRows("sign_in_attempts")).toBe(before + 1);
+    const row = await attemptRow(cookie?.split("=")[1] ?? "");
+    expect(row.purpose).toBe("sign-in");
+    expect(row.challenge).toBe(challenge);
   });
 
   it("start with no purpose is 400 unsupported_purpose and creates no attempt", async () => {

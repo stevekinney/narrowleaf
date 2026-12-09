@@ -1,7 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 import { expectNoSeriousViolations } from "./support/accessibility.ts";
 import { tabTo } from "./support/keyboard.ts";
-import { addVirtualAuthenticator, createAccount } from "./support/passkey.ts";
+import {
+  addVirtualAuthenticator,
+  createAccount,
+  openCreateAccount,
+} from "./support/passkey.ts";
 
 const footnote = "You'll go back to the page you were on after you sign in.";
 const anyNotice = '[role="status"], [role="alert"]';
@@ -37,9 +41,11 @@ async function signOut(page: Page): Promise<void> {
 async function signedOutPerson(
   page: Page,
   displayName: string,
-  path = "/sign-in",
+  path = "/sign-in?notice=signed-out",
 ): Promise<void> {
   await addVirtualAuthenticator(page);
+  await openCreateAccount(page);
+  await expectNoSeriousViolations(page);
   await createAccount(page, { displayName });
   await signOut(page);
   await openSignIn(page, path);
@@ -92,7 +98,7 @@ async function hasSidewaysScroll(page: Page): Promise<boolean> {
 test("signs out and back in with the passkey, ending at the Inbox", async ({
   page,
 }) => {
-  await signedOutPerson(page, "Alex", "/sign-in?notice=signed-out");
+  await signedOutPerson(page, "Alex");
   await expect(notice(page, "status", "You're signed out")).toBeVisible();
   await expectNoSeriousViolations(page);
   await signInButton(page).click();
@@ -114,14 +120,17 @@ test("keeps a safe return path and drops a foreign one", async ({ page }) => {
     "href",
     "/create-account?return=%2Finbox%2Fdone",
   );
+  await expectNoSeriousViolations(page);
   await signInButton(page).click();
   await page.waitForURL((url) => url.pathname === "/inbox/done");
+  await expectNoSeriousViolations(page);
 
   await signOut(page);
   await openSignIn(page, "/sign-in?return=%2F%2Fevil.com");
   await expect(footnotes()).toHaveCount(0);
   await signInButton(page).click();
   await page.waitForURL((url) => url.pathname === "/inbox");
+  await expectNoSeriousViolations(page);
 
   await signOut(page);
   await openSignIn(page);
@@ -134,6 +143,7 @@ test("a signed-in visitor goes to the return path", async ({ page }) => {
   await createAccount(page, { displayName: "Alex" });
   await page.goto("/sign-in?return=%2Finbox%2Fdone");
   expect(pathOf(page)).toBe("/inbox/done");
+  await expectNoSeriousViolations(page);
 });
 
 test("shows the in-flight state and starts only one attempt", async ({
@@ -141,8 +151,10 @@ test("shows the in-flight state and starts only one attempt", async ({
 }) => {
   await addVirtualAuthenticator(page);
   let starts = 0;
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/auth/passkey/start") starts += 1;
+  });
   await page.route("**/auth/passkey/start", async (route) => {
-    starts += 1;
     await new Promise((resolve) => setTimeout(resolve, 1500));
     await route.continue();
   });
