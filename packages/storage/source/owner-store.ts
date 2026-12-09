@@ -3,8 +3,9 @@ import { decodeCursor, encodeCursor } from "@narrowleaf/domain/cursor";
 import { isUuid } from "@narrowleaf/domain/is-uuid";
 import { normalizeDisplayName } from "@narrowleaf/domain/normalize-display-name";
 import { normalizeTitle } from "@narrowleaf/domain/normalize-title";
-import type { Task, TaskStatus } from "@narrowleaf/domain/task";
+import type { Task } from "@narrowleaf/domain/task";
 import { normalizeTimeZone } from "@narrowleaf/domain/time-zone";
+import { listDonePage } from "./list-done.ts";
 import { applyMigrations } from "./migrations.ts";
 import { ownerStoreMigrations } from "./owner-store-migrations.ts";
 import {
@@ -15,36 +16,10 @@ import {
   hashSecret,
   secretByteLength,
 } from "./session-secret.ts";
+import { clampLimit, taskColumns, toTask, type TaskRow } from "./task-rows.ts";
 import { takeWriteAllowance } from "./write-limit.ts";
 
 const sessionLifetimeMilliseconds = 2_592_000_000;
-const defaultListLimit = 20;
-const maximumListLimit = 100;
-
-type TaskRow = {
-  id: string;
-  title: string;
-  status: TaskStatus;
-  created_at: number;
-  completed_at: number | null;
-  version: number;
-};
-
-function toTask(row: TaskRow): Task {
-  return {
-    id: row.id,
-    title: row.title,
-    status: row.status,
-    createdAt: row.created_at,
-    completedAt: row.completed_at,
-    version: row.version,
-  };
-}
-
-function clampLimit(limit: number): number {
-  if (!Number.isFinite(limit)) return defaultListLimit;
-  return Math.min(maximumListLimit, Math.max(1, Math.trunc(limit)));
-}
 
 export type NewPasskey = {
   credentialId: string;
@@ -445,15 +420,14 @@ export class OwnerStore extends DurableObject<unknown> {
   } {
     const pageSize = clampLimit(limit);
     const position = decodeCursor(cursor);
-    const columns = "id, title, status, created_at, completed_at, version";
     const rows =
       position === null
         ? this.ctx.storage.sql.exec<TaskRow>(
-            `SELECT ${columns} FROM tasks WHERE status = 'inbox' ORDER BY created_at DESC, id ASC LIMIT ?`,
+            `SELECT ${taskColumns} FROM tasks WHERE status = 'inbox' ORDER BY created_at DESC, id ASC LIMIT ?`,
             pageSize + 1,
           )
         : this.ctx.storage.sql.exec<TaskRow>(
-            `SELECT ${columns} FROM tasks WHERE status = 'inbox' AND (created_at < ? OR (created_at = ? AND id > ?)) ORDER BY created_at DESC, id ASC LIMIT ?`,
+            `SELECT ${taskColumns} FROM tasks WHERE status = 'inbox' AND (created_at < ? OR (created_at = ? AND id > ?)) ORDER BY created_at DESC, id ASC LIMIT ?`,
             position.timestamp,
             position.timestamp,
             position.id,
@@ -467,6 +441,15 @@ export class OwnerStore extends DurableObject<unknown> {
         ? encodeCursor({ timestamp: last.created_at, id: last.id })
         : null;
     return { items: kept.map(toTask), nextCursor, total: this.inboxTotal() };
+  }
+
+  /** Newest completion first, then by id (documentation/decisions/0015-task-list-contract.md). */
+  listDone(options: { cursor: string | null; limit: number }): {
+    items: Task[];
+    nextCursor: string | null;
+    total: number;
+  } {
+    return listDonePage(this.ctx.storage.sql, options);
   }
 
   getVersion(): number {

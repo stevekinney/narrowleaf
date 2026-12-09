@@ -12,6 +12,7 @@
     "./time-zone": "./source/time-zone.ts",
     "./cursor": "./source/cursor.ts",
     "./format-task-time": "./source/format-task-time.ts",
+    "./group-by-day": "./source/group-by-day.ts",
     "./format-passkey-date": "./source/format-passkey-date.ts",
     "./is-uuid": "./source/is-uuid.ts"
   },
