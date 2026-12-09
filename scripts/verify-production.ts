@@ -9,13 +9,16 @@ import { dirname, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   chromium,
-  expect,
+  expect as baseExpect,
   type Browser,
   type BrowserContext,
   type CDPSession,
   type Locator,
   type Page,
 } from "@playwright/test";
+
+/** Playwright's default of five seconds is too short for a cold Worker. */
+const expect = baseExpect.configure({ timeout: 20_000 });
 
 export const inviteCodeVariable = "NARROWLEAF_PRODUCTION_INVITE_CODE";
 
@@ -87,6 +90,7 @@ export type JourneyOptions = {
 type Journey = {
   options: JourneyOptions;
   browser: Browser;
+  pages: Page[];
   accounts: Account[];
   findings: string[];
 };
@@ -132,6 +136,7 @@ async function openSession(
   });
   context.setDefaultTimeout(30_000);
   const page = await context.newPage();
+  journey.pages.push(page);
   const cdp = await context.newCDPSession(page);
   await cdp.send("WebAuthn.enable");
   const { authenticatorId } = await cdp.send(
@@ -263,9 +268,12 @@ async function captureTask(page: Page, title: string): Promise<void> {
   await expect(page.locator(hydratedForm)).toHaveCount(1);
   await page.getByLabel("Capture a task").fill(title);
   await page.getByRole("button", { name: "Capture", exact: true }).click();
-  await expect(
-    page.getByRole("checkbox", { name: title, exact: true }),
-  ).toBeVisible();
+  const row = page
+    .getByRole("list", { name: "Inbox tasks" })
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("checkbox", { name: title, exact: true }) });
+  // "Captured just now" appears when the server has stored the task, so a reload can't lose it.
+  await expect(row).toContainText("Captured just now");
 }
 
 const utcDay = (): string => new Date().toISOString().slice(0, 10);
@@ -456,6 +464,17 @@ async function stepForcedColours(
 
 type Step = { number: number; label: string; run: () => Promise<string> };
 
+/** Where the last page was and what its main region said, for a failure. Field values aren't text. */
+async function describePage(page: Page | undefined): Promise<string> {
+  if (page === undefined) return "PAGE none";
+  try {
+    const text = await page.locator("main").innerText({ timeout: 3000 });
+    return `PAGE ${new URL(page.url()).pathname}: ${text.replaceAll(/\s+/g, " ").slice(0, 500)}`;
+  } catch {
+    return `PAGE ${new URL(page.url()).pathname}: no main region`;
+  }
+}
+
 async function runStep(journey: Journey, step: Step): Promise<void> {
   try {
     const detail = await step.run();
@@ -469,6 +488,7 @@ async function runStep(journey: Journey, step: Step): Promise<void> {
     journey.options.emit(
       `FAIL ${words.filter((word) => word !== "").join(" ")}: ${message.slice(0, 800)}`,
     );
+    journey.options.emit(await describePage(journey.pages.at(-1)));
     throw error;
   }
 }
@@ -568,11 +588,11 @@ export async function runJourney(options: JourneyOptions): Promise<0 | 1> {
   const guarded = { ...options, emit };
   const started = Date.now();
   emit(`START ${new Date(started).toISOString()} ${String(started)}`);
-  expect.configure({ timeout: 20_000 });
   const browser = await chromium.launch();
   const journey: Journey = {
     options: guarded,
     browser,
+    pages: [],
     accounts: [],
     findings: [],
   };
