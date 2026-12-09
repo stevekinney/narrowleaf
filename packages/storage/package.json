@@ -8,6 +8,7 @@
   "exports": {
     "./user": "./source/user.ts",
     "./directory": "./source/directory.ts",
+    "./inbox-updates": "./source/inbox-updates.ts",
     "./migrations": "./source/migrations.ts",
     "./passkeys": "./source/passkeys.ts",
     "./session-secret": "./source/session-secret.ts"
