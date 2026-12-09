@@ -62,6 +62,15 @@ export function redact(text: string, secret: string): string {
   return secret === "" ? text : text.replaceAll(secret, "[invite code]");
 }
 
+/** Redacts first and cuts second, so a cut can never leave a fragment of the secret. */
+export function redactAndClip(
+  text: string,
+  secret: string,
+  limit: number,
+): string {
+  return redact(text, secret).slice(0, limit);
+}
+
 type AccountOutcome = "created" | "not created" | "possibly created";
 
 type Account = { name: string; outcome: AccountOutcome };
@@ -465,11 +474,15 @@ async function stepForcedColours(
 type Step = { number: number; label: string; run: () => Promise<string> };
 
 /** Where the last page was and what its main region said, for a failure. Field values aren't text. */
-async function describePage(page: Page | undefined): Promise<string> {
+async function describePage(
+  page: Page | undefined,
+  secret: string,
+): Promise<string> {
   if (page === undefined) return "PAGE none";
   try {
     const text = await page.locator("main").innerText({ timeout: 3000 });
-    return `PAGE ${new URL(page.url()).pathname}: ${text.replaceAll(/\s+/g, " ").slice(0, 500)}`;
+    const clipped = redactAndClip(text.replaceAll(/\s+/g, " "), secret, 500);
+    return `PAGE ${new URL(page.url()).pathname}: ${clipped}`;
   } catch {
     return `PAGE ${new URL(page.url()).pathname}: no main region`;
   }
@@ -484,11 +497,12 @@ async function runStep(journey: Journey, step: Step): Promise<void> {
     );
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
+    const { inviteCode } = journey.options;
     const words = [String(step.number), step.label];
     journey.options.emit(
-      `FAIL ${words.filter((word) => word !== "").join(" ")}: ${message.slice(0, 800)}`,
+      `FAIL ${words.filter((word) => word !== "").join(" ")}: ${redactAndClip(message, inviteCode, 800)}`,
     );
-    journey.options.emit(await describePage(journey.pages.at(-1)));
+    journey.options.emit(await describePage(journey.pages.at(-1), inviteCode));
     throw error;
   }
 }

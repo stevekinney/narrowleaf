@@ -3,6 +3,7 @@ import {
   inviteCodeVariable,
   readProductionArguments,
   redact,
+  redactAndClip,
 } from "./verify-production.ts";
 
 const secret = "a-made-up-code-for-tests";
@@ -79,6 +80,41 @@ describe("redact", () => {
 
   it("returns the text unchanged for an empty secret", () => {
     expect(redact("abc secret", "")).toBe("abc secret");
+  });
+});
+
+describe("redactAndClip", () => {
+  const fake = "fake-secret-0123456789";
+
+  /** Every run of four or more characters of the secret. */
+  function fragments(text: string): string[] {
+    const found: string[] = [];
+    for (let start = 0; start + 4 <= text.length; start += 1) {
+      for (let end = start + 4; end <= text.length; end += 1) {
+        found.push(text.slice(start, end));
+      }
+    }
+    return found;
+  }
+
+  it("leaves no fragment of the secret when it straddles the cut", () => {
+    const limit = 50;
+    for (
+      let offset = limit - fake.length - 2;
+      offset <= limit + 2;
+      offset += 1
+    ) {
+      const text = `${"x".repeat(offset)}${fake}${"y".repeat(40)}`;
+      const clipped = redactAndClip(text, fake, limit);
+      expect(clipped.length).toBeLessThanOrEqual(limit);
+      for (const fragment of fragments(fake)) {
+        expect(clipped).not.toContain(fragment);
+      }
+    }
+  });
+
+  it("cuts to the limit when the secret isn't there", () => {
+    expect(redactAndClip("abcdefghij", fake, 4)).toBe("abcd");
   });
 });
 
