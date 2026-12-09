@@ -256,6 +256,7 @@ test("a data rename with an empty name answers 422 with the Remix header", async
   const refused = await rename("", { cookie }, "/profile.data");
   expect(refused.status).toBe(422);
   expect(refused.headers.get("X-Remix-Response")).not.toBeNull();
+  expect(await refused.text()).toContain("Enter a display name.");
 });
 
 test("a missing or unknown intent, or a removal with no credential id, is a 422", async () => {

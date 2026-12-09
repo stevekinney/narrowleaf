@@ -31,7 +31,7 @@ const signInButton = (page: Page) =>
 test("shows one passkey with Remove disabled and says why", async ({
   page,
 }) => {
-  await signedUpPerson(page);
+  await signedUpPerson(page, "Alex", { scan: true });
   await openProfileThroughMenu(page);
   await expect(page).toHaveTitle("Profile · Narrowleaf");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Profile");
@@ -100,11 +100,13 @@ test("adds a second passkey, then removes the first and signs in with the second
       .getByRole("alert")
       .filter({ hasText: "We don’t recognize that passkey" }),
   ).toBeVisible();
+  await expectNoSeriousViolations(page);
 
   await setPresence(first, first.authenticatorId, false);
   await setPresence(first, secondId, true);
   await signInButton(page).click();
   await page.waitForURL((url) => url.pathname === "/inbox");
+  await expectNoSeriousViolations(page);
 });
 
 test("a refused prompt shows the failure, keeps the button and adds no row", async ({
@@ -192,6 +194,10 @@ test("an ended session goes to sign in and back to Profile", async ({
       url.searchParams.get("return") === "/profile" &&
       url.searchParams.get("notice") === "session-ended",
   );
+  await expect(
+    page.getByRole("status").filter({ hasText: "Your session ended" }),
+  ).toBeVisible();
+  await expectNoSeriousViolations(page);
 });
 
 test("opening a status link directly moves no focus", async ({ page }) => {
@@ -238,6 +244,8 @@ test("renames, and speaks the errors", async ({ page }) => {
   await displayNameField(page).fill("");
   await saveButton(page).click();
   await expect(page.getByText("Enter a display name.")).toBeVisible();
+  // `Name saved.` from the last save is gone: the next action replaced it.
+  await expect(statusLine(page)).toHaveText("");
   await expect(displayNameField(page)).toHaveAttribute("aria-invalid", "true");
   await expect(displayNameField(page)).toHaveValue("");
   await expect(displayNameField(page)).toBeFocused();
@@ -272,8 +280,7 @@ test("a slow save reads Saving… and a second click sends no second request", a
   await expect(saveButton(page)).toHaveText("Saving…");
   await saveButton(page).click({ force: true });
   await expect(statusLine(page)).toHaveText("Name saved.");
-  console.log(`profile POST paths: ${posts.join(", ")}`);
-  expect(posts).toHaveLength(1);
+  expect(posts).toEqual(["/profile.data"]);
 });
 
 test("a browser without passkeys is told so and can't add one", async ({

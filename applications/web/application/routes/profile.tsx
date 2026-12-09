@@ -199,6 +199,8 @@ export default function Profile() {
   const hydrated = useHydrated();
   const [added, setAdded] = useAddedStatus();
   const nameFailure = nameFailureOf(actionData);
+  // A 4xx action doesn't rerun the loader, so the last redirect's status would linger under the new answer.
+  const shownStatus = actionData === undefined ? status : null;
   const settled = useSettledSubmission({
     status: status?.code ?? null,
     nameError: nameFailure !== null,
@@ -217,7 +219,7 @@ export default function Profile() {
           Your name, and the passkeys you sign in with.
         </p>
       </div>
-      <StatusLine status={added ? addedStatus : status} />
+      <StatusLine status={added ? addedStatus : shownStatus} />
       <ProfileNameForm
         displayName={shared.displayName}
         error={nameFailure?.error}

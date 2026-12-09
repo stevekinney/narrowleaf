@@ -5,7 +5,12 @@ import {
   type Locator,
   type Page,
 } from "@playwright/test";
-import { addVirtualAuthenticator, createAccount } from "./passkey.ts";
+import { expectNoSeriousViolations } from "./accessibility.ts";
+import {
+  addVirtualAuthenticator,
+  createAccount,
+  openCreateAccount,
+} from "./passkey.ts";
 
 export type VirtualAuthenticator = {
   session: CDPSession;
@@ -30,9 +35,15 @@ export const accountTrigger = (page: Page): Locator =>
 export async function signedUpPerson(
   page: Page,
   displayName = "Alex",
+  options: { scan?: boolean } = {},
 ): Promise<VirtualAuthenticator> {
   const authenticator = await addVirtualAuthenticator(page);
+  if (options.scan === true) {
+    await openCreateAccount(page);
+    await expectNoSeriousViolations(page);
+  }
   await createAccount(page, { displayName });
+  if (options.scan === true) await expectNoSeriousViolations(page);
   return authenticator;
 }
 
@@ -125,6 +136,7 @@ export async function withoutScript(
     ...(baseURL === undefined ? {} : { baseURL }),
     storageState,
     javaScriptEnabled: false,
+    viewport: page.viewportSize(),
   });
   return await context.newPage();
 }
