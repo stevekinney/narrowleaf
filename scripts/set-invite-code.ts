@@ -14,7 +14,7 @@ type SetInviteCodeDependencies = {
 
 type SetInviteCodeResult = { exitCode: 0 | 1; message: string };
 
-const minimumLength = 16;
+const minimumLength = 8;
 
 const productionTarget: Target = {
   label: "production (narrowleaf)",

@@ -36,7 +36,7 @@ describe("inviteCodeProblem", () => {
   });
 
   it("refuses a short code and a code with whitespace", () => {
-    expect(inviteCodeProblem("short")).toBe("Use at least 16 characters.");
+    expect(inviteCodeProblem("short")).toBe("Use at least 8 characters.");
     expect(inviteCodeProblem("has a space in it, long enough")).toBe(
       "The invite code can't contain spaces.",
     );
