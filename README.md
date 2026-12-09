@@ -1,16 +1,72 @@
 # Narrowleaf
 
-## Development
+Narrowleaf is a personal Getting Things Done application. Capture what's on your mind in the Inbox, clarify what needs to happen next, and mark work done as you go.
 
-Run `pnpm exec playwright install chromium` once. It downloads the browser Playwright uses.
+## Get started locally
 
-- `pnpm run test` runs Vitest: the scripts in Node and the Worker inside workerd.
-- `pnpm run test:end-to-end` runs Playwright against its own dev server and a fresh state directory.
+Use Node.js 24 or later and the pnpm version pinned in `package.json`. Check with `pnpm --version`. If you need to install the pinned version, run `npm install --global pnpm@12.26.0`. [Node.js downloads](https://nodejs.org/en/download) · [pnpm installation](https://pnpm.io/installation#using-npm)
 
-## Local development
+From the repository root, install dependencies, copy the example variables, and start the development server.
 
-1. Copy the example variables: `cp applications/web/.dev.vars.example applications/web/.dev.vars`
-2. Start the dev server with `pnpm run dev`. It prints the URL, and you're signed in as `dev-alex` without a session.
-3. Add sample tasks with `pnpm run seed`. It adds 25 to that person's Inbox, and 25 more each time you run it.
-4. Delete the local data with `pnpm run database:reset`. Stop the dev server first.
-5. Open `/sign-in/development` to sign in as any name, so you can test with more than one person. Signing out pauses signing in as the development user until the next sign-in.
+```sh
+pnpm install --frozen-lockfile
+cp applications/web/.dev.vars.example applications/web/.dev.vars
+pnpm run dev
+```
+
+Open the URL printed by the server. The example variables let you use the app as `dev-alex` without setting up a passkey. Each worktree has its own development port and local data. [Development user](documentation/decisions/0007-development-user.md) · [Per-worktree local state](documentation/decisions/0008-per-worktree-local-state.md)
+
+### Work with local data
+
+- Run `pnpm run seed` while the development server is running to add 25 sample tasks to the configured development user's Inbox. Each run adds another 25.
+- Open `/sign-in/development` to sign in under a second name and try the app with a different user's data. Signing out pauses the automatic development sign-in.
+- Stop the development server before running `pnpm run database:reset`. It deletes the saved development data for this worktree.
+
+## Run checks
+
+Run these commands from the repository root.
+
+| Command                 | What it does                                                                              |
+| ----------------------- | ----------------------------------------------------------------------------------------- |
+| `pnpm run format:check` | Checks formatting. Use `pnpm run format` to apply formatting across the repository.       |
+| `pnpm run lint`         | Checks file names and runs [ESLint](https://eslint.org/).                                 |
+| `pnpm run typecheck`    | Generates application types and checks the workspace and test code.                       |
+| `pnpm run test`         | Runs [Vitest](https://vitest.dev/), including Worker tests against local Durable Objects. |
+| `pnpm run build`        | Builds the Worker and its static assets.                                                  |
+
+Run `pnpm exec playwright install chromium` once before running browser tests. Use `pnpm run test:end-to-end tests/capture.spec.ts` to check the capture journey. The full suite runs with `pnpm run test:end-to-end` in CI. Playwright starts its own servers and uses fresh storage for each run. [Test stack](documentation/decisions/0009-test-stack.md) · [Checks workflow](.github/workflows/checks.yml) · [Playwright documentation](https://playwright.dev/docs/intro)
+
+## Deploy to Cloudflare
+
+After installing dependencies, sign in to the Cloudflare account you want to deploy to. The deploy command builds the app and publishes it using the repository's copy of Wrangler. [Wrangler documentation](https://developers.cloudflare.com/workers/wrangler/)
+
+```sh
+pnpm run cloudflare:login
+pnpm run deploy
+```
+
+Open the URL Wrangler prints. The deployment includes the web app and its SQLite Durable Objects. To enable account creation on a fresh deployment, run `pnpm run set-invite-code` and enter your invite code at the hidden prompt. [Cloudflare Durable Objects documentation](https://developers.cloudflare.com/durable-objects/)
+
+These commands deploy a separate preview with its own data and set its invite code.
+
+```sh
+pnpm run deploy:preview
+pnpm run set-invite-code --preview
+```
+
+Pushes to `main` run the checks and then deploy to production through GitHub Actions. For a fork or a new deployment account, configure `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` as secrets in the `production` environment. [Deploy workflow](.github/workflows/deploy.yml) · [GitHub Actions environments](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments)
+
+## Find your way around
+
+The application runs on one Cloudflare Worker. React Router renders the web app, and each person's data lives in their own SQLite Durable Object. [Worker architecture](documentation/decisions/0002-react-router-on-one-cloudflare-worker.md) · [Storage architecture](documentation/decisions/0004-durable-object-per-person.md) · [React Router documentation](https://reactrouter.com/)
+
+| Path                                           | What lives there                                                              |
+| ---------------------------------------------- | ----------------------------------------------------------------------------- |
+| [`applications/web/`](applications/web/)       | Routes, authentication, the Worker entry point, and deployment configuration. |
+| [`packages/domain/`](packages/domain/)         | Task rules and shared types.                                                  |
+| [`packages/storage/`](packages/storage/)       | Durable Object classes, queries, and schema migrations.                       |
+| [`packages/components/`](packages/components/) | Shared interface components.                                                  |
+| [`tests/`](tests/)                             | Playwright specs. Vitest tests live alongside the code they cover.            |
+| [`scripts/`](scripts/)                         | Development and repository commands.                                          |
+
+Start with the documentation index for project conventions, architecture decisions, and how work is tracked. [Documentation index](documentation/README.md) · [Contributor instructions](AGENTS.md)
