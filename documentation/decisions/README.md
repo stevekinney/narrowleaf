@@ -54,6 +54,7 @@ A record's "Reopen when" line is a tripwire. If the work you're planning trips o
 | [0036](0036-refresh-the-open-inbox-after-remote-capture.md)      | Refresh the open Inbox after remote capture while preserving reading position                   | Accepted           |
 | [0037](0037-keep-web-fixtures-in-test-support.md)                | Shared web fixtures live in test-support                                                        | Accepted           |
 | [0038](0038-compose-the-local-worktree-lifecycle.md)             | Worktrunk, Portless, and Pueue compose the local worktree lifecycle                             | Accepted           |
+| [0039](0039-rename-the-production-user-durable-object.md)        | Register the production Durable Object as User and retain the local namespace                   | Accepted           |
 
 ## Settled from the old open list
 

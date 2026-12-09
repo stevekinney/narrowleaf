@@ -38,11 +38,11 @@ Run `pnpm exec playwright install chromium` once before running browser tests. U
 
 ## Deploy to Cloudflare
 
-After installing dependencies, sign in to the Cloudflare account you want to deploy to. The deploy command builds the app and publishes it using the repository's copy of Wrangler. [Wrangler documentation](https://developers.cloudflare.com/workers/wrangler/)
+After installing dependencies, sign in to the Cloudflare account you want to deploy to. The release command builds the production environment and publishes it using the repository's copy of Wrangler. [Wrangler documentation](https://developers.cloudflare.com/workers/wrangler/)
 
 ```sh
 pnpm run cloudflare:login
-pnpm run deploy
+pnpm run release
 ```
 
 Open the URL Wrangler prints. The deployment includes the web app and its SQLite Durable Objects. To enable account creation on a fresh deployment, run `pnpm run set-invite-code` and enter your invite code at the hidden prompt. [Cloudflare Durable Objects documentation](https://developers.cloudflare.com/durable-objects/)
