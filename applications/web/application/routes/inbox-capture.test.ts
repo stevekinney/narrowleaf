@@ -61,6 +61,12 @@ async function htmlOf(response: Response): Promise<string> {
   return (await response.text()).replaceAll("&#x27;", "'");
 }
 
+/** The text of the field's error paragraph, so a match can't come from the page's serialized data. */
+function errorParagraph(html: string): string | null {
+  const match = /<p id="capture-error"[^>]*>(.*?)<\/p>/s.exec(html);
+  return match?.[1] ?? null;
+}
+
 test("a document POST captures, redirects to the Inbox, and repeats without duplicating", async () => {
   const { cookie, ownerId } = await createSignedInPerson();
   const id = crypto.randomUUID();
@@ -89,7 +95,7 @@ test("a document POST with only spaces is a 422 that keeps the field and focuses
   const response = await capture("/inbox", { title: "   " }, { cookie });
   expect(response.status).toBe(422);
   const html = await htmlOf(response);
-  expect(html).toContain("Enter something to capture.");
+  expect(errorParagraph(html)).toBe("Enter something to capture.");
   expect(html).toContain('aria-invalid="true"');
   expect(html).toContain("autofocus");
 });
@@ -100,7 +106,9 @@ test("a document POST over 500 characters is a 422 with the counter and the type
   const response = await capture("/inbox", { title }, { cookie });
   expect(response.status).toBe(422);
   const html = await htmlOf(response);
-  expect(html).toContain("Keep it under 500 characters.");
+  expect(errorParagraph(html)).toBe(
+    "Keep it under 500 characters. You can add detail when you clarify it.",
+  );
   expect(html).toContain("501 / 500");
   expect(html).toContain(`value="${title}"`);
   expect(await readTitles(ownerId)).toEqual([]);
@@ -115,14 +123,14 @@ test("a document POST with a bad id shows the failed-save copy, and isn't the pe
   );
   expect(response.status).toBe(422);
   const html = await htmlOf(response);
-  expect(html).toContain(
+  expect(errorParagraph(html)).toBe(
     "Couldn't save that. Your text is still here, so try again.",
   );
   expect(html).not.toContain('aria-invalid="true"');
   expect(html).toContain('value="Renew passport"');
 });
 
-test("a document POST at the write limit is a 429 with Retry-After", async () => {
+test("a document POST at the write limit is a 429", async () => {
   const { cookie, ownerId } = await createSignedInPerson();
   await fillWriteLimit(ownerId);
   const response = await capture(

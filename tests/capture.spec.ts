@@ -186,6 +186,9 @@ test("a held capture shows the pending row and holds the page still until it set
   await capture(page, "Second task");
   await expect(rows(page)).toHaveCount(2);
   await expect(rows(page).first()).toContainText("Saving…");
+  await expect(
+    page.locator('input[type="checkbox"]:not(:disabled)'),
+  ).toHaveCount(0);
   const border = await rows(page)
     .nth(1)
     .evaluate((element) => getComputedStyle(element).borderTopWidth);
@@ -419,7 +422,6 @@ test("capturing on a later page shows no pending row and ends on the first page"
   page,
 }, testInfo) => {
   await openInbox(page, testInfo, { seed: true });
-  await page.reload();
   await page.getByRole("link", { name: "Older tasks" }).click();
   await expect(page).toHaveURL(/\?cursor=/);
   await interceptCapture(page, async (route) => {
