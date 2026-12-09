@@ -11,6 +11,7 @@ export function PendingTaskRow({ id, title }: PendingTaskRowProperties) {
       <input
         type="checkbox"
         disabled
+        aria-disabled="true"
         id={`task-${id}`}
         aria-describedby={`task-meta-${id}`}
         className="mt-0.5 size-[22px] shrink-0 md:size-5"
