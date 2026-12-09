@@ -20,6 +20,7 @@
     "build": "pnpm --filter @narrowleaf/web run build",
     "deploy": "pnpm run build && pnpm --filter @narrowleaf/web exec wrangler deploy",
     "deploy:preview": "CLOUDFLARE_ENV=preview pnpm run build && pnpm --filter @narrowleaf/web exec wrangler deploy",
+    "set-invite-code": "node scripts/set-invite-code.ts",
     "test": "vitest run",
     "test:end-to-end": "playwright test",
     "classify-issue-size": "node scripts/classify-issue-size.ts",
