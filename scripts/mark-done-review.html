@@ -362,9 +362,8 @@
       const times = steps.map((button) => Number(button.dataset.time));
 
       function updateStep() {
-        const current = times.findLastIndex(
-          (time) => time <= recording.currentTime,
-        );
+        const position = Math.round(recording.currentTime * 1000) / 1000;
+        const current = times.findLastIndex((time) => time <= position);
         steps.forEach((button, index) => {
           if (index === current) button.setAttribute("aria-current", "step");
           else button.removeAttribute("aria-current");
@@ -449,6 +448,7 @@
       }
 
       recording.addEventListener("timeupdate", updateStep);
+      recording.addEventListener("seeked", updateStep);
       recording.querySelector("source").addEventListener("error", () => {
         status.textContent =
           "The recording could not be loaded. Check that the WebM is alongside the local review files.";
