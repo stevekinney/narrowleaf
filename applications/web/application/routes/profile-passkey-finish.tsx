@@ -4,6 +4,7 @@ import {
   attemptCookieName,
   parseAttemptCookie,
 } from "../library/authentication/attempt-cookie.ts";
+import { addPasskeyForOwner } from "../library/authentication/add-passkey-for-owner.ts";
 import { jsonError } from "../library/authentication/json-response.ts";
 import { passkeyName } from "../library/authentication/passkey-name.ts";
 import {
@@ -17,7 +18,6 @@ import { callDurableObject } from "../library/durable-object-call.ts";
 import { ownerOrNull } from "../library/middleware/session.ts";
 
 type Context = Route.ActionArgs["context"];
-type Owner = NonNullable<ReturnType<typeof ownerOrNull>>;
 
 function rateLimited() {
   return data(
@@ -73,41 +73,6 @@ async function responseOf(request: Request): Promise<unknown> {
   }
 }
 
-/** Best effort: a refusal (the only passkey, say) or a failure leaves the row, and nothing else is done. */
-async function rollBack(owner: Owner, credentialId: string, context: Context) {
-  try {
-    await callDurableObject(
-      async () => await owner.ownerStore.removePasskey(credentialId),
-      { requestId: context.get(requestIdContext) },
-    );
-  } catch {
-    return;
-  }
-}
-
-/** The `Directory` link is what makes the new passkey sign in, so a failed link takes the row back out. */
-async function linkOrRollBack(
-  owner: Owner,
-  credentialId: string,
-  context: Context,
-) {
-  const { environment } = context.get(cloudflareContext);
-  const directory = directoryStub(environment);
-  try {
-    const linked = await callDurableObject(
-      async () =>
-        await directory.linkIdentity("passkey", credentialId, owner.ownerId),
-      { requestId: context.get(requestIdContext) },
-    );
-    if (!("error" in linked)) return null;
-  } catch (error) {
-    await rollBack(owner, credentialId, context);
-    throw error;
-  }
-  await rollBack(owner, credentialId, context);
-  return alreadyRegistered();
-}
-
 /** `POST`: verifies the new passkey's registration and stores it for the signed-in person. */
 export async function action({ request, context }: Route.ActionArgs) {
   const { environment } = context.get(cloudflareContext);
@@ -145,11 +110,14 @@ export async function action({ request, context }: Route.ActionArgs) {
     name: passkeyName(registrationInfo.aaguid),
     lastUsedAt: null,
   });
-  await callDurableObject(async () => {
-    await owner.ownerStore.addPasskey(passkey);
-  }, options);
-  const refused = await linkOrRollBack(owner, credentialId, context);
-  if (refused !== null) return refused;
+  const stored = await addPasskeyForOwner({
+    ownerStore: owner.ownerStore,
+    directory,
+    ownerId: owner.ownerId,
+    passkey,
+    requestId: options.requestId,
+  });
+  if (stored === "taken") return alreadyRegistered();
   return data(
     { ok: true },
     { headers: { "Set-Cookie": clearedAttemptCookie(request.url) } },

@@ -242,7 +242,7 @@ test("finish for a credential the person already has is 409 and writes nothing",
   );
 });
 
-test("finish for a credential someone else holds is 409 and takes the new row back out", async () => {
+test("finish for a credential someone else holds is 409 and writes nothing", async () => {
   const alex = await createSignedInPerson({ passkeys: 1 });
   const blair = await createSignedInPerson({ passkeys: 1 });
   const { cookie, challenge } = await started(alex);
