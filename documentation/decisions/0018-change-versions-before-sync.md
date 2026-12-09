@@ -1,7 +1,7 @@
 # 0018. Every write bumps a per-person version, so pages notice changes from elsewhere before sync exists
 
 - Date: 2026-12-08
-- Status: Accepted
+- Status: Superseded by 0036
 
 ## Choice
 

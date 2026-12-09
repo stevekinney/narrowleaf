@@ -1,7 +1,7 @@
 # 0010. The design leaves room for a remote MCP server that people OAuth into
 
 - Date: 2026-12-08
-- Status: Accepted (built later; the constraints apply now)
+- Status: Superseded by 0034
 
 ## Choice
 
