@@ -268,11 +268,23 @@ test.describe("the account menu", () => {
   test("opens from the keyboard, moves with the arrows and closes with Escape", async ({
     page,
   }, testInfo) => {
+    const problems: string[] = [];
+    page.on("console", (message) => {
+      if (message.type() === "error") problems.push(message.text());
+    });
+    page.on("pageerror", (error) => {
+      problems.push(error.message);
+    });
     const name = await signInSeeded(page, testInfo);
     await openInbox(page);
     const trigger = page.getByRole("button", {
       name: `Account menu for ${name}`,
     });
+    // The initial is generated content, so check that it still draws.
+    const initial = await trigger
+      .locator("[data-initial]")
+      .evaluate((element) => getComputedStyle(element, "::before").content);
+    expect(initial).toBe(`"${name.slice(0, 1).toUpperCase()}"`);
     await tabTo(page, trigger);
     await page.keyboard.press("Enter");
 
@@ -302,6 +314,21 @@ test.describe("the account menu", () => {
     await expect(page.getByRole("menuitem", { name: "Profile" })).toBeFocused();
     await page.keyboard.press("Enter");
     await page.waitForURL("**/profile");
+  });
+
+  test("Sign out works from the keyboard", async ({ page }, testInfo) => {
+    await signInSeeded(page, testInfo);
+    await openInbox(page);
+    await tabTo(page, accountTrigger(page));
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("ArrowDown");
+    await expect(
+      page.getByRole("menuitem", { name: "Sign out" }),
+    ).toBeFocused();
+    await page.keyboard.press("Enter");
+    await page.waitForURL(
+      (url) => url.pathname + url.search === "/sign-in?notice=signed-out",
+    );
   });
 
   test("Sign out ends the session", async ({ page }, testInfo) => {
