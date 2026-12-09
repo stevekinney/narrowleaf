@@ -15,15 +15,10 @@ import {
   parseSessionCookie,
   sessionCookieName,
 } from "../session-cookie.ts";
+import { adoptDevelopmentUser } from "./adopt-development-user.ts";
 
 type Context = Readonly<RouterContextProvider>;
 type Owner = { ownerId: string; ownerStore: DurableObjectStub<OwnerStore> };
-
-/** The development-user issue fills this in (documentation/decisions/0007-development-user.md). */
-export const adoptDevelopmentUser: (
-  context: Context,
-  request: Request,
-) => Promise<Owner | null> = () => Promise.resolve(null);
 
 /**
  * Asks the Directory first, so a forged user id never opens an `OwnerStore`
