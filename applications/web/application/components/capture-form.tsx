@@ -50,7 +50,7 @@ export function CaptureForm(properties: CaptureFormProperties) {
           ref={form.inputRef}
           value={form.text}
           onChange={form.onChange}
-          className="h-11 min-w-0 flex-1 bg-transparent px-3 outline-none"
+          className="h-11 min-w-0 flex-1 bg-transparent px-3 text-ellipsis outline-none"
         />
         <Button
           type="submit"

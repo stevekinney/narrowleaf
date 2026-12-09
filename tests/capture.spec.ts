@@ -541,6 +541,11 @@ for (const size of [
         wrapper.y + wrapper.height,
       );
       expect(input.width).toBeGreaterThanOrEqual(120);
+      // A long placeholder is cut with an ellipsis rather than wrapped.
+      const overflow = await field(page).evaluate(
+        (element) => getComputedStyle(element).textOverflow,
+      );
+      expect(overflow).toBe("ellipsis");
     };
     await field(page).fill("a".repeat(501));
     await expect(errorText(page)).toHaveText(tooLongText);
