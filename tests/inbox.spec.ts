@@ -1,0 +1,379 @@
+import {
+  expect,
+  test,
+  type Locator,
+  type Page,
+  type TestInfo,
+} from "@playwright/test";
+import { expectNoSeriousViolations } from "./support/accessibility.ts";
+import { uniqueDevName } from "./support/development-user.ts";
+import { tabTo } from "./support/keyboard.ts";
+import { seedInbox } from "./support/seed.ts";
+import { signInAs } from "./support/sign-in.ts";
+
+const firstTitle = "Call the bank about the duplicate charge";
+
+function taskList(page: Page): Locator {
+  return page.getByRole("list", { name: "Inbox tasks" });
+}
+
+function olderTasksLink(page: Page): Locator {
+  return page.getByRole("link", { name: "Older tasks" });
+}
+
+function accountTrigger(page: Page): Locator {
+  return page.getByRole("button", { name: /^Account menu for / });
+}
+
+function listsNavigation(page: Page): Locator {
+  return page.getByRole("navigation", { name: "Lists" });
+}
+
+function showTasksNavigation(page: Page): Locator {
+  return page.getByRole("navigation", { name: "Show tasks" });
+}
+
+/** React puts its bookkeeping on a DOM node when it hydrates it. */
+async function waitForHydration(page: Page): Promise<void> {
+  await page.waitForFunction(() => {
+    const main = document.querySelector("main");
+    return (
+      main !== null &&
+      Object.keys(main).some((key) => key.startsWith("__reactProps"))
+    );
+  });
+}
+
+async function openInbox(page: Page, path = "/inbox"): Promise<void> {
+  await page.goto(path);
+  await waitForHydration(page);
+}
+
+async function signInSeeded(page: Page, testInfo: TestInfo): Promise<string> {
+  const name = uniqueDevName(testInfo);
+  await signInAs(page, name);
+  await seedInbox(page);
+  return name;
+}
+
+async function box(locator: Locator) {
+  const result = await locator.boundingBox();
+  if (result === null) throw new Error("The element has no box.");
+  return result;
+}
+
+function fitsWidth(page: Page): Promise<boolean> {
+  return page.evaluate(
+    () =>
+      document.documentElement.scrollWidth <=
+      document.documentElement.clientWidth,
+  );
+}
+
+test("the first page lists the newest 20 tasks", async ({ page }, testInfo) => {
+  const problems: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") problems.push(message.text());
+  });
+  page.on("pageerror", (error) => {
+    problems.push(error.message);
+  });
+  await signInSeeded(page, testInfo);
+  await openInbox(page);
+
+  await expect(page).toHaveTitle("Inbox · Narrowleaf");
+  await expect(page.locator("h1")).toHaveText("Inbox");
+  const inboxLink = listsNavigation(page).getByRole("link");
+  await expect(inboxLink).toHaveAttribute("aria-current", "page");
+  await expect(inboxLink).toHaveAccessibleName(/, 25 tasks$/);
+
+  await expect(taskList(page).getByRole("listitem")).toHaveCount(20);
+  const first = taskList(page).getByRole("checkbox").first();
+  await expect(first).toHaveAccessibleName(new RegExp(`^${firstTitle}`));
+  await expect(first).not.toHaveAccessibleName(/Captured/);
+  await expect(first).toHaveAccessibleDescription(/^Captured /);
+
+  await expect(page.getByText("Newest 20 of 25")).toBeVisible();
+  await expect(olderTasksLink(page)).toBeVisible();
+  expect(problems).toEqual([]);
+});
+
+test("Older tasks and Newest page through the list", async ({
+  page,
+}, testInfo) => {
+  await signInSeeded(page, testInfo);
+  await openInbox(page);
+
+  const link = olderTasksLink(page);
+  // `inline-flex` on a flex item computes to `flex` (CSS blockifies flex items).
+  expect(
+    await link.evaluate((element) => getComputedStyle(element).display),
+  ).toMatch(/^(inline-)?flex$/);
+  expect(
+    await link.evaluate((element) => getComputedStyle(element).columnGap),
+  ).toBe("8px");
+
+  await link.click();
+  await expect(page).toHaveURL(/\?cursor=/);
+  await expect(taskList(page).getByRole("listitem")).toHaveCount(5);
+  await expect(page.getByText("Older tasks · 25 in all")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Newest" })).toBeVisible();
+  await expect(olderTasksLink(page)).toHaveCount(0);
+
+  await page.getByRole("link", { name: "Newest" }).click();
+  await expect(page).toHaveURL((url) => url.pathname + url.search === "/inbox");
+  await expect(taskList(page).getByRole("listitem")).toHaveCount(20);
+
+  await page.goto("/inbox?cursor=garbage");
+  await expect(taskList(page).getByRole("listitem")).toHaveCount(20);
+  await expect(page.getByText("Newest 20 of 25")).toBeVisible();
+});
+
+test("a person with no tasks sees the empty state", async ({
+  page,
+}, testInfo) => {
+  await signInAs(page, uniqueDevName(testInfo));
+  await openInbox(page);
+  await expect(
+    page.getByRole("heading", { level: 2, name: "Your Inbox is clear" }),
+  ).toBeVisible();
+  await expect(
+    page.getByText(
+      "Capture anything that has your attention. Deciding what it means can wait.",
+    ),
+  ).toBeVisible();
+  await expect(taskList(page)).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Pages" })).toHaveCount(0);
+  await expect(page.getByText("to mark it done")).toHaveCount(0);
+  await expect(listsNavigation(page).getByRole("link")).toHaveAccessibleName(
+    /, 0 tasks$/,
+  );
+});
+
+test.describe("widths", () => {
+  const sizes = [
+    { width: 320, height: 640 },
+    { width: 390, height: 844 },
+    { width: 1280, height: 800 },
+  ];
+
+  for (const size of sizes) {
+    test(`${String(size.width)} px wide fits, with the layout the boards draw`, async ({
+      page,
+    }, testInfo) => {
+      await signInSeeded(page, testInfo);
+      await page.setViewportSize(size);
+      await openInbox(page);
+      expect(await fitsWidth(page)).toBe(true);
+
+      const tapCopy = page.getByText("Tap a task's box to mark it done.");
+      const checkCopy = page.getByText("Check a task to mark it done.");
+      const showTasks = await box(showTasksNavigation(page));
+      if (size.width < 768) {
+        const trigger = await box(accountTrigger(page));
+        const lists = await box(listsNavigation(page));
+        expect(lists.y).toBeGreaterThanOrEqual(trigger.y + trigger.height);
+        const main = await box(page.locator("main"));
+        expect(Math.abs(showTasks.width - (main.width - 32))).toBeLessThan(0.5);
+        await expect(tapCopy).toBeVisible();
+        await expect(checkCopy).toBeHidden();
+      } else {
+        const heading = await box(page.locator("h1"));
+        expect(showTasks.x).toBeGreaterThan(heading.x + heading.width);
+        const centres = [heading, showTasks].map(
+          (item) => item.y + item.height / 2,
+        );
+        expect(Math.abs((centres[0] ?? 0) - (centres[1] ?? 0))).toBeLessThan(
+          40,
+        );
+        await expect(tapCopy).toBeHidden();
+        await expect(checkCopy).toBeVisible();
+      }
+    });
+  }
+});
+
+test("a row is a 44 px tap target, to its far edge", async ({
+  page,
+}, testInfo) => {
+  await signInSeeded(page, testInfo);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openInbox(page);
+  const row = taskList(page).getByRole("listitem").first();
+  const { width, height } = await box(row);
+  expect(height).toBeGreaterThanOrEqual(44);
+  await row.click({ position: { x: width - 3, y: height / 2 } });
+  await expect(taskList(page).getByRole("checkbox").first()).toBeChecked();
+});
+
+test.describe("the slow state", () => {
+  test("a navigation over 300 ms marks the list busy until the page arrives", async ({
+    page,
+  }, testInfo) => {
+    await signInSeeded(page, testInfo);
+    await openInbox(page);
+    await page.route("**/*.data*", async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      await route.continue();
+    });
+    await olderTasksLink(page).click();
+    const list = taskList(page);
+    await expect(list).toHaveAttribute("aria-busy", "true");
+    await expect(list).toHaveCSS("opacity", "0.6");
+    await expect(page).toHaveURL(/\?cursor=/);
+    await expect(list.getByRole("listitem")).toHaveCount(5);
+    await expect(list).not.toHaveAttribute("aria-busy");
+  });
+
+  test("a navigation under 300 ms never shows it", async ({
+    page,
+  }, testInfo) => {
+    await signInSeeded(page, testInfo);
+    await openInbox(page);
+    await page.route("**/*.data*", async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      await route.continue();
+    });
+    await page.evaluate(() => {
+      const seen: string[] = [];
+      Reflect.set(window, "busyTargets", seen);
+      new MutationObserver((mutations) => {
+        for (const mutation of mutations) {
+          const target = mutation.target;
+          if (
+            target instanceof Element &&
+            target.getAttribute("aria-busy") === "true"
+          ) {
+            seen.push(target.tagName);
+          }
+        }
+      }).observe(document, {
+        attributes: true,
+        subtree: true,
+        attributeFilter: ["aria-busy"],
+      });
+    });
+    await olderTasksLink(page).click();
+    const seen = await page.evaluate(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      const targets: unknown = Reflect.get(window, "busyTargets");
+      return Array.isArray(targets) ? targets.map(String) : ["no observer"];
+    });
+    expect(seen).toEqual([]);
+    await expect(taskList(page).getByRole("listitem")).toHaveCount(5);
+  });
+});
+
+test.describe("the account menu", () => {
+  test("opens from the keyboard, moves with the arrows and closes with Escape", async ({
+    page,
+  }, testInfo) => {
+    const name = await signInSeeded(page, testInfo);
+    await openInbox(page);
+    const trigger = page.getByRole("button", {
+      name: `Account menu for ${name}`,
+    });
+    await tabTo(page, trigger);
+    await page.keyboard.press("Enter");
+
+    await expect(page.getByText(`Signed in as ${name}`)).toBeVisible();
+    const group = page.getByRole("group", { name: `Signed in as ${name}` });
+    await expect(group.getByRole("menuitem")).toHaveCount(2);
+    const profile = page.getByRole("menuitem", { name: "Profile" });
+    const signOut = page.getByRole("menuitem", { name: "Sign out" });
+    await expect(profile).toHaveAttribute("href", "/profile");
+    await expect(profile).toBeFocused();
+
+    await page.keyboard.press("ArrowDown");
+    await expect(signOut).toBeFocused();
+    await page.keyboard.press("ArrowUp");
+    await expect(profile).toBeFocused();
+
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+  });
+
+  test("Profile opens from the keyboard", async ({ page }, testInfo) => {
+    await signInSeeded(page, testInfo);
+    await openInbox(page);
+    await tabTo(page, accountTrigger(page));
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("menuitem", { name: "Profile" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await page.waitForURL("**/profile");
+  });
+
+  test("Sign out ends the session", async ({ page }, testInfo) => {
+    await signInSeeded(page, testInfo);
+    await openInbox(page);
+    await accountTrigger(page).click();
+    await page.getByRole("menuitem", { name: "Sign out" }).click();
+    await page.waitForURL(
+      (url) => url.pathname + url.search === "/sign-in?notice=signed-out",
+    );
+    await page.goto("/inbox");
+    await page.waitForURL(
+      (url) => url.pathname + url.search === "/sign-in?return=%2Finbox",
+    );
+  });
+});
+
+test("the keyboard starts at the skip link and reaches the list and its paging", async ({
+  page,
+}, testInfo) => {
+  await signInSeeded(page, testInfo);
+  await openInbox(page);
+  await page.keyboard.press("Tab");
+  const skipLink = page.getByRole("link", { name: "Skip to your tasks" });
+  await expect(skipLink).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("main")).toBeFocused();
+  await tabTo(page, taskList(page).getByRole("checkbox").first());
+  await tabTo(page, olderTasksLink(page));
+});
+
+test("without JavaScript the list pages and the menu stays shut", async ({
+  page,
+  browser,
+}, testInfo) => {
+  await signInSeeded(page, testInfo);
+  const context = await browser.newContext({
+    javaScriptEnabled: false,
+    storageState: await page.context().storageState(),
+    baseURL: testInfo.project.use.baseURL ?? "",
+  });
+  const plain = await context.newPage();
+  await plain.goto("/inbox");
+  await expect(taskList(plain).getByRole("listitem")).toHaveCount(20);
+  await olderTasksLink(plain).click();
+  await expect(taskList(plain).getByRole("listitem")).toHaveCount(5);
+  await expect(accountTrigger(plain)).toBeVisible();
+  await accountTrigger(plain).click();
+  await expect(plain.getByRole("menu")).toHaveCount(0);
+  await context.close();
+});
+
+test("the pages are accessible", async ({ page }, testInfo) => {
+  await signInSeeded(page, testInfo);
+  await openInbox(page);
+  await expectNoSeriousViolations(page);
+  await expect(page.locator("h1")).toHaveCount(1);
+  await expect(page.locator("main")).toHaveCount(1);
+
+  await accountTrigger(page).click();
+  await expect(page.getByRole("menuitem", { name: "Profile" })).toBeVisible();
+  await expectNoSeriousViolations(page);
+  await page.keyboard.press("Escape");
+
+  await olderTasksLink(page).click();
+  await expect(page).toHaveURL(/\?cursor=/);
+  await expectNoSeriousViolations(page);
+});
+
+test("the empty state is accessible", async ({ page }, testInfo) => {
+  await signInAs(page, uniqueDevName(testInfo));
+  await openInbox(page);
+  await expect(page.getByText("Your Inbox is clear")).toBeVisible();
+  await expectNoSeriousViolations(page);
+});
