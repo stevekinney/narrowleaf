@@ -7,7 +7,7 @@ import {
 } from "@playwright/test";
 import { expectNoSeriousViolations } from "./support/accessibility.ts";
 import { uniqueDevName } from "./support/development-user.ts";
-import { tabTo } from "./support/keyboard.ts";
+import { returnToSkipLink, tabTo } from "./support/keyboard.ts";
 import { signal } from "./support/held-navigation.ts";
 import { seedInbox } from "./support/seed.ts";
 import { signInAs } from "./support/sign-in.ts";
@@ -20,6 +20,10 @@ function taskList(page: Page): Locator {
 
 function olderTasksLink(page: Page): Locator {
   return page.getByRole("link", { name: "Older tasks" });
+}
+
+function skipLink(page: Page): Locator {
+  return page.getByRole("link", { name: "Skip to your tasks" });
 }
 
 function accountTrigger(page: Page): Locator {
@@ -341,6 +345,7 @@ test.describe("the account menu", () => {
       .locator("[data-initial]")
       .evaluate((element) => getComputedStyle(element, "::before").content);
     expect(initial).toBe(`"${name.slice(0, 1).toUpperCase()}"`);
+    await returnToSkipLink(page, skipLink(page));
     await tabTo(page, trigger);
     await page.keyboard.press("Enter");
 
@@ -365,6 +370,7 @@ test.describe("the account menu", () => {
   test("Profile opens from the keyboard", async ({ page }, testInfo) => {
     await signInSeeded(page, testInfo);
     await openInbox(page);
+    await returnToSkipLink(page, skipLink(page));
     await tabTo(page, accountTrigger(page));
     await page.keyboard.press("Enter");
     await expect(page.getByRole("menuitem", { name: "Profile" })).toBeFocused();
@@ -375,6 +381,7 @@ test.describe("the account menu", () => {
   test("Sign out works from the keyboard", async ({ page }, testInfo) => {
     await signInSeeded(page, testInfo);
     await openInbox(page);
+    await returnToSkipLink(page, skipLink(page));
     await tabTo(page, accountTrigger(page));
     await page.keyboard.press("Enter");
     await page.keyboard.press("ArrowDown");
@@ -414,9 +421,13 @@ test.describe("the account menu", () => {
     await accountTrigger(page).click();
     const signOut = page.getByRole("menuitem", { name: "Sign out" });
     const profile = page.getByRole("menuitem", { name: "Profile" });
+    // The menu eases in, so its rows are measured again until their widths agree to a pixel.
+    await expect
+      .poll(async () =>
+        Math.abs((await box(signOut)).width - (await box(profile)).width),
+      )
+      .toBeLessThan(2);
     const { width, height } = await box(signOut);
-    // The menu is still easing in, so the widths agree to within a pixel, not exactly.
-    expect(Math.abs(width - (await box(profile)).width)).toBeLessThan(2);
     await signOut.click({ position: { x: width - 3, y: height / 2 } });
     await page.waitForURL(
       (url) => url.pathname + url.search === "/sign-in?notice=signed-out",
@@ -457,14 +468,10 @@ test("the keyboard starts at the skip link and reaches the list and its paging",
 }, testInfo) => {
   await signInSeeded(page, testInfo);
   await openInbox(page);
-  const skipLink = page.getByRole("link", { name: "Skip to your tasks" });
+  const skipLinkElement = skipLink(page);
   // The capture field takes focus on load (on a phone nothing does), so walk back to the top.
-  for (let presses = 0; presses < 40; presses += 1) {
-    if (await skipLink.evaluate((link) => link === document.activeElement))
-      break;
-    await page.keyboard.press("Shift+Tab");
-  }
-  await expect(skipLink).toBeFocused();
+  await returnToSkipLink(page, skipLinkElement);
+  await expect(skipLinkElement).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.locator("main")).toBeFocused();
   await tabTo(page, taskList(page).getByRole("checkbox").first());
