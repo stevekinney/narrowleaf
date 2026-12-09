@@ -56,6 +56,10 @@ pnpm run set-invite-code --preview
 
 Pushes to `main` run the checks and then deploy to production through GitHub Actions. For a fork or a new deployment account, configure `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` as secrets in the `production` environment. [Deploy workflow](.github/workflows/deploy.yml) · [GitHub Actions environments](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments)
 
+## Import the Narrowleaf Linear snapshot
+
+Set `LINEAR_API_KEY` for your destination workspace, then run `bun run import:issues .linear/narrowleaf.json`. The importer asks for a destination team and shows what it will create before you confirm. [Import instructions](.linear/README.md)
+
 ## Find your way around
 
 The application runs on one Cloudflare Worker. React Router renders the web app, and each person's data lives in their own SQLite Durable Object. [Worker architecture](documentation/decisions/0002-react-router-on-one-cloudflare-worker.md) · [Storage architecture](documentation/decisions/0004-durable-object-per-person.md) · [React Router documentation](https://reactrouter.com/)

@@ -16,6 +16,7 @@
     "typecheck": "tsc -p . && tsc -p tests && pnpm -r --if-present run typecheck",
     "dev": "node scripts/dev.ts",
     "seed": "node scripts/seed.ts",
+    "import:issues": "bun scripts/import-linear-team.ts",
     "database:reset": "node scripts/reset-database.ts",
     "build": "pnpm --filter @narrowleaf/web run build",
     "cloudflare:login": "pnpm --filter @narrowleaf/web exec wrangler login",
