@@ -12,6 +12,11 @@ import LogOut from "lucide-react/icons/log-out";
 import User from "lucide-react/icons/user";
 import { Form, Link, useLocation } from "react-router";
 import {
+  browserStorage,
+  clearAllCaptureDrafts,
+  stopWritingCaptureDrafts,
+} from "../library/capture-drafts.ts";
+import {
   ariaCurrentFor,
   isProfileCurrent,
 } from "../library/signed-in-navigation.ts";
@@ -24,6 +29,17 @@ function firstGrapheme(text: string): string {
     return segment.toLocaleUpperCase();
   }
   return "";
+}
+
+/**
+ * Runs before the browser posts the form: signing out takes the drafts off this device. A session
+ * that ended on its own doesn't, because the banner promises the drafts are kept.
+ */
+function clearDrafts(): void {
+  // First, so a capture that fails while the sign-out request is in flight can't write one back.
+  stopWritingCaptureDrafts();
+  const storage = browserStorage();
+  if (storage !== null) clearAllCaptureDrafts(storage);
 }
 
 /**
@@ -40,6 +56,7 @@ export function AccountMenu({ displayName }: { displayName: string }) {
         method="post"
         action="/sign-out"
         reloadDocument
+        onSubmit={clearDrafts}
         className="hidden"
       />
       <DropdownMenu>

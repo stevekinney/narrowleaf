@@ -10,12 +10,14 @@ import {
 import type { Route } from "./+types/inbox";
 import type { loader as signedInLoader } from "./signed-in.tsx";
 import { CaptureForm } from "../components/capture-form.tsx";
+import { ConnectionBanners } from "../components/connection-banners.tsx";
 import { InboxEmptyState } from "../components/inbox-empty-state.tsx";
 import { InboxPagesNavigation } from "../components/inbox-pages-navigation.tsx";
 import { InboxTaskList } from "../components/inbox-task-list.tsx";
 import { ListFilterNavigation } from "../components/list-filter-navigation.tsx";
 import { pendingCapture } from "../library/capture/pending-capture.ts";
 import { captureTask } from "../library/capture-task.ts";
+import { useConnectionState } from "../library/connection-state.ts";
 import { requestIdContext } from "../library/context.ts";
 import { callDurableObject } from "../library/durable-object-call.ts";
 import { requireOwner } from "../library/middleware/session.ts";
@@ -71,6 +73,8 @@ export default function Inbox() {
   const busy = useDelayedFlag(navigation.state === "loading", 300);
   // The capture form's fetcher, shared by its key, so the list can read what is in flight.
   const fetcher = useFetcher({ key: "capture" });
+  const { offline, sessionEnded } = useConnectionState();
+  const blocked = offline || sessionEnded;
   if (shared === undefined)
     throw new Error("The signed-in layout didn't load.");
   const capture = pendingCapture({
@@ -88,6 +92,7 @@ export default function Inbox() {
         </h1>
         <ListFilterNavigation current="todo" />
       </div>
+      <ConnectionBanners />
       <CaptureForm
         captureId={captureId}
         onLaterPage={onLaterPage}
@@ -104,7 +109,7 @@ export default function Inbox() {
             timeZone={shared.timeZone}
             busy={busy}
             capture={capture}
-            checkboxesDisabled={fetcher.state !== "idle"}
+            checkboxesDisabled={fetcher.state !== "idle" || blocked}
           />
           {total > 0 && (
             <>
