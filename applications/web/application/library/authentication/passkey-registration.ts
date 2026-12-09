@@ -1,11 +1,15 @@
 import type { NewPasskey } from "@narrowleaf/storage/owner-store";
-import {
-  generateRegistrationOptions,
-  verifyRegistrationResponse,
-  type PublicKeyCredentialCreationOptionsJSON,
-  type RegistrationResponseJSON,
+import type {
+  PublicKeyCredentialCreationOptionsJSON,
+  RegistrationResponseJSON,
 } from "@simplewebauthn/server";
 import { relyingPartyFor } from "./relying-party.ts";
+
+// The library and its X.509 and CBOR dependencies take about a second to load. A Worker's startup
+// can't afford that, and a request that never signs up shouldn't pay it, so they load on first use.
+async function webauthn() {
+  return await import("@simplewebauthn/server");
+}
 
 // ES256 and RS256, offered and accepted alike.
 const supportedAlgorithmIDs = [-7, -257];
@@ -28,6 +32,7 @@ export async function registrationOptionsFor(input: {
   excludeCredentials?: { id: string; transports?: string[] }[];
 }): Promise<PublicKeyCredentialCreationOptionsJSON> {
   const { request, userId, displayName, excludeCredentials } = input;
+  const { generateRegistrationOptions } = await webauthn();
   return await generateRegistrationOptions({
     rpName: "Narrowleaf",
     rpID: relyingPartyFor(request.url).id,
@@ -75,6 +80,7 @@ export async function verifyRegistration(input: {
   if (!isRegistrationResponse(response)) return null;
   const { id, origin } = relyingPartyFor(request.url);
   try {
+    const { verifyRegistrationResponse } = await webauthn();
     const result = await verifyRegistrationResponse({
       response,
       expectedChallenge,

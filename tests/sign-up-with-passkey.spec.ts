@@ -172,6 +172,35 @@ test("a closed prompt says so and returns focus to the button", async ({
   await expectNoSeriousViolations(page);
 });
 
+test("the warning notice is tinted amber, not pink", async ({ page }) => {
+  await page.addInitScript(() => {
+    navigator.credentials.create = () =>
+      Promise.reject(new DOMException("", "NotAllowedError"));
+  });
+  await openCreateAccount(page);
+  await submit(page);
+  const warning = notice(page, "Account not created");
+  await expect(warning).toBeVisible();
+  // Painted through a canvas, so the check doesn't depend on how the browser writes the colour.
+  const [red, green, blue] = await warning.evaluate((element) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 1;
+    canvas.height = 1;
+    const context = canvas.getContext("2d");
+    if (context === null) throw new Error("no canvas");
+    context.fillStyle = getComputedStyle(element).backgroundColor;
+    context.fillRect(0, 0, 1, 1);
+    return [...context.getImageData(0, 0, 1, 1).data];
+  });
+  // Amber is warm: red over green over blue. A pink tint has more blue than green.
+  expect(red).toBeGreaterThan(green ?? 0);
+  expect(green).toBeGreaterThan(blue ?? 0);
+  const border = await warning.evaluate(
+    (element) => getComputedStyle(element).borderTopWidth,
+  );
+  expect(border).toBe("1px");
+});
+
 test("answers from finish become the notices the page promises", async ({
   page,
 }) => {

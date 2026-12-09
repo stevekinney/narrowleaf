@@ -15,12 +15,12 @@ type NoticeProperties = {
 // the plain `:root` roles because `@theme inline` may not emit the `--color-*` copies.
 const toneClasses = {
   warning:
-    "border-warning text-warning bg-[color-mix(in_oklch,var(--warning)_12%,var(--card))]",
+    "border-warning text-warning bg-[color-mix(in_oklab,var(--warning)_12%,var(--card))]",
   destructive:
-    "border-destructive text-destructive bg-[color-mix(in_oklch,var(--destructive)_12%,var(--card))]",
+    "border-destructive text-destructive bg-[color-mix(in_oklab,var(--destructive)_12%,var(--card))]",
   success:
-    "border-success text-success bg-[color-mix(in_oklch,var(--success)_12%,var(--card))]",
-  info: "border-info text-info bg-[color-mix(in_oklch,var(--info)_12%,var(--card))]",
+    "border-success text-success bg-[color-mix(in_oklab,var(--success)_12%,var(--card))]",
+  info: "border-info text-info bg-[color-mix(in_oklab,var(--info)_12%,var(--card))]",
 };
 
 /** The icon is the only part in the tone's colour: the title and body keep the text roles. */

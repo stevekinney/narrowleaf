@@ -324,7 +324,7 @@ export function CreateAccountForm({
           ref={state.refs.button}
           type="submit"
           disabled={disabled}
-          className="min-h-12 w-full sm:min-h-11"
+          className="min-h-12 w-full sm:min-h-11 md:min-h-11"
         >
           <Key size={18} aria-hidden="true" />
           Create a passkey and continue
@@ -333,7 +333,7 @@ export function CreateAccountForm({
       <p className="text-sm leading-normal text-muted-foreground sm:hidden">
         {passkeyAddressFootnote}
       </p>
-      <p className="hidden border-t pt-5 text-center text-sm text-muted-foreground sm:block">
+      <p className="hidden border-t border-border pt-5 text-center text-sm text-muted-foreground sm:block">
         Already have an account?{" "}
         <a href={signInHref} className="font-semibold">
           Sign in

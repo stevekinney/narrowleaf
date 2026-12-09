@@ -33,7 +33,7 @@ describe("Notice", () => {
     expect(markup).toContain('aria-hidden="true"');
     expect(markup).toContain(`border-${tone}`);
     expect(markup).toContain(
-      `color-mix(in_oklch,var(--${tone})_12%,var(--card))`,
+      `color-mix(in_oklab,var(--${tone})_12%,var(--card))`,
     );
   });
 

@@ -31,12 +31,13 @@ export default function CreateAccount({ loaderData }: Route.ComponentProps) {
   const signInHref = signInHrefFor(returnPath);
   return (
     <AuthenticationPage
+      panelClassName="sm:border-border"
       footer={
         <>
           <p className="hidden max-w-104 text-center text-sm leading-normal text-muted-foreground sm:block">
             {passkeyAddressFootnote}
           </p>
-          <p className="border-t pt-3 text-center text-sm text-muted-foreground sm:hidden">
+          <p className="border-t border-border pt-3 text-center text-sm text-muted-foreground sm:hidden">
             Already have an account?{" "}
             <a href={signInHref} className="inline-block py-3 font-semibold">
               Sign in
