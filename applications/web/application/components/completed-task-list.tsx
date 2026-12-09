@@ -20,7 +20,7 @@ export function CompletedTaskList({
     <div
       data-slot="completed-task-list"
       aria-busy={busy ? "true" : undefined}
-      className={cn("flex flex-col gap-5 md:gap-6", busy && "opacity-60")}
+      className={cn("flex flex-col gap-5 md:gap-6", busy && "cursor-progress")}
     >
       {groups.map((group, index) => (
         <section

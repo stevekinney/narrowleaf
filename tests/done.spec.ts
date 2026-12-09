@@ -140,11 +140,11 @@ test("a navigation over 300 ms marks the done list busy until the page arrives",
   await olderLink(page).click();
   const wrapper = doneWrapper(page);
   await expect(wrapper).toHaveAttribute("aria-busy", "true");
-  await expect(wrapper).toHaveCSS("opacity", "0.6");
-  // The issue dims the list to 60% while it loads, so muted text can't meet contrast for that
-  // moment (41 nodes fail it). Everything else is still checked; the page is checked again, with
-  // contrast, once it settles.
-  await expectNoSeriousViolations(page, { disableRules: ["color-contrast"] });
+  // The list isn't dimmed: dimmed muted text fails WCAG contrast (decision record 0024).
+  await expect(wrapper).toHaveCSS("opacity", "1");
+  await expect(wrapper).toHaveCSS("cursor", "progress");
+  // Full axe, with no rule disabled, on the busy page.
+  await expectNoSeriousViolations(page);
   await expect(wrapper).toHaveAttribute("aria-busy", "true");
   release.resolve();
   await expect(doneRows(page)).toHaveCount(5);
