@@ -82,11 +82,11 @@ Each file exports one component of the same name in PascalCase. "Used by" is the
 
 ### The signed-in shell
 
-| Component                                            | What it is                                                                                                            | Used by            |
-| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------ |
-| [`SignedInHeader`](signed-in-header.tsx)             | The brand, the list filters and the account menu. The lists wrap under the other two on a phone.                      | `signed-in` layout |
-| [`AccountMenu`](account-menu.tsx)                    | Profile and Sign out. Sign out is a native form post that also clears this device's drafts. Needs JavaScript to open. | `SignedInHeader`   |
-| [`ListFilterNavigation`](list-filter-navigation.tsx) | To do and Done as two links to two pages, not a toggle.                                                               | `inbox`, `done`    |
+| Component                                            | What it is                                                                                                            | Used by                  |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| [`SignedInHeader`](signed-in-header.tsx)             | The brand, the list filters and the account menu. The lists wrap under the other two on a phone.                      | `signed-in` layout       |
+| [`AccountMenu`](account-menu.tsx)                    | Profile and Sign out. Sign out is a native form post that also clears this device's drafts. Needs JavaScript to open. | `SignedInHeader`         |
+| [`ListFilterNavigation`](list-filter-navigation.tsx) | To do and Done as two links to two pages, not a toggle.                                                               | `inbox`, `done`, `focus` |
 
 ### Inbox
 
