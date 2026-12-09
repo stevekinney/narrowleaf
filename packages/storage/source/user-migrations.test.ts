@@ -226,7 +226,11 @@ describe("the first upgrade (next_actions)", () => {
         .filter((line) => line.includes("migration_failed"));
       expect(lines).toHaveLength(1);
       const parsed = JSON.parse(lines[0] ?? "{}") as Record<string, unknown>;
+      expect(parsed["event"]).toBe("migration_failed");
+      expect(parsed["className"]).toBe("MigrationProbe");
       expect(parsed["step"]).toBe(3);
+      expect(parsed["requestId"]).toBeNull();
+      expect(typeof parsed["message"]).toBe("string");
     });
   });
 });
