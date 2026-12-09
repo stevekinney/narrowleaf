@@ -11,11 +11,11 @@ import { skipLinkTextFor } from "../library/signed-in-navigation.ts";
 // `now` is read once, here, so the server and the browser print the same times
 // (documentation/decisions/0019-each-person-has-a-time-zone.md).
 export async function loader({ request, context }: Route.LoaderArgs) {
-  const { ownerStore } = requireOwner(context, request);
+  const { user } = requireOwner(context, request);
   const options = { requestId: context.get(requestIdContext) };
   const [profile, inboxTotal] = await Promise.all([
-    callDurableObject(() => ownerStore.getProfile(), options),
-    callDurableObject(() => ownerStore.inboxTotal(), options),
+    callDurableObject(() => user.getProfile(), options),
+    callDurableObject(() => user.inboxTotal(), options),
   ]);
   if (profile === null) throw serverError(context);
   return {

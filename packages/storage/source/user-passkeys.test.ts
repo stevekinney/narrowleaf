@@ -1,7 +1,7 @@
 import { runInDurableObject } from "cloudflare:test";
 import { env as environment } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
-import type { NewPasskey } from "./owner-store.ts";
+import type { NewPasskey } from "./passkeys.ts";
 
 const owner = { userId: "user-1", displayName: "Alex", timeZone: "UTC" };
 

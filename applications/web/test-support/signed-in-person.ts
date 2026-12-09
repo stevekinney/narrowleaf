@@ -4,7 +4,7 @@ import type { VerifiedIdentity } from "../application/library/authentication/pro
 import {
   completeSignIn,
   directoryStub,
-  ownerStoreForUser,
+  userForId,
 } from "../application/library/authentication/sign-in.ts";
 import {
   cloudflareContext,
@@ -50,7 +50,7 @@ async function addSeededPasskeys(
   ownerId: string,
   count: number,
 ): Promise<string[]> {
-  const store = ownerStoreForUser(environment, ownerId);
+  const store = userForId(environment, ownerId);
   const directory = directoryStub(environment);
   const credentialIds: string[] = [];
   for (let index = 1; index <= count; index += 1) {

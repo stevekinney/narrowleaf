@@ -1,8 +1,17 @@
-import { exports } from "cloudflare:workers";
+import { env as environment, exports } from "cloudflare:workers";
 import { afterEach, expect, test, vi } from "vitest";
 
 afterEach(() => {
   vi.restoreAllMocks();
+});
+
+test("the binding still addresses the existing OwnerStore namespace", () => {
+  const userId = "976bca21-b8f4-4023-87c4-ff5a250e4df5";
+  expect(
+    environment.OWNER_STORE.idFromName(userId).equals(
+      exports.OwnerStore.idFromName(userId),
+    ),
+  ).toBe(true);
 });
 
 test("one request_finished line is logged per request", async () => {

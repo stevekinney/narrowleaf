@@ -1,4 +1,4 @@
-import type { StoredPasskey } from "@narrowleaf/storage/owner-store";
+import type { StoredPasskey } from "@narrowleaf/storage/passkeys";
 import type { AuthenticationResponseJSON } from "@simplewebauthn/server";
 import type { RouterContextProvider } from "react-router";
 import { cloudflareContext, requestIdContext } from "../../context.ts";
@@ -9,7 +9,7 @@ import {
 } from "../attempt-cookie.ts";
 import { jsonError } from "../json-response.ts";
 import { relyingPartyFor } from "../relying-party.ts";
-import { directoryStub, ownerStoreForUser } from "../sign-in.ts";
+import { directoryStub, userForId } from "../sign-in.ts";
 import type { VerifiedIdentity } from "../provider.ts";
 
 type Context = Readonly<RouterContextProvider>;
@@ -123,13 +123,13 @@ async function findPerson(
     options,
   );
   if (userId === null) return null;
-  const store = ownerStoreForUser(environment, userId);
+  const user = userForId(environment, userId);
   const passkey = await callDurableObject(
-    async () => await store.getPasskey(credentialId),
+    async () => await user.getPasskey(credentialId),
     options,
   );
   const profile = await callDurableObject(
-    async () => await store.getProfile(),
+    async () => await user.getProfile(),
     options,
   );
   if (passkey === null || profile === null) return null;
@@ -221,10 +221,10 @@ export async function finishPasskeySignIn(
   if (!claimed) return jsonError(context, "attempt_missing");
 
   const { credentialId } = person.passkey;
-  const store = ownerStoreForUser(environment, person.userId);
+  const user = userForId(environment, person.userId);
   await callDurableObject(
     async () => {
-      await store.recordPasskeyUse(credentialId, newCounter);
+      await user.recordPasskeyUse(credentialId, newCounter);
     },
     { requestId },
   );

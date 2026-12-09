@@ -1,7 +1,7 @@
 import { runInDurableObject } from "cloudflare:test";
 import { env as environment } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
-import type { NewPasskey } from "./owner-store.ts";
+import type { NewPasskey } from "./passkeys.ts";
 
 const owner = {
   userId: "user-1",
@@ -39,7 +39,7 @@ async function count(
   );
 }
 
-describe("OwnerStore", () => {
+describe("User", () => {
   it("starts empty with one metadata row", async () => {
     const store = freshStore();
     expect(await store.getVersion()).toBe(0);

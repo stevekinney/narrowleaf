@@ -1,12 +1,12 @@
-import type { OwnerStore } from "@narrowleaf/storage/owner-store";
+import type { User } from "@narrowleaf/storage/user";
 import type { MiddlewareFunction, RouterContextProvider } from "react-router";
 import { redirect } from "react-router";
 import {
   cloudflareContext,
   ownerIdContext,
-  ownerStoreContext,
   requestIdContext,
   sessionEndedContext,
+  userContext,
 } from "../context.ts";
 import { callDurableObject } from "../durable-object-call.ts";
 import {
@@ -18,10 +18,10 @@ import {
 import { adoptDevelopmentUser } from "./adopt-development-user.ts";
 
 type Context = Readonly<RouterContextProvider>;
-type Owner = { ownerId: string; ownerStore: DurableObjectStub<OwnerStore> };
+type Owner = { ownerId: string; user: DurableObjectStub<User> };
 
 /**
- * Asks the Directory first, so a forged user id never opens an `OwnerStore`
+ * Asks the Directory first, so a forged user id never opens a `User` object
  * (documentation/decisions/0027-hand-written-sessions.md).
  */
 async function findValidSession(
@@ -38,17 +38,17 @@ async function findValidSession(
     options,
   );
   if (!known) return null;
-  const ownerStore = environment.OWNER_STORE.getByName(session.userId);
+  const user = environment.OWNER_STORE.getByName(session.userId);
   const verified = await callDurableObject(
-    () => ownerStore.verifySession(session.sessionId, session.secret),
+    () => user.verifySession(session.sessionId, session.secret),
     options,
   );
-  return verified ? { ownerId: session.userId, ownerStore } : null;
+  return verified ? { ownerId: session.userId, user } : null;
 }
 
 function setOwner(context: Context, owner: Owner): void {
   context.set(ownerIdContext, owner.ownerId);
-  context.set(ownerStoreContext, owner.ownerStore);
+  context.set(userContext, owner.user);
 }
 
 function setsSessionCookie(response: Response, name: string): boolean {
@@ -116,10 +116,8 @@ function signInLocation(context: Context, request: Request): string {
 
 export function ownerOrNull(context: Context): Owner | null {
   const ownerId = context.get(ownerIdContext);
-  const ownerStore = context.get(ownerStoreContext);
-  return ownerId === null || ownerStore === null
-    ? null
-    : { ownerId, ownerStore };
+  const user = context.get(userContext);
+  return ownerId === null || user === null ? null : { ownerId, user };
 }
 
 /** Never returns a 401: a document request, a client navigation and a `.data` request all follow the redirect. */

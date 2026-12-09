@@ -58,10 +58,10 @@ export async function clientAction({ serverAction }: Route.ClientActionArgs) {
 }
 
 export async function loader({ request, context }: Route.LoaderArgs) {
-  const { ownerId, ownerStore } = requireOwner(context, request);
+  const { ownerId, user } = requireOwner(context, request);
   const cursor = new URL(request.url).searchParams.get("cursor");
   const page = await callDurableObject(
-    () => ownerStore.listInbox({ cursor, limit: pageSize }),
+    () => user.listInbox({ cursor, limit: pageSize }),
     { requestId: context.get(requestIdContext) },
   );
   const onLaterPage = decodeCursor(cursor) !== null;

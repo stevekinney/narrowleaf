@@ -1,11 +1,11 @@
-import type { NewPasskey } from "@narrowleaf/storage/owner-store";
+import type { NewPasskey } from "@narrowleaf/storage/passkeys";
 import { env as environment } from "cloudflare:workers";
 import { expect, test } from "vitest";
 import { createSignedInPerson } from "../../../test-support/signed-in-person.ts";
 import {
   addPasskeyForOwner,
   type PasskeyDirectory,
-  type PasskeyOwnerStore,
+  type PasskeyUser,
 } from "./add-passkey-for-owner.ts";
 
 function newPasskey(credentialId: string): NewPasskey {
@@ -32,14 +32,14 @@ function directory() {
 function wrapped(
   ownerId: string,
   overrides: {
-    addPasskey?: PasskeyOwnerStore["addPasskey"];
-    getPasskey?: PasskeyOwnerStore["getPasskey"];
+    addPasskey?: PasskeyUser["addPasskey"];
+    getPasskey?: PasskeyUser["getPasskey"];
     linkIdentity?: PasskeyDirectory["linkIdentity"];
   },
 ) {
   const store = storeFor(ownerId);
   const real = directory();
-  const ownerStore: PasskeyOwnerStore = {
+  const user: PasskeyUser = {
     getPasskey: overrides.getPasskey ?? ((id) => store.getPasskey(id)),
     addPasskey:
       overrides.addPasskey ?? ((passkey) => store.addPasskey(passkey)),
@@ -52,7 +52,7 @@ function wrapped(
     unlinkIdentity: (provider, subject, userId) =>
       real.unlinkIdentity(provider, subject, userId),
   };
-  return { ownerStore, directory: linking };
+  return { user, directory: linking };
 }
 
 async function run(

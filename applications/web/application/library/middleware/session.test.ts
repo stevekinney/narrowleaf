@@ -209,18 +209,18 @@ describe("called directly", () => {
     expect(context.get(sessionEndedContext)).toBe(false);
   });
 
-  test("a forged user id never reaches an OwnerStore", async () => {
+  test("a forged user id never reaches a User object", async () => {
     const person = await createSignedInPerson();
     const trap = {
       ...environment,
       OWNER_STORE: {
         getByName() {
-          throw new Error("forged id reached OwnerStore");
+          throw new Error("forged id reached User");
         },
       },
     } as unknown as Cloudflare.Env;
 
-    // The spread keeps the bindings: a real user id does reach the OwnerStore.
+    // The spread keeps the bindings: a real user id does reach the User.
     const [, sessionId, secret] = partsOf(person.cookie);
     const real = new Request("http://example.com/x", {
       headers: { Cookie: person.cookie },
@@ -230,7 +230,7 @@ describe("called directly", () => {
       sessionMiddleware(middlewareArguments(real, realContext).arguments_, () =>
         Promise.resolve(new Response("ok")),
       ),
-    ).rejects.toThrow("forged id reached OwnerStore");
+    ).rejects.toThrow("forged id reached User");
 
     const forged = new Request("http://example.com/x", {
       headers: {

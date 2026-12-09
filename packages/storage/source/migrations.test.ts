@@ -3,7 +3,7 @@ import { env as environment } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { directoryMigrations } from "./directory-migrations.ts";
 import { applyMigrations, type MigrationStep } from "./migrations.ts";
-import { ownerStoreMigrations } from "./owner-store-migrations.ts";
+import { userMigrations } from "./user-migrations.ts";
 
 const listNames = `SELECT name FROM sqlite_master WHERE name NOT LIKE 'sqlite\\_%' ESCAPE '\\' AND name NOT LIKE '\\_cf\\_%' ESCAPE '\\' ORDER BY name`;
 
@@ -37,9 +37,9 @@ afterEach(() => {
 });
 
 describe("applyMigrations", () => {
-  it("builds the OwnerStore schema", async () => {
+  it("builds the User schema", async () => {
     await runInDurableObject(freshProbe(), (_instance, state) => {
-      applyMigrations(state.storage, ownerStoreMigrations, {
+      applyMigrations(state.storage, userMigrations, {
         className: "MigrationProbe",
       });
       expect(names(state.storage)).toEqual([
@@ -80,8 +80,8 @@ describe("applyMigrations", () => {
   it("does nothing the second time", async () => {
     await runInDurableObject(freshProbe(), (_instance, state) => {
       const options = { className: "MigrationProbe" };
-      applyMigrations(state.storage, ownerStoreMigrations, options);
-      applyMigrations(state.storage, ownerStoreMigrations, options);
+      applyMigrations(state.storage, userMigrations, options);
+      applyMigrations(state.storage, userMigrations, options);
       const rows = state.storage.sql
         .exec<{ version: number }>("SELECT version FROM metadata")
         .toArray();
