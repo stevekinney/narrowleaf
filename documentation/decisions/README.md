@@ -53,6 +53,7 @@ A record's "Reopen when" line is a tripwire. If the work you're planning trips o
 | [0035](0035-preserve-clarify-drafts-and-structure-mcp-errors.md) | Keep Clarify drafts on temporary failures and structure MCP tool errors                         | Accepted           |
 | [0036](0036-refresh-the-open-inbox-after-remote-capture.md)      | Refresh the open Inbox after remote capture while preserving reading position                   | Accepted           |
 | [0037](0037-keep-web-fixtures-in-test-support.md)                | Shared web fixtures live in test-support                                                        | Accepted           |
+| [0038](0038-compose-the-local-worktree-lifecycle.md)             | Worktrunk, Portless, and Pueue compose the local worktree lifecycle                             | Accepted           |
 
 ## Settled from the old open list
 
