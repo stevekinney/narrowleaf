@@ -114,7 +114,16 @@ export function failWith(status: number | "abort") {
 export function countReads(page: Page): () => number {
   let count = 0;
   page.on("request", (request) => {
-    if (request.method() === "GET" && request.url().includes("/inbox.data")) {
+    // Only requests that run the Inbox route's own loader count: with a `clientLoader` on the
+    // route, React Router asks for the layout's data in a request of its own, and the live
+    // refresh's reads (documentation/decisions/0036) are not this test's reads.
+    const url = request.url();
+    if (
+      request.method() === "GET" &&
+      url.includes("/inbox.data") &&
+      url.includes("routes%2Finbox") &&
+      !url.includes("live-refresh=1")
+    ) {
       count += 1;
     }
   });

@@ -99,6 +99,7 @@ Each file exports one component of the same name in PascalCase. "Used by" is the
 | [`PendingCapture`](pending-capture.tsx)              | The row for the capture in flight, or nothing.                                                            | `InboxTaskList`  |
 | [`PendingTaskRow`](pending-task-row.tsx)             | A row while its capture is saving: `Saving…` and a disabled box instead of dimming.                       | `PendingCapture` |
 | [`InboxEmptyState`](inbox-empty-state.tsx)           | What the Inbox says when it has no tasks.                                                                 | `inbox`          |
+| [`InboxRefreshError`](inbox-refresh-error.tsx)       | Says the open Inbox couldn't be updated, with the manual "Try again".                                     | `inbox`          |
 | [`InboxPagesNavigation`](inbox-pages-navigation.tsx) | Plain links to `?cursor=` pages, so paging works without JavaScript.                                      | `inbox`          |
 
 ### Done

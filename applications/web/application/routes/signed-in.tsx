@@ -4,6 +4,7 @@ import type { Route } from "./+types/signed-in";
 import { SignedInHeader } from "../components/signed-in-header.tsx";
 import { requestIdContext } from "../library/context.ts";
 import { callDurableObject } from "../library/durable-object-call.ts";
+import { useInboxTotalForBadge } from "../library/live-inbox-total.ts";
 import { requireOwner } from "../library/middleware/session.ts";
 import { serverError } from "../library/responses.ts";
 import { skipLinkTextFor } from "../library/signed-in-navigation.ts";
@@ -13,28 +14,34 @@ import { skipLinkTextFor } from "../library/signed-in-navigation.ts";
 export async function loader({ request, context }: Route.LoaderArgs) {
   const { user } = requireOwner(context, request);
   const options = { requestId: context.get(requestIdContext) };
-  const [profile, inboxTotal] = await Promise.all([
+  const [profile, inbox] = await Promise.all([
     callDurableObject(() => user.getProfile(), options),
-    callDurableObject(() => user.inboxTotal(), options),
+    callDurableObject(() => user.inboxSummary(), options),
   ]);
   if (profile === null) throw serverError(context);
   return {
     displayName: profile.displayName,
-    inboxTotal,
+    inboxTotal: inbox.total,
+    inboxVersion: inbox.version,
     timeZone: normalizeTimeZone(profile.timeZone),
     now: Date.now(),
   };
 }
 
 export default function SignedIn() {
-  const { displayName, inboxTotal } = useLoaderData<typeof loader>();
+  const { displayName, inboxTotal, inboxVersion } =
+    useLoaderData<typeof loader>();
   const { pathname } = useLocation();
+  const badgeTotal = useInboxTotalForBadge({
+    total: inboxTotal,
+    version: inboxVersion,
+  });
   return (
     <>
       <a href="#main" className="skip-link">
         {skipLinkTextFor(pathname)}
       </a>
-      <SignedInHeader displayName={displayName} inboxTotal={inboxTotal} />
+      <SignedInHeader displayName={displayName} inboxTotal={badgeTotal} />
       <main id="main" tabIndex={-1}>
         <Outlet />
       </main>

@@ -12,6 +12,7 @@ import type { loader as signedInLoader } from "./signed-in.tsx";
 import { CaptureForm } from "../components/capture-form.tsx";
 import { ConnectionBanners } from "../components/connection-banners.tsx";
 import { InboxEmptyState } from "../components/inbox-empty-state.tsx";
+import { InboxRefreshError } from "../components/inbox-refresh-error.tsx";
 import { InboxPagesNavigation } from "../components/inbox-pages-navigation.tsx";
 import { InboxTaskList } from "../components/inbox-task-list.tsx";
 import { ListFilterNavigation } from "../components/list-filter-navigation.tsx";
@@ -21,10 +22,16 @@ import { completeFromForm } from "../library/complete-tasks.ts";
 import { useConnectionState } from "../library/connection-state.ts";
 import { requestIdContext } from "../library/context.ts";
 import { callDurableObject } from "../library/durable-object-call.ts";
-import { requireOwner } from "../library/middleware/session.ts";
+import {
+  isLiveRefresh,
+  sessionEndedData,
+  unavailableData,
+} from "../library/live-refresh.ts";
+import { ownerOrNull, requireOwner } from "../library/middleware/session.ts";
 import { StatusRegion } from "../library/status-announcement.tsx";
 import { useDelayedFlag } from "../library/use-delayed-flag.ts";
 import { useFocusAfterCompletion } from "../library/use-focus-after-completion.ts";
+import { useInboxRefresh } from "../library/use-inbox-refresh.ts";
 
 const pageSize = 20;
 
@@ -62,23 +69,78 @@ export async function clientAction({ serverAction }: Route.ClientActionArgs) {
   }
 }
 
-export async function loader({ request, context }: Route.LoaderArgs) {
-  const { ownerId, user } = requireOwner(context, request);
-  const cursor = new URL(request.url).searchParams.get("cursor");
+type Owner = ReturnType<typeof requireOwner>;
+
+async function readInbox(
+  { ownerId, user }: Owner,
+  context: Route.LoaderArgs["context"],
+  cursor: string | null,
+) {
   const page = await callDurableObject(
-    () => user.listInbox({ cursor, limit: pageSize }),
+    () => user.inboxPage({ cursor, limit: pageSize }),
     { requestId: context.get(requestIdContext) },
   );
   const onLaterPage = decodeCursor(cursor) !== null;
-  // Everything older was completed meanwhile: don't strand anyone on an empty page.
-  if (onLaterPage && page.items.length === 0) throw redirect("/inbox");
   // A fresh id on every load, so a form without JavaScript always carries one nobody has used.
-  return { ...page, onLaterPage, ownerId, captureId: crypto.randomUUID() };
+  return {
+    ...page,
+    cursor,
+    onLaterPage,
+    ownerId,
+    captureId: crypto.randomUUID(),
+  };
+}
+
+/**
+ * The background read behind a live refresh (documentation/decisions/0036-refresh-the-open-inbox-after-remote-capture.md).
+ * It never redirects and never throws: the page that asked is open, so it gets data it can act on.
+ */
+async function readForLiveRefresh(
+  context: Route.LoaderArgs["context"],
+  cursor: string | null,
+) {
+  const owner = ownerOrNull(context);
+  if (owner === null) return sessionEndedData();
+  try {
+    return await readInbox(owner, context, cursor);
+  } catch (thrown) {
+    return unavailableData(thrown);
+  }
+}
+
+export async function loader({ request, context }: Route.LoaderArgs) {
+  const cursor = new URL(request.url).searchParams.get("cursor");
+  if (isLiveRefresh(request)) return readForLiveRefresh(context, cursor);
+  const read = await readInbox(requireOwner(context, request), context, cursor);
+  // Everything older was completed meanwhile: don't strand anyone on an empty page.
+  if (read.onLaterPage && read.items.length === 0) throw redirect("/inbox");
+  return read;
+}
+
+/**
+ * Like `clientAction`: a background read that can't reach the server is data, not an error that
+ * would replace the Inbox. An ordinary navigation still gets the error.
+ */
+export async function clientLoader({
+  request,
+  serverLoader,
+}: Route.ClientLoaderArgs) {
+  const live = isLiveRefresh(request);
+  try {
+    return await serverLoader();
+  } catch (error) {
+    if (!live) throw error;
+    return { error: "unavailable", retryAfterSeconds: null } as const;
+  }
 }
 
 export default function Inbox() {
-  const { items, nextCursor, total, onLaterPage, ownerId, captureId } =
-    useLoaderData<typeof loader>();
+  const loaded = useLoaderData<typeof loader>();
+  // Only a background read answers with an error, and it goes through a fetcher, never here.
+  if ("error" in loaded) throw new Error("The Inbox loader had no page.");
+  const { ownerId, captureId } = loaded;
+  const { snapshot, failed, retry } = useInboxRefresh(loaded);
+  const { items, nextCursor, total, onLaterPage } = snapshot;
   const shared = useRouteLoaderData<typeof signedInLoader>("routes/signed-in");
   const navigation = useNavigation();
   const busy = useDelayedFlag(navigation.state === "loading", 300);
@@ -108,6 +170,7 @@ export default function Inbox() {
         <ListFilterNavigation current="todo" />
       </div>
       <ConnectionBanners />
+      {failed && <InboxRefreshError onRetry={retry} />}
       <CaptureForm
         captureId={captureId}
         onLaterPage={onLaterPage}

@@ -22,8 +22,12 @@ test("the development routes are 404, with no redirect followed", async ({
     (await request.post("/auth/development/start", post)).status(),
     (await request.post("/development/seed", post)).status(),
     (await request.get("/development/seed", { maxRedirects: 0 })).status(),
+    (await request.post("/development/remote-capture", post)).status(),
+    (
+      await request.get("/development/remote-capture", { maxRedirects: 0 })
+    ).status(),
   ];
-  expect(statuses).toEqual([404, 404, 404, 404, 404]);
+  expect(statuses).toEqual([404, 404, 404, 404, 404, 404, 404]);
 });
 
 test("the sign-in page is the not-found page", async ({ page }) => {
