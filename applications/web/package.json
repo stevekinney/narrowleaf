@@ -9,11 +9,15 @@
     "typecheck": "pnpm run generate-types && tsc -p ."
   },
   "dependencies": {
+    "agents": "catalog:",
+    "@cloudflare/workers-oauth-provider": "catalog:",
     "@fontsource-variable/source-serif-4": "catalog:",
     "@fontsource-variable/space-grotesk": "catalog:",
     "@narrowleaf/components": "workspace:*",
     "@narrowleaf/domain": "workspace:*",
     "@narrowleaf/storage": "workspace:*",
+    "@modelcontextprotocol/client": "catalog:",
+    "@modelcontextprotocol/server": "catalog:",
     "@simplewebauthn/browser": "catalog:",
     "@simplewebauthn/server": "catalog:",
     "isbot": "catalog:",
@@ -21,7 +25,8 @@
     "react": "catalog:",
     "react-dom": "catalog:",
     "react-router": "catalog:",
-    "tw-animate-css": "catalog:"
+    "tw-animate-css": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "catalog:",

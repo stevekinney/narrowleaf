@@ -13,8 +13,10 @@
     "./cursor": "./source/cursor.ts",
     "./format-task-time": "./source/format-task-time.ts",
     "./group-by-day": "./source/group-by-day.ts",
+    "./format-approval-time": "./source/format-approval-time.ts",
     "./format-passkey-date": "./source/format-passkey-date.ts",
-    "./is-uuid": "./source/is-uuid.ts"
+    "./is-uuid": "./source/is-uuid.ts",
+    "./mcp-scopes": "./source/mcp-scopes.ts"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "catalog:",

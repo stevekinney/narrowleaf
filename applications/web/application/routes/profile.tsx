@@ -1,3 +1,4 @@
+import { isUuid } from "@narrowleaf/domain/is-uuid";
 import Check from "lucide-react/icons/check";
 import { useEffect, useState } from "react";
 import {
@@ -10,13 +11,19 @@ import {
 } from "react-router";
 import type { Route } from "./+types/profile";
 import type { loader as signedInLoader } from "./signed-in.tsx";
+import { ConnectedApplicationsSection } from "../components/connected-applications-section.tsx";
 import { PasskeysSection } from "../components/passkeys-section.tsx";
 import { ProfileNameForm } from "../components/profile-name-form.tsx";
 import { useSettledSubmission } from "../components/use-settled-submission.ts";
 import { directoryStub } from "../library/authentication/sign-in.ts";
-import { cloudflareContext, requestIdContext } from "../library/context.ts";
+import {
+  cloudflareContext,
+  oauthContext,
+  requestIdContext,
+} from "../library/context.ts";
 import { displayNameErrorMessage } from "../library/display-name-errors.ts";
 import { callDurableObject } from "../library/durable-object-call.ts";
+import { disconnectGrant } from "../library/mcp/disconnect.ts";
 import { requireOwner } from "../library/middleware/session.ts";
 import { validationFailed } from "../library/responses.ts";
 
@@ -47,6 +54,9 @@ function statusFor(
         success: false,
       };
     }
+    case "application-disconnected": {
+      return { code, text: "Disconnected", success: true };
+    }
     default: {
       return null;
     }
@@ -59,12 +69,39 @@ export function meta() {
 
 export async function loader({ request, context }: Route.LoaderArgs) {
   const { user } = requireOwner(context, request);
-  const passkeys = await callDurableObject(() => user.listPasskeys(), {
-    requestId: context.get(requestIdContext),
-  });
+  const options = { requestId: context.get(requestIdContext) };
+  const [passkeys, connectedApplications] = await Promise.all([
+    callDurableObject(() => user.listPasskeys(), options),
+    callDurableObject(() => user.listMcpGrants(), options),
+  ]);
   const parameters = new URL(request.url).searchParams;
   const status = statusFor(parameters.get("status"), parameters.get("removed"));
-  return { passkeys, status };
+  return { passkeys, connectedApplications, status };
+}
+
+/**
+ * Disconnects the approval whose opaque id was posted, in this person's own store only. An id that
+ * isn't theirs is a 404 and changes nothing.
+ */
+async function disconnectApplication(
+  owner: Owner,
+  form: FormData,
+  context: Context,
+) {
+  const grantId = form.get("grantId");
+  if (typeof grantId !== "string" || !isUuid(grantId)) {
+    return data({ error: "invalid" }, { status: 422 });
+  }
+  const outcome = await disconnectGrant({
+    user: owner.user,
+    ownerId: owner.ownerId,
+    grantId,
+    oauth: context.get(oauthContext),
+    requestId: context.get(requestIdContext),
+  });
+  if (outcome === "unknown")
+    return data({ error: "not-found" }, { status: 404 });
+  return redirect("/profile?status=application-disconnected", 303);
 }
 
 async function rename(owner: Owner, form: FormData, context: Context) {
@@ -125,6 +162,9 @@ export async function action({ request, context }: Route.ActionArgs) {
     case "remove-passkey": {
       return await removePasskey(owner, form, context);
     }
+    case "disconnect-application": {
+      return await disconnectApplication(owner, form, context);
+    }
     default: {
       return data({ error: "invalid" }, { status: 422 });
     }
@@ -166,6 +206,19 @@ function unavailableIntentOf(
 ): string | null {
   if (actionData === undefined || !("intent" in actionData)) return null;
   return actionData.intent;
+}
+
+/** The disconnect didn't happen: the store was unreachable, or the id was not one of this person's. */
+function disconnectFailedOf(
+  actionData: ReturnType<typeof useActionData<typeof clientAction>>,
+  unavailableIntent: string | null,
+): boolean {
+  if (unavailableIntent === "disconnect-application") return true;
+  return (
+    actionData !== undefined &&
+    "error" in actionData &&
+    actionData.error === "not-found"
+  );
 }
 
 function intentOf(formData: FormData | undefined): string | null {
@@ -226,7 +279,8 @@ export async function clientAction({
 }
 
 export default function Profile() {
-  const { passkeys, status } = useLoaderData<typeof loader>();
+  const { passkeys, connectedApplications, status } =
+    useLoaderData<typeof loader>();
   const actionData = useActionData<typeof clientAction>();
   const shared = useRouteLoaderData<typeof signedInLoader>("routes/signed-in");
   const navigation = useNavigation();
@@ -236,6 +290,7 @@ export default function Profile() {
   // A 4xx action doesn't rerun the loader, so the last redirect's status would linger under the new answer.
   const shownStatus = actionData === undefined ? status : null;
   const unavailableIntent = unavailableIntentOf(actionData);
+  const disconnectFailed = disconnectFailedOf(actionData, unavailableIntent);
   const settled = useSettledSubmission({
     status: status?.code ?? null,
     nameError: nameFailure !== null || unavailableIntent === "rename",
@@ -275,6 +330,14 @@ export default function Profile() {
         onAdded={() => {
           setAdded(true);
         }}
+      />
+      <ConnectedApplicationsSection
+        grants={connectedApplications}
+        timeZone={shared.timeZone}
+        hydrated={hydrated}
+        submittingIntent={submittingIntent}
+        settled={settled}
+        failed={disconnectFailed}
       />
     </div>
   );

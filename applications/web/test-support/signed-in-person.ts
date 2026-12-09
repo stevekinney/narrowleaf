@@ -71,16 +71,20 @@ async function addSeededPasskeys(
 }
 
 /**
- * Signs a new person in and returns their id and a `Cookie` header value for `http://example.com/`.
+ * Signs a new person in and returns their id and a `Cookie` header value for `http://example.com/`,
+ * or for `origin` (the MCP tests use `https://example.com`, whose cookie has a different name).
  * `passkeys` adds that many passkeys, oldest first, and `passkeyIds` lists their credential ids.
  */
 export async function createSignedInPerson(
-  options: { displayName?: string; passkeys?: number } = {},
+  options: { displayName?: string; passkeys?: number; origin?: string } = {},
 ): Promise<{ ownerId: string; cookie: string; passkeyIds: string[] }> {
   const result = await completeSignIn(
     developmentIdentity(options.displayName),
     testContext(),
-    { request: new Request("http://example.com/"), returnPath: null },
+    {
+      request: new Request(`${options.origin ?? "http://example.com"}/`),
+      returnPath: null,
+    },
   );
   if ("error" in result) throw new Error(result.error);
   const cookie = result.setCookie.split(";")[0];

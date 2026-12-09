@@ -6,6 +6,7 @@
     "typecheck": "tsc -p ."
   },
   "exports": {
+    "./alert-dialog": "./source/ui/alert-dialog.tsx",
     "./brand-mark": "./source/brand-mark.tsx",
     "./button": "./source/ui/button.tsx",
     "./class-names": "./source/library/class-names.ts",

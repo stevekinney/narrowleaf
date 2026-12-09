@@ -11,6 +11,14 @@
       { "name": "DIRECTORY", "class_name": "Directory" },
     ],
   },
+  // OAUTH_KV holds the OAuth provider's grants, tokens and registered clients. It has no `id`, so
+  // local runs use a local namespace and `wrangler deploy` provisions one per Worker on first
+  // deploy. To pin an existing namespace, add its `id`. See documentation/mcp-deployment.md.
+  // Bindings and vars are not inherited by an environment, so each one repeats them.
+  "kv_namespaces": [{ "binding": "OAUTH_KV" }],
+  // MCP_RESOURCE_URL is the canonical https URL of the MCP endpoint. Empty turns MCP off, except on
+  // localhost, where the request's own origin is used.
+  "vars": { "MCP_RESOURCE_URL": "" },
   "ratelimits": [
     {
       "name": "SIGN_IN_RATE_LIMITER",
@@ -32,6 +40,10 @@
           { "name": "DIRECTORY", "class_name": "Directory" },
         ],
       },
+      // Provisioned on first deploy; set MCP_RESOURCE_URL to the production `/mcp` URL before
+      // turning MCP on there (documentation/mcp-deployment.md).
+      "kv_namespaces": [{ "binding": "OAUTH_KV" }],
+      "vars": { "MCP_RESOURCE_URL": "" },
       "ratelimits": [
         {
           "name": "SIGN_IN_RATE_LIMITER",
@@ -57,6 +69,9 @@
           { "name": "DIRECTORY", "class_name": "Directory" },
         ],
       },
+      // A namespace of its own, never production's.
+      "kv_namespaces": [{ "binding": "OAUTH_KV" }],
+      "vars": { "MCP_RESOURCE_URL": "" },
       "ratelimits": [
         {
           "name": "SIGN_IN_RATE_LIMITER",
@@ -75,6 +90,8 @@
           { "name": "DIRECTORY", "class_name": "Directory" },
         ],
       },
+      "kv_namespaces": [{ "binding": "OAUTH_KV" }],
+      "vars": { "MCP_RESOURCE_URL": "" },
       "ratelimits": [
         {
           "name": "SIGN_IN_RATE_LIMITER",
