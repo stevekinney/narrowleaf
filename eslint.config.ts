@@ -68,6 +68,8 @@ const thirdPartyNames = {
   params: true,
   // WebAuthn's `PublicKeyCredentialCreationOptions.pubKeyCredParams`
   pubKeyCredParams: true,
+  // Node's `child_process` spawn option `env`
+  env: true,
 };
 
 const nameReplacements = Object.fromEntries(
@@ -232,7 +234,8 @@ export default defineConfig(
             ...thirdPartyNames,
             testDir: true,
             outputDir: true,
-            env: true,
+            // Playwright's `launchOptions.args`
+            args: true,
             configPath: true,
           },
         },

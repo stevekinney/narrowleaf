@@ -29,6 +29,7 @@ import {
   type VirtualAuthenticator,
 } from "./support/profile.ts";
 import { signInAs } from "./support/sign-in.ts";
+import { isSessionCookie } from "./support/session-cookie.ts";
 
 type ProjectUse = TestInfo["project"]["use"];
 type Person = { name: string; context: BrowserContext; page: Page };
@@ -105,8 +106,8 @@ async function captureThenReload(page: Page, title: string): Promise<string> {
 }
 
 async function sessionCookieOf(context: BrowserContext): Promise<Cookie> {
-  const cookie = (await context.cookies()).find(
-    (candidate) => candidate.name === "session",
+  const cookie = (await context.cookies()).find((candidate) =>
+    isSessionCookie(candidate),
   );
   if (cookie === undefined) throw new Error("There is no session cookie.");
   return cookie;
@@ -207,7 +208,7 @@ async function expectSessionEnded(sam: Person) {
   expect(url.search).toContain("notice=session-ended");
   await expect(page.getByText(meetup)).toHaveCount(0);
   expect(
-    (await context.cookies()).find((cookie) => cookie.name === "session"),
+    (await context.cookies()).find((cookie) => isSessionCookie(cookie)),
   ).toBeUndefined();
   await expectNoSeriousViolations(page);
 }

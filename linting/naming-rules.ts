@@ -74,6 +74,8 @@ export const exemptPaths: ReadonlySet<string> = new Set([
   "AGENTS.md",
   "CLAUDE.md",
   "tmp",
+  // Worktrunk reads its project hooks from `.config/wt.toml`.
+  ".config",
 ]);
 
 /** File names a tool requires, wherever they appear. */

@@ -1,11 +1,27 @@
 import { defineConfig, devices } from "@playwright/test";
-import { derivePorts } from "./scripts/ports.ts";
+import { loadEndpoints, serve } from "./scripts/worktree-dev/endpoints.ts";
 import { endToEndStateDirectory } from "./tests/support/end-to-end-state.ts";
-import { guardedOrigin } from "./tests/support/production-build.ts";
 
-const ports = derivePorts();
-const port = ports.endToEnd;
-const baseURL = `http://localhost:${String(port)}`;
+// Branch-named HTTPS addresses behind Portless, or loopback ports in CI and with PORTLESS=0
+// (documentation/decisions/0041-name-local-addresses-from-the-branch.md).
+const endpoints = loadEndpoints();
+if (endpoints.note !== null) console.warn(endpoints.note);
+const named = endpoints.mode === "named";
+const baseURL = endpoints.endToEnd.origin;
+// Portless registers a loopback upstream, so the servers bind it explicitly.
+const bindFlag = named ? " --host 127.0.0.1" : "";
+// Portless's certificate authority isn't in the browser's trust store until `portless trust` runs.
+// Portless cleans up its child processes only when it is asked to stop. Playwright's default is to
+// kill the wrapper outright, which strands the dev server and keeps the run from ending.
+const gracefulShutdown = named
+  ? { signal: "SIGTERM" as const, timeout: 10_000 }
+  : undefined;
+const trustOptions = named
+  ? {
+      ignoreHTTPSErrors: true,
+      launchOptions: { args: ["--ignore-certificate-errors"] },
+    }
+  : {};
 const stateDirectory = endToEndStateDirectory();
 const writeVariables = (variant: "guarded" | "unguarded") =>
   `node tests/support/write-production-build-variables.ts ${variant}`;
@@ -16,7 +32,7 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: 0,
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
-  use: { baseURL },
+  use: { baseURL, ...trustOptions },
   projects: [
     {
       name: "desktop",
@@ -39,33 +55,41 @@ export default defineConfig({
     {
       name: "production-build",
       testMatch: "**/*.production-build.spec.ts",
-      use: { baseURL: guardedOrigin },
+      use: { baseURL: endpoints.preview.origin },
     },
   ],
   globalSetup: "./tests/support/global-setup.ts",
   globalTeardown: "./tests/support/global-teardown.ts",
   webServer: [
     {
-      command: `pnpm --filter @narrowleaf/web exec vite dev --port ${String(port)} --strictPort`,
+      command: serve(
+        endpoints.endToEnd,
+        `pnpm --filter @narrowleaf/web exec vite dev --port ${String(endpoints.endToEnd.port)} --strictPort${bindFlag}`,
+      ),
       // `/` redirects to a 404 page until sign-in exists; the root route's data URL answers 202.
       url: `${baseURL}/_.data`,
+      ignoreHTTPSErrors: named,
       env: {
         CLOUDFLARE_ENV: "end-to-end",
         NARROWLEAF_STATE_DIRECTORY: endToEndStateDirectory(),
       },
       reuseExistingServer: false,
+      ...(gracefulShutdown === undefined ? {} : { gracefulShutdown }),
       timeout: 120_000,
     },
     {
-      command: `pnpm run build && ${writeVariables("guarded")} && CLOUDFLARE_ENV=end-to-end NARROWLEAF_STATE_DIRECTORY="${stateDirectory}/preview-guarded" pnpm --filter @narrowleaf/web exec vite preview --port ${String(ports.preview)} --strictPort --bypass-lock`,
-      port: ports.preview,
+      command: `pnpm run build && ${writeVariables("guarded")} && CLOUDFLARE_ENV=end-to-end NARROWLEAF_STATE_DIRECTORY="${stateDirectory}/preview-guarded" ${serve(endpoints.preview, `pnpm --filter @narrowleaf/web exec vite preview --port ${String(endpoints.preview.port)} --strictPort --bypass-lock${bindFlag}`)}`,
+      // A port check, not a URL check: the guarded build answers 503 everywhere, on purpose.
+      port: endpoints.preview.port,
       reuseExistingServer: false,
+      ...(gracefulShutdown === undefined ? {} : { gracefulShutdown }),
       timeout: 180_000,
     },
     {
-      command: `${writeVariables("unguarded")} && CLOUDFLARE_ENV=end-to-end NARROWLEAF_STATE_DIRECTORY="${stateDirectory}/preview-unguarded" pnpm --filter @narrowleaf/web exec vite preview --port ${String(ports.previewUnguarded)} --strictPort --bypass-lock`,
-      port: ports.previewUnguarded,
+      command: `${writeVariables("unguarded")} && CLOUDFLARE_ENV=end-to-end NARROWLEAF_STATE_DIRECTORY="${stateDirectory}/preview-unguarded" ${serve(endpoints.previewUnguarded, `pnpm --filter @narrowleaf/web exec vite preview --port ${String(endpoints.previewUnguarded.port)} --strictPort --bypass-lock${bindFlag}`)}`,
+      port: endpoints.previewUnguarded.port,
       reuseExistingServer: false,
+      ...(gracefulShutdown === undefined ? {} : { gracefulShutdown }),
       timeout: 180_000,
     },
   ],

@@ -41,6 +41,7 @@ A pnpm workspace ([0023](documentation/decisions/0023-pnpm-workspace.md)):
 - **Pins that are too new.** When `pnpm install` refuses a pinned version because of its release age, add that exact `name@version` to `minimumReleaseAgeExclude` in `pnpm-workspace.yaml` and say so in the pull request.
 - **TypeScript stays on 6.0** until typescript-eslint supports 7.
 - **Other worktrees share this machine.** In a throwaway copy or an extra worktree, install with `LEFTHOOK=0 pnpm install`, because `lefthook install` rewrites the shared `.git/hooks/pre-commit`. Never `pkill -f vite` or `pkill -f "react-router dev"`: stop only the processes you started.
+- **Named local addresses.** Each checkout's dev server runs behind `https://<branch-slug>.narrowleaf.localhost` through Portless, and Playwright's servers use `e2e.`, `preview.` and `preview-unguarded.` names under the same slug. Start, stop and inspect with `node scripts/worktree-dev.ts start|stop|status|logs|probe`. `stop` never touches another checkout's task and always frees the port; use it, not `kill`, `pkill` or Pueue directly ([0041](documentation/decisions/0041-name-local-addresses-from-the-branch.md)).
 - **Builds and tests:** Vite, Vitest inside workerd, and Playwright ([0009](documentation/decisions/0009-test-stack.md)).
 
 ## Rules the code keeps
@@ -54,7 +55,7 @@ The records are the source; this is the short version.
 - **Sign-in providers** are one module each, with `start` and `finish` ending in a `VerifiedIdentity` ([0005](documentation/decisions/0005-passkeys-behind-a-provider-seam.md)).
 - **Lists and writes follow the task-list and error contracts:** keyset paging with an opaque cursor, client-generated ids so a retry never duplicates, titles capped at 500 graphemes, and one set of status codes with a request id on every error ([0015](documentation/decisions/0015-task-list-contract.md), [0016](documentation/decisions/0016-error-contract-and-request-ids.md)).
 - **Every write bumps the person's change version** in the same transaction, so pages can notice changes from elsewhere and sync can build on it later ([0018](documentation/decisions/0018-change-versions-before-sync.md)). Dates and day groups render in the person's saved time zone ([0019](documentation/decisions/0019-each-person-has-a-time-zone.md)).
-- **The development user changes who you are, never what you can touch** ([0007](documentation/decisions/0007-development-user.md)). Local data and ports belong to the worktree ([0008](documentation/decisions/0008-per-worktree-local-state.md)). Production builds leave out the development user and `/development/seed`, so until passkey sign-up ships, trying the application means running it locally.
+- **The development user changes who you are, never what you can touch** ([0042](documentation/decisions/0042-adopt-the-development-user-on-named-local-hosts.md)). Local data and ports belong to the worktree ([0008](documentation/decisions/0008-per-worktree-local-state.md)). Production builds leave out the development user and `/development/seed`, so until passkey sign-up ships, trying the application means running it locally.
 
 ## Naming and readability
 

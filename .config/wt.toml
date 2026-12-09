@@ -1,0 +1,10 @@
+# Worktrunk project hooks. Approve them once with `wt hook approvals add`.
+# See documentation/decisions/0041-name-local-addresses-from-the-branch.md.
+
+# Blocking: the checkout is usable when `wt switch --create` returns.
+[pre-start]
+bootstrap = "node scripts/worktree-bootstrap.ts"
+
+# Stop this checkout's dev server and free its route before the folder goes away.
+[pre-remove]
+stop-dev-server = "node scripts/worktree-dev.ts stop"

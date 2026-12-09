@@ -6,6 +6,7 @@ import {
   createAccount,
   openCreateAccount,
 } from "./support/passkey.ts";
+import { isSessionCookie } from "./support/session-cookie.ts";
 
 const footnote = "You'll go back to the page you were on after you sign in.";
 const anyNotice = '[role="status"], [role="alert"]';
@@ -81,7 +82,7 @@ function pathOf(page: Page): string {
 
 async function sessionUserId(page: Page): Promise<string> {
   const cookies = await page.context().cookies();
-  const session = cookies.find((cookie) => cookie.name === "session");
+  const session = cookies.find((cookie) => isSessionCookie(cookie));
   const userId = session?.value.split(".")[0];
   if (userId === undefined) throw new Error("no session cookie");
   return userId;
@@ -104,7 +105,7 @@ test("signs out and back in with the passkey, ending at the Inbox", async ({
   await signInButton(page).click();
   await page.waitForURL((url) => url.pathname === "/inbox");
   const cookies = await page.context().cookies();
-  expect(cookies.some((cookie) => cookie.name === "session")).toBe(true);
+  expect(cookies.some((cookie) => isSessionCookie(cookie))).toBe(true);
   await expectNoSeriousViolations(page);
 });
 
