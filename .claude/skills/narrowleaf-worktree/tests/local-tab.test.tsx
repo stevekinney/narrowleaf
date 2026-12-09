@@ -231,6 +231,27 @@ test("Logs reads the task log and shows it", async ($, on) => {
   await ui.unmount();
 });
 
+test("a secret is redacted before long log output is cut, so no tail can keep its value", async ($, on) => {
+  const secret = "0123456789abcdef0123456789abcdef";
+  scriptHost(on, (argv) => {
+    const line = argv.join(" ");
+    if (line === statusCommand)
+      return { stdout: statusJson({ state: "failed", taskId: 4 }) };
+    if (line === "node scripts/worktree-dev.ts logs")
+      return { stdout: `SESSION_SECRET=${secret}\n${"x".repeat(3963)}\nend` };
+    return undefined;
+  });
+  const ui = await $.ui.mount({ ...PANE, surface: "terminal" });
+  await ui.press({ key: "refresh" });
+  await ui.press({ key: "local:logs" });
+
+  expect(await ui.find({ type: "Text", text: /xxxxxxxx/ })).toBeDefined();
+  expect(
+    await ui.find({ type: "Text", text: new RegExp(secret) }),
+  ).toBeUndefined();
+  await ui.unmount();
+});
+
 test("a stale pane never asks the CLI for what it would refuse", async ($, on) => {
   let state: Record<string, unknown> = { state: "stopped" };
   const { calls } = scriptHost(on, (argv) => {

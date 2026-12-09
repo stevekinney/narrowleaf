@@ -110,12 +110,19 @@ export async function runLocalAction(
       action,
       at,
       isOk: result.exitCode === 0,
-      output: redact(
-        boundOutput(printed.trim() === "" ? result.stdout : printed),
+      // Redact the whole output first: cutting it to its tail could drop a secret's label and keep
+      // its value, which nothing could recognize afterwards.
+      output: boundOutput(
+        redact(printed.trim() === "" ? result.stdout : printed),
       ),
     };
   } catch (error) {
-    return { action, at, isOk: false, output: redact(messageOf(error)) };
+    return {
+      action,
+      at,
+      isOk: false,
+      output: boundOutput(redact(messageOf(error))),
+    };
   }
 }
 
