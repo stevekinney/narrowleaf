@@ -2,6 +2,7 @@
 // (documentation/decisions/0041-name-local-addresses-from-the-branch.md).
 import { portlessNameFor, type CheckoutIdentity } from "./checkout.ts";
 import {
+  certificateAuthorityPath,
   listRoutes,
   portlessBinary,
   runCommand,
@@ -23,8 +24,13 @@ import {
   type CheckoutStatus,
   type Dependencies,
 } from "./status.ts";
-import { portIsFree, sweepStrays, terminateProcess } from "./processes.ts";
-import { findOwnedRoute } from "./readiness.ts";
+import {
+  listenersOnPort,
+  portIsFree,
+  sweepStrays,
+  terminateProcess,
+} from "./processes.ts";
+import { findOwnedRoute, probeSignIn, readAuthority } from "./readiness.ts";
 
 export type Outcome = { exitCode: 0 | 1; message: string };
 
@@ -109,14 +115,18 @@ export async function probeOperation(
   if (ownership.state !== "owned") {
     return { exitCode: 1, message: ownership.reason };
   }
-  const status = await observeCheckout(identity, dependencies);
-  const passed = status.state === "ready" || status.state === "external";
-  return passed
+  // The route's owner is verified; whether the page answers is its own question.
+  const result = await probeSignIn(
+    ownership.route.url,
+    readAuthority(certificateAuthorityPath(dependencies.run)),
+    dependencies.fetcher,
+  );
+  return result.ok
     ? {
         exitCode: 0,
         message: `${ownership.route.url} answers the sign-in page.`,
       }
-    : { exitCode: 1, message: describeStatus(status) };
+    : { exitCode: 1, message: result.reason };
 }
 
 export async function waitForSettled(
@@ -148,6 +158,32 @@ function existingTaskOutcome(status: CheckoutStatus): Outcome | null {
   return null;
 }
 
+/**
+ * A failed status can mean a finished task or a live one that never became ready. Only a finished
+ * task is cleared here; a live one has to be stopped first, because Pueue won't remove it.
+ */
+function replaceFinishedTask(
+  status: CheckoutStatus,
+  dependencies: Dependencies,
+): Outcome | null {
+  if (status.state !== "failed" || status.taskId === undefined) return null;
+  const task = queryTasks(dependencies.run)?.find(
+    (entry) => entry.id === status.taskId,
+  );
+  if (task !== undefined && task.kind !== "done") {
+    return {
+      exitCode: 1,
+      message: `Task ${String(task.id)} is still running but isn't ready (${status.reason ?? "no reason given"}). Run stop, then start.`,
+    };
+  }
+  return removeTask(status.taskId, dependencies.run)
+    ? null
+    : {
+        exitCode: 1,
+        message: `Pueue wouldn't clear task ${String(status.taskId)}.`,
+      };
+}
+
 /** Starts the dev task, or returns the one this checkout already has. */
 export async function startOperation(
   identity: CheckoutIdentity,
@@ -157,9 +193,8 @@ export async function startOperation(
   const status = await observeCheckout(identity, dependencies);
   const existing = existingTaskOutcome(status);
   if (existing !== null) return existing;
-  if (status.state === "failed" && status.taskId !== undefined) {
-    removeTask(status.taskId, dependencies.run);
-  }
+  const replaced = replaceFinishedTask(status, dependencies);
+  if (replaced !== null) return replaced;
   const id = addTask(identity, dependencies.run);
   if (id === null) {
     return { exitCode: 1, message: "Pueue wouldn't add the task." };
@@ -267,7 +302,7 @@ export async function stopOperation(
   dependencies: Dependencies = defaultDependencies,
 ): Promise<Outcome> {
   const status = await observeCheckout(identity, dependencies);
-  // With Pueue not running there is no task to stop, but a leftover server can still be swept.
+  // With Pueue not running there is no task, so only the route and the port are checked.
   const pueueDown = queryTasks(dependencies.run) === null;
   if (status.state === "unavailable" && !pueueDown) {
     return { exitCode: 1, message: `Not stopping: ${describeStatus(status)}` };
@@ -279,15 +314,37 @@ export async function stopOperation(
     };
   }
   const { taskId } = status;
-  if (taskId !== undefined) {
-    killTask(taskId, dependencies.run);
-    await waitUntilFinished(taskId, dependencies);
-    removeTask(taskId, dependencies.run);
-  }
+  if (taskId === undefined) return nothingToStop(identity, dependencies);
+  killTask(taskId, dependencies.run);
+  await waitUntilFinished(taskId, dependencies);
+  removeTask(taskId, dependencies.run);
   const problem = await clearLeftovers(identity, dependencies);
-  const subject =
-    taskId === undefined ? "Nothing to stop" : `Stopped task ${String(taskId)}`;
+  const subject = `Stopped task ${String(taskId)}`;
   return problem === null
     ? { exitCode: 0, message: `${subject}.` }
     : { exitCode: 1, message: `${subject}, but ${problem}.` };
+}
+
+/**
+ * With no verified task there is nothing to signal. It succeeds when the route and the port are
+ * free, so a removal isn't blocked, and otherwise names what holds them without touching it.
+ */
+function nothingToStop(
+  identity: CheckoutIdentity,
+  dependencies: Dependencies,
+): Outcome {
+  const routes = listRoutes(dependencies.run);
+  const routeHeld =
+    !routes.ok ||
+    routes.routes.some((route) => route.port === identity.ports.dev);
+  const holders = listenersOnPort(identity.ports.dev, dependencies.run);
+  if (!routeHeld && holders.length === 0) {
+    return { exitCode: 0, message: "Nothing to stop." };
+  }
+  const who =
+    holders.length === 0 ? "a route" : `process ${holders.join(", ")}`;
+  return {
+    exitCode: 1,
+    message: `No Pueue task of this checkout's is running, but ${who} holds port ${String(identity.ports.dev)}. Stop it yourself.`,
+  };
 }

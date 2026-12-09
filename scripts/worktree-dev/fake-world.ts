@@ -12,7 +12,13 @@ export const other = {
 };
 export const mine = { path: identity.path, label: identity.taskLabel };
 
-export type Stray = { pid: number; group: number; cwd: string };
+export type Stray = {
+  pid: number;
+  group: number;
+  cwd: string;
+  /** False for a member of the process group that holds no port. */
+  listens?: boolean;
+};
 
 export type FakeTask = {
   id: number;
@@ -130,7 +136,9 @@ function pueue(state: State, commandArguments: string[]): RunResult {
 
 function lsof(state: State, commandArguments: string[]): RunResult {
   if (commandArguments.some((a) => a.startsWith("-iTCP"))) {
-    const listening = state.strays.map((stray) => `p${String(stray.pid)}`);
+    const listening = state.strays
+      .filter((stray) => stray.listens !== false)
+      .map((stray) => `p${String(stray.pid)}`);
     return {
       status: listening.length === 0 ? 1 : 0,
       stdout: listening.join("\n"),

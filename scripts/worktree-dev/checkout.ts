@@ -88,7 +88,8 @@ export function checkoutIdentity(
 ): CheckoutIdentity {
   const root =
     options.path ?? resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-  const canonical = realpathSync(root);
+  // `.native` returns the on-disk case, so a path typed in another case gives the same identity.
+  const canonical = realpathSync.native(root);
   const branch =
     options.branch === undefined ? readBranch(canonical) : options.branch;
   const slug = branchSlug(branch ?? basename(canonical));

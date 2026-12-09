@@ -152,7 +152,10 @@ function idleStatus(
     };
   }
   if (observations.ownership.state === "owned") {
-    return { ...base, state: "external" };
+    const { probe } = observations;
+    return probe !== null && !probe.ok
+      ? { ...base, state: "external", reason: probe.reason }
+      : { ...base, state: "external" };
   }
   return { ...base, state: "stopped" };
 }

@@ -125,3 +125,19 @@ describe("taskLabelFor", () => {
     expect(taskLabelFor("/some/path")).toMatch(/^narrowleaf-[0-9a-f]{8}$/);
   });
 });
+
+describe("checkoutIdentity on a case-insensitive disk", () => {
+  it.skipIf(process.platform !== "darwin")(
+    "gives a path typed in another case the same identity",
+    () => {
+      const here = checkoutIdentity({ branch: "topic" });
+      const shouted = checkoutIdentity({
+        path: here.path.toUpperCase(),
+        branch: "topic",
+      });
+      expect(shouted.path).toBe(here.path);
+      expect(shouted.ports).toEqual(here.ports);
+      expect(shouted.taskLabel).toBe(here.taskLabel);
+    },
+  );
+});

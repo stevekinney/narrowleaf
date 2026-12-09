@@ -143,6 +143,25 @@ describe("startOperation", () => {
     expect(outcome.message).toContain("external");
   });
 
+  it("won't add a second task next to one that is running but never became ready", async () => {
+    const stale = {
+      ...task(4, mine),
+      status: {
+        Running: { start: new Date(Date.now() - 600_000).toISOString() },
+      },
+    };
+    const world = fakeWorld({ tasks: [stale] });
+    const outcome = await startOperation(identity, {
+      wait: false,
+      dependencies: world.dependencies,
+    });
+    expect(outcome.exitCode).toBe(1);
+    expect(outcome.message).toContain("Run stop, then start");
+    const verbs = world.commands.map(([, verb]) => verb);
+    expect(verbs).not.toContain("add");
+    expect(verbs).not.toContain("remove");
+  });
+
   it("replaces a finished task", async () => {
     const finished = {
       ...task(4, mine),
@@ -220,22 +239,32 @@ describe("stopOperation", () => {
   });
 });
 
-describe("stopOperation without Pueue", () => {
-  it("succeeds when nothing holds the port, so a removal isn't blocked", async () => {
+describe("stopOperation without Pueue or a task", () => {
+  it("succeeds when nothing holds the route or the port, so a removal isn't blocked", async () => {
     const world = fakeWorld({ pueueDown: true });
     const outcome = await stopOperation(identity, world.dependencies);
     expect(outcome.exitCode).toBe(0);
     expect(killed(world)).toEqual([]);
   });
 
-  it("still sweeps a leftover server of this checkout", async () => {
+  it("refuses, and signals nothing, when a process holds the port and Pueue is down", async () => {
     const world = fakeWorld({
       pueueDown: true,
       strays: [{ pid: 31, group: 900, cwd: identity.path }],
     });
     const outcome = await stopOperation(identity, world.dependencies);
-    expect(outcome.exitCode).toBe(0);
-    expect(world.signalled).toEqual(["SIGTERM:31"]);
+    expect(outcome.exitCode).toBe(1);
+    expect(outcome.message).toContain("process 31");
+    expect(world.signalled).toEqual([]);
+  });
+
+  it("refuses, and signals nothing, for a server this checkout runs outside Pueue", async () => {
+    const world = fakeWorld({
+      strays: [{ pid: 31, group: 900, cwd: identity.path }],
+    });
+    const outcome = await stopOperation(identity, world.dependencies);
+    expect(outcome.exitCode).toBe(1);
+    expect(world.signalled).toEqual([]);
   });
 
   it("refuses when another checkout holds the route", async () => {
@@ -243,25 +272,31 @@ describe("stopOperation without Pueue", () => {
       pueueDown: true,
       routes: [routeFor(identity.ports.dev, other.path, 11)],
     });
-    let clock = Date.now();
-    const dependencies = { ...world.dependencies, now: () => (clock += 6000) };
-    expect((await stopOperation(identity, dependencies)).exitCode).toBe(1);
+    expect((await stopOperation(identity, world.dependencies)).exitCode).toBe(
+      1,
+    );
   });
 });
 
-describe("stopOperation leftovers", () => {
-  const leftover = (pid: number, cwd: string): Stray => ({
+describe("stopOperation leftovers of a stopped task", () => {
+  const listener = (pid: number, cwd: string): Stray => ({
     pid,
     group: 900,
     cwd,
   });
+  const member = (pid: number, cwd: string): Stray => ({
+    pid,
+    group: 900,
+    cwd,
+    listens: false,
+  });
 
-  it("ends processes the task left holding the port", async () => {
+  it("ends the listener and the group members that are inside the checkout", async () => {
     const world = fakeWorld({
       tasks: [task(5, mine)],
       strays: [
-        leftover(31, identity.path),
-        leftover(32, `${identity.path}/applications/web`),
+        listener(31, identity.path),
+        member(32, `${identity.path}/applications/web`),
       ],
     });
     const outcome = await stopOperation(identity, world.dependencies);
@@ -269,15 +304,32 @@ describe("stopOperation leftovers", () => {
     expect(world.signalled).toEqual(["SIGTERM:31", "SIGTERM:32"]);
   });
 
-  it("cleans up after an earlier stop even when no task remains", async () => {
-    const world = fakeWorld({ strays: [leftover(31, identity.path)] });
-    const outcome = await stopOperation(identity, world.dependencies);
-    expect(outcome.exitCode).toBe(0);
+  it("spares a group member that runs somewhere else", async () => {
+    const world = fakeWorld({
+      tasks: [task(5, mine)],
+      strays: [listener(31, identity.path), member(32, other.path)],
+    });
+    await stopOperation(identity, world.dependencies);
     expect(world.signalled).toEqual(["SIGTERM:31"]);
   });
 
-  it("leaves a process from another checkout alone and says the port is held", async () => {
-    const world = fakeWorld({ strays: [leftover(41, other.path)] });
+  it("spares a folder that only shares this checkout's name as a prefix", async () => {
+    const world = fakeWorld({
+      tasks: [task(5, mine)],
+      strays: [
+        listener(31, identity.path),
+        member(32, `${identity.path}-sibling`),
+      ],
+    });
+    await stopOperation(identity, world.dependencies);
+    expect(world.signalled).toEqual(["SIGTERM:31"]);
+  });
+
+  it("leaves a listener from another checkout alone and says the port is held", async () => {
+    const world = fakeWorld({
+      tasks: [task(5, mine)],
+      strays: [listener(41, other.path)],
+    });
     const outcome = await stopOperation(identity, world.dependencies);
     expect(world.signalled).toEqual([]);
     expect(outcome.exitCode).toBe(1);
@@ -285,7 +337,10 @@ describe("stopOperation leftovers", () => {
   });
 
   it("escalates to SIGKILL for a process that ignores SIGTERM", async () => {
-    const world = fakeWorld({ strays: [leftover(31, identity.path)] });
+    const world = fakeWorld({
+      tasks: [task(5, mine)],
+      strays: [listener(31, identity.path)],
+    });
     const stubborn = {
       ...world.dependencies,
       terminate: (pid: number, signal: "SIGTERM" | "SIGKILL") => {
@@ -345,6 +400,19 @@ describe("probeOperation", () => {
     expect((await probeOperation(identity, world.dependencies)).exitCode).toBe(
       1,
     );
+  });
+
+  it("fails for a server outside Pueue whose page answers 503", async () => {
+    const world = fakeWorld({
+      routes: [routeFor(identity.ports.dev, identity.path, 11)],
+    });
+    const dependencies = {
+      ...world.dependencies,
+      fetcher: () => Promise.resolve({ status: 503, body: "" }),
+    };
+    const outcome = await probeOperation(identity, dependencies);
+    expect(outcome.exitCode).toBe(1);
+    expect(outcome.message).toContain("503");
   });
 
   it("fails when the sign-in page redirects", async () => {

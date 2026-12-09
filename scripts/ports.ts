@@ -36,7 +36,7 @@ export function portsForPath(path: string): Ports {
 
 export function derivePorts(): Ports {
   const worktreeRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-  return portsForPath(realpathSync(worktreeRoot));
+  return portsForPath(realpathSync.native(worktreeRoot));
 }
 
 function printPorts(argument: string | undefined): void {

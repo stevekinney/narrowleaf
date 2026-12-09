@@ -98,6 +98,19 @@ describe("deriveStatus", () => {
     expect(status.taskId).toBeUndefined();
   });
 
+  it("is external with the probe's reason when the page doesn't answer", () => {
+    const status = deriveStatus(
+      observe({
+        ownership: owned,
+        probe: { ok: false, reason: "GET /sign-in answered 503, not 200." },
+      }),
+    );
+    expect(status).toMatchObject({
+      state: "external",
+      reason: "GET /sign-in answered 503, not 200.",
+    });
+  });
+
   it("is queued for a queued task", () => {
     expect(deriveStatus(observe({ tasks: sliceOf(["queued"]) }))).toMatchObject(
       {
