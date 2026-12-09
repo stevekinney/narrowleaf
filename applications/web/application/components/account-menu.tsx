@@ -85,7 +85,7 @@ export function AccountMenu({ displayName }: { displayName: string }) {
           className="w-60 md:w-58"
         >
           <DropdownMenuGroup>
-            <DropdownMenuLabel>
+            <DropdownMenuLabel className="truncate">
               {"Signed in as "}
               <span className="font-semibold text-popover-foreground">
                 {displayName}

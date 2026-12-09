@@ -28,6 +28,7 @@ import {
 import { chooseCaptureMessage } from "./capture/choose-capture-message.ts";
 import { mergeFailedText } from "./capture/merge-failed-text.ts";
 import { nextCaptureId } from "./capture/next-capture-id.ts";
+import { shouldFocusOnLoad } from "./capture/should-focus-on-load.ts";
 import { useConnectionState } from "./connection-state.ts";
 import { useAnnounce } from "./status-announcement.tsx";
 
@@ -263,6 +264,27 @@ function useCaptureDraft(ownerId: string, fields: Fields) {
   return saveDraft;
 }
 
+/**
+ * Puts the cursor in the field once the page has loaded, so typing starts at once. Only a device
+ * with a precise pointer: on a phone it would raise the keyboard before the person asks for it. It
+ * leaves alone a page that already has focus somewhere, and a later page of the list, where the
+ * person is paging and not capturing.
+ */
+function useFocusOnLoad(
+  inputRef: RefObject<HTMLInputElement | null>,
+  onLaterPage: boolean,
+): void {
+  useEffect(() => {
+    const focus = shouldFocusOnLoad({
+      onLaterPage,
+      precisePointer: window.matchMedia("(pointer: fine)").matches,
+      activeElement: document.activeElement,
+      body: document.body,
+    });
+    if (focus) inputRef.current?.focus();
+  }, []);
+}
+
 export function useCaptureForm({
   captureId: loaderId,
   onLaterPage,
@@ -276,6 +298,7 @@ export function useCaptureForm({
   const announce = useAnnounce();
   const hydrated = useHydrated();
   const saveDraft = useCaptureDraft(ownerId, fields);
+  useFocusOnLoad(inputRef, onLaterPage);
   const { offline, sessionEnded, markSessionEnded } = useConnectionState();
   const pending = fetcher.state !== "idle";
   const blocked = offline || sessionEnded;
