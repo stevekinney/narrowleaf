@@ -1,9 +1,10 @@
 import { cn } from "@narrowleaf/components/class-names";
 import type { DayGroup } from "@narrowleaf/domain/group-by-day";
+import type { DoneItem } from "@narrowleaf/domain/task";
 import Check from "lucide-react/icons/check";
 
 type CompletedTaskListProperties = {
-  groups: DayGroup[];
+  groups: DayGroup<DoneItem>[];
   /** True while a navigation has been slow for 300 ms. */
   busy: boolean;
 };
@@ -61,6 +62,19 @@ export function CompletedTaskList({
                     {task.title}
                   </span>
                   <span className="text-sm text-muted-foreground">{meta}</span>
+                  {task.originalTitle !== undefined && (
+                    <details className="mt-1 text-sm">
+                      <summary className="inline-flex min-h-11 cursor-pointer items-center font-medium text-primary md:min-h-8">
+                        Original capture
+                      </summary>
+                      <p
+                        dir="auto"
+                        className="task-title pb-1 text-base leading-[1.45]"
+                      >
+                        {task.originalTitle}
+                      </p>
+                    </details>
+                  )}
                 </div>
               </li>
             ))}

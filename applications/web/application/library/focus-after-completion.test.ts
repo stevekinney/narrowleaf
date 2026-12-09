@@ -1,5 +1,8 @@
 import { expect, test } from "vitest";
-import { focusTargetAfterCompletion } from "./focus-after-completion.ts";
+import {
+  focusFallbackIds,
+  focusTargetAfterCompletion,
+} from "./focus-after-completion.ts";
 
 const none = new Set<string>();
 
@@ -32,4 +35,11 @@ test("nothing takes focus when every other row is unavailable", () => {
 test("an id that isn't in the list gives nothing", () => {
   expect(focusTargetAfterCompletion(["b", "a"], "z", none)).toBeNull();
   expect(focusTargetAfterCompletion([], "z", none)).toBeNull();
+});
+
+test("with no row left the Inbox goes to its capture field, and Focus to its heading", () => {
+  expect(focusFallbackIds("inbox", false)).toEqual(["capture", "main"]);
+  expect(focusFallbackIds("inbox", true)).toEqual(["main"]);
+  expect(focusFallbackIds("focus", false)).toEqual(["focus-heading", "main"]);
+  expect(focusFallbackIds("focus", true)).toEqual(["focus-heading", "main"]);
 });

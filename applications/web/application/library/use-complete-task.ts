@@ -1,6 +1,5 @@
 import { useEffect, useRef, type RefObject } from "react";
 import { useFetcher, useRevalidator } from "react-router";
-import type { action } from "../routes/inbox.tsx";
 import { completeOutcome, type CompleteOutcome } from "./complete-outcome.ts";
 import { useConnectionState } from "./connection-state.ts";
 import { useAnnounce } from "./status-announcement.tsx";
@@ -61,7 +60,8 @@ function useFailureFocus(
  * controlled by `pending` alone: it is checked while a save is in flight and unchecked otherwise.
  */
 export function useCompleteTask({ id, title }: CompleteTaskParameters) {
-  const fetcher = useFetcher<typeof action>({ key: `complete-${id}` });
+  // With no `action`, the submit goes to the route that rendered the row: Inbox or Focus.
+  const fetcher = useFetcher({ key: `complete-${id}` });
   const checkboxReference = useRef<HTMLInputElement>(null);
   const retryReference = useRef<HTMLButtonElement>(null);
   const pending = fetcher.state !== "idle";

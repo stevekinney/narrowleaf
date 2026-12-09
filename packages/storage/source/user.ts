@@ -3,10 +3,17 @@ import { decodeCursor, encodeCursor } from "@narrowleaf/domain/cursor";
 import { isUuid } from "@narrowleaf/domain/is-uuid";
 import { normalizeDisplayName } from "@narrowleaf/domain/normalize-display-name";
 import { normalizeTitle } from "@narrowleaf/domain/normalize-title";
-import type { Task } from "@narrowleaf/domain/task";
+import type { DoneItem, Task } from "@narrowleaf/domain/task";
 import { normalizeTimeZone } from "@narrowleaf/domain/time-zone";
 import { listDonePage } from "./list-done.ts";
 import { applyMigrations } from "./migrations.ts";
+import {
+  clarifyCapture,
+  completeAction,
+  isLinkedCapture,
+  listFocusPage,
+  type ClarifyResult,
+} from "./next-actions.ts";
 import {
   toStoredPasskey,
   type NewPasskey,
@@ -22,7 +29,13 @@ import {
   hashSecret,
   secretByteLength,
 } from "./session-secret.ts";
-import { clampLimit, taskColumns, toTask, type TaskRow } from "./task-rows.ts";
+import {
+  clampLimit,
+  taskColumns,
+  toTask,
+  unlinkedInboxCondition,
+  type TaskRow,
+} from "./task-rows.ts";
 import { takeWriteAllowance } from "./write-limit.ts";
 
 const sessionLifetimeMilliseconds = 2_592_000_000;
@@ -326,6 +339,8 @@ export class User extends DurableObject<unknown> {
     if (existing === null) return { status: 404 };
     if (existing.status === "done")
       return { task: existing, alreadyDone: true };
+    // A capture with an action is finished through the action, never as an Inbox task.
+    if (isLinkedCapture(this.ctx.storage.sql, id)) return { status: 404 };
     const storage = this.ctx.storage;
     return storage.transactionSync(() => {
       const allowance = takeWriteAllowance(storage.sql, Date.now());
@@ -350,11 +365,47 @@ export class User extends DurableObject<unknown> {
     });
   }
 
+  /** The capture to clarify: open, with nothing made from it yet. Anything else is `null`. */
+  findOpenCapture(id: string): Task | null {
+    if (!isUuid(id)) return null;
+    const row = this.ctx.storage.sql
+      .exec<TaskRow>(
+        `SELECT ${taskColumns} FROM tasks WHERE id = ? AND ${unlinkedInboxCondition}`,
+        id,
+      )
+      .toArray()[0];
+    return row === undefined ? null : toTask(row);
+  }
+
+  /**
+   * Links one next action to an open capture in one write that bumps the version once. A repeat
+   * returns the action already made (documentation/decisions/0033-link-next-actions-to-original-captures.md).
+   */
+  clarifyCapture(id: string, title: string): ClarifyResult {
+    return clarifyCapture(this.ctx.storage, { id, title }, () =>
+      this.bumpVersion(),
+    );
+  }
+
+  /** Completes an authored next action; the contract is `completeTask`'s. */
+  completeNextAction(id: string): CompleteResult {
+    return completeAction(this.ctx.storage, id, () => this.bumpVersion());
+  }
+
+  /** Open next actions, newest first, then by id. */
+  listFocus(options: { cursor: string | null; limit: number }): {
+    items: Task[];
+    nextCursor: string | null;
+    total: number;
+  } {
+    return listFocusPage(this.ctx.storage.sql, options);
+  }
+
   /** The count of open tasks, capped at 1,000 (documentation/decisions/0015-task-list-contract.md). */
   inboxTotal(): number {
     return this.ctx.storage.sql
       .exec<{ total: number }>(
-        "SELECT count(*) AS total FROM (SELECT 1 FROM tasks WHERE status = 'inbox' LIMIT 1000)",
+        `SELECT count(*) AS total FROM (SELECT 1 FROM tasks WHERE ${unlinkedInboxCondition} LIMIT 1000)`,
       )
       .one().total;
   }
@@ -370,11 +421,11 @@ export class User extends DurableObject<unknown> {
     const rows =
       position === null
         ? this.ctx.storage.sql.exec<TaskRow>(
-            `SELECT ${taskColumns} FROM tasks WHERE status = 'inbox' ORDER BY created_at DESC, id ASC LIMIT ?`,
+            `SELECT ${taskColumns} FROM tasks WHERE ${unlinkedInboxCondition} ORDER BY created_at DESC, id ASC LIMIT ?`,
             pageSize + 1,
           )
         : this.ctx.storage.sql.exec<TaskRow>(
-            `SELECT ${taskColumns} FROM tasks WHERE status = 'inbox' AND (created_at < ? OR (created_at = ? AND id > ?)) ORDER BY created_at DESC, id ASC LIMIT ?`,
+            `SELECT ${taskColumns} FROM tasks WHERE ${unlinkedInboxCondition} AND (created_at < ? OR (created_at = ? AND id > ?)) ORDER BY created_at DESC, id ASC LIMIT ?`,
             position.timestamp,
             position.timestamp,
             position.id,
@@ -392,7 +443,7 @@ export class User extends DurableObject<unknown> {
 
   /** Newest completion first, then by id (documentation/decisions/0015-task-list-contract.md). */
   listDone(options: { cursor: string | null; limit: number }): {
-    items: Task[];
+    items: DoneItem[];
     nextCursor: string | null;
     total: number;
   } {

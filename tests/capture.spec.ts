@@ -124,7 +124,9 @@ test("capturing with Enter puts the task first, announces it and survives a relo
   await expect(first.getByText("Organize a meetup")).toBeVisible();
   await expect(first).toContainText("Captured just now");
   await expect(
-    page.getByRole("navigation", { name: "Lists" }).getByRole("link"),
+    page
+      .getByRole("navigation", { name: "Lists" })
+      .getByRole("link", { name: /^Inbox/ }),
   ).toHaveAccessibleName(/, 1 task$/);
   await expect(statusRegion(page)).toHaveText("Captured “Organize a meetup”.");
   await expect(field(page)).toHaveValue("");
@@ -256,7 +258,9 @@ test("over 500 characters shows the error, and the counter turns red only then",
   await field(page).press("Enter");
   await expect(rows(page).first().locator("label")).toHaveText("a".repeat(500));
   await expect(
-    page.getByRole("navigation", { name: "Lists" }).getByRole("link"),
+    page
+      .getByRole("navigation", { name: "Lists" })
+      .getByRole("link", { name: /^Inbox/ }),
   ).toHaveAccessibleName(/, 26 tasks$/);
 });
 

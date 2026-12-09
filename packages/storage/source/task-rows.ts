@@ -31,3 +31,10 @@ export function clampLimit(limit: number): number {
   if (!Number.isFinite(limit)) return defaultListLimit;
   return Math.min(maximumListLimit, Math.max(1, Math.trunc(limit)));
 }
+
+/**
+ * An open capture that nothing has been made from. Linked captures stay in `tasks` for history but
+ * leave the Inbox (documentation/decisions/0033-link-next-actions-to-original-captures.md).
+ */
+export const unlinkedInboxCondition =
+  "status = 'inbox' AND NOT EXISTS (SELECT 1 FROM next_actions WHERE next_actions.source_task_id = tasks.id)";

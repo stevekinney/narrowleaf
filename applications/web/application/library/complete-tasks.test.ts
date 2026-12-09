@@ -31,7 +31,11 @@ function retryAfterOf(init: ResponseInit | null | undefined): string | null {
 
 test("a fetcher's 429 carries Retry-After, the same seconds as its body", async () => {
   const { store, id } = await limitedStore();
-  const result = await completeTaskForFetcher(testContext(), store, id);
+  const result = await completeTaskForFetcher(
+    testContext(),
+    { user: store, method: "completeTask" },
+    id,
+  );
   expect(result.init?.status).toBe(429);
   const body: unknown = result.data;
   if (
@@ -48,13 +52,46 @@ test("a fetcher's 429 carries Retry-After, the same seconds as its body", async 
 
 test("a document submit's 429 carries Retry-After too", async () => {
   const { store, id } = await limitedStore();
-  const thrown = await completeTasksForDocument(testContext(), store, [
-    id,
-  ]).catch((error: unknown) => error);
+  const thrown = await completeTasksForDocument(
+    testContext(),
+    { user: store, method: "completeTask" },
+    [id],
+  ).catch((error: unknown) => error);
   expect(thrown).toMatchObject({
     init: {
       status: 429,
       headers: { "Retry-After": expect.stringMatching(/^\d+$/) as unknown },
     },
   });
+});
+
+async function storeWithAction() {
+  const store = environment.OWNER_STORE.getByName(crypto.randomUUID());
+  const id = crypto.randomUUID();
+  await runInDurableObject(store, (_instance, state) => {
+    state.storage.sql.exec(
+      "INSERT INTO tasks (id, title, status, created_at, completed_at, version) VALUES (?, 'Organize a meetup', 'inbox', ?, NULL, 1)",
+      id,
+      Date.now(),
+    );
+  });
+  await store.clarifyCapture(id, "Email the venue");
+  return { store, id };
+}
+
+test("a fetcher completes an action through the method it is given, and the same id as a task is a 404", async () => {
+  const { store, id } = await storeWithAction();
+  const asTask = await completeTaskForFetcher(
+    testContext(),
+    { user: store, method: "completeTask" },
+    id,
+  );
+  expect(asTask.init?.status).toBe(404);
+  const asAction = await completeTaskForFetcher(
+    testContext(),
+    { user: store, method: "completeNextAction" },
+    id,
+  );
+  expect(asAction.init?.status).toBeUndefined();
+  expect(asAction.data).toMatchObject({ ok: true, alreadyDone: false });
 });

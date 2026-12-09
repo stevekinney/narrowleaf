@@ -164,3 +164,21 @@ test("reading never changes the version", async () => {
   await store.inboxTotal();
   expect(await store.getVersion()).toBe(before);
 });
+
+test("a capture with a next action is neither listed nor counted", async () => {
+  const store = freshStore();
+  const [linked, open] = numberedRows(2);
+  if (linked === undefined || open === undefined) throw new Error("no rows");
+  await insertRows(store, [linked, open]);
+  await runInDurableObject(store, (_instance, state) => {
+    state.storage.sql.exec(
+      "INSERT INTO next_actions (id, source_task_id, title, created_at, completed_at, version) VALUES (?, ?, 'Do it', 1, NULL, 1)",
+      linked.id,
+      linked.id,
+    );
+  });
+  const page = await store.listInbox({ cursor: null, limit: 20 });
+  expect(page.items.map((task) => task.id)).toEqual([open.id]);
+  expect(page.total).toBe(1);
+  expect(await store.inboxTotal()).toBe(1);
+});

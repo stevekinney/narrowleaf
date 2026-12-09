@@ -178,3 +178,22 @@ test("an object with no profile is a 500 with a request id", async () => {
   expect(response.status).toBe(500);
   expect(await response.text()).toContain("req ");
 });
+
+test("each stored row has a Clarify link named for its task, and a clarified capture is gone with its count", async () => {
+  const { cookie, ownerId } = await createSignedInPerson();
+  const [first, second] = newTasks(2);
+  if (first === undefined || second === undefined) throw new Error("No tasks.");
+  await addTasks(ownerId, [first, second]);
+  const html = await (await getInbox(cookie)).text();
+  expect(html).toContain(`href="/inbox/${first.id}/clarify"`);
+  expect(html).toContain(`href="/inbox/${second.id}/clarify"`);
+  expect(html).toContain(`aria-label="Clarify ${first.title}"`);
+  expect(html).toContain(", 2 tasks");
+
+  await storeFor(ownerId).clarifyCapture(first.id, "Do the thing");
+  const after = await (await getInbox(cookie)).text();
+  expect(after).not.toContain(first.title);
+  expect(after).not.toContain(`/inbox/${first.id}/clarify`);
+  expect(after).toContain(second.title);
+  expect(after).toContain(", 1 task");
+});
