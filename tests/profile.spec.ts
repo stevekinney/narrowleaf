@@ -47,6 +47,23 @@ test("shows one passkey with Remove disabled and says why", async ({
   await expectNoSeriousViolations(page);
 });
 
+test("the name field's label is for screen readers only, and no divider separates the sections", async ({
+  page,
+}) => {
+  await signedUpPerson(page);
+  await openProfileThroughMenu(page);
+  await expect(displayNameField(page)).toBeVisible();
+  const label = await page.locator('label[for="display-name"]').boundingBox();
+  expect(label?.width).toBeLessThanOrEqual(1);
+  expect(label?.height).toBeLessThanOrEqual(1);
+  for (const name of ["Name", "Passkeys"]) {
+    const topBorder = await page
+      .getByRole("region", { name })
+      .evaluate((section) => getComputedStyle(section).borderTopWidth);
+    expect(topBorder).toBe("0px");
+  }
+});
+
 test("marks Profile as the current page in the account menu, and not the Inbox", async ({
   page,
 }) => {

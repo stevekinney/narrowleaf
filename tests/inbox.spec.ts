@@ -385,6 +385,42 @@ test.describe("the account menu", () => {
     );
   });
 
+  test("a long name is cut with an ellipsis inside the menu", async ({
+    page,
+  }, testInfo) => {
+    const name = `${uniqueDevName(testInfo)}-${"Bartholomew".repeat(4)}`;
+    await signInAs(page, name);
+    await openInbox(page);
+    await accountTrigger(page).click();
+    const label = page.locator('[data-slot="dropdown-menu-label"]');
+    await expect(label).toContainText(name);
+    const cut = await label.evaluate((element) => ({
+      ellipsis: getComputedStyle(element).textOverflow,
+      overflowing: element.scrollWidth > element.clientWidth,
+    }));
+    expect(cut).toEqual({ ellipsis: "ellipsis", overflowing: true });
+    const menu = await box(page.getByRole("menu"));
+    const text = await box(label);
+    expect(text.x + text.width).toBeLessThanOrEqual(menu.x + menu.width);
+  });
+
+  test("Sign out takes a click anywhere on its row", async ({
+    page,
+  }, testInfo) => {
+    await signInSeeded(page, testInfo);
+    await openInbox(page);
+    await accountTrigger(page).click();
+    const signOut = page.getByRole("menuitem", { name: "Sign out" });
+    const profile = page.getByRole("menuitem", { name: "Profile" });
+    const { width, height } = await box(signOut);
+    // The menu is still easing in, so the widths agree to within a pixel, not exactly.
+    expect(Math.abs(width - (await box(profile)).width)).toBeLessThan(2);
+    await signOut.click({ position: { x: width - 3, y: height / 2 } });
+    await page.waitForURL(
+      (url) => url.pathname + url.search === "/sign-in?notice=signed-out",
+    );
+  });
+
   test("Sign out ends the session", async ({ page }, testInfo) => {
     await signInSeeded(page, testInfo);
     await openInbox(page);
@@ -400,13 +436,32 @@ test.describe("the account menu", () => {
   });
 });
 
+test("the capture field has focus when the Inbox loads, except on a touch screen", async ({
+  page,
+}, testInfo) => {
+  await signInSeeded(page, testInfo);
+  await openInbox(page);
+  const field = page.getByRole("textbox", { name: "Capture a task" });
+  // A phone keeps its keyboard closed until the person taps the field.
+  if (testInfo.project.name === "phone") {
+    await expect(field).not.toBeFocused();
+  } else {
+    await expect(field).toBeFocused();
+  }
+});
+
 test("the keyboard starts at the skip link and reaches the list and its paging", async ({
   page,
 }, testInfo) => {
   await signInSeeded(page, testInfo);
   await openInbox(page);
-  await page.keyboard.press("Tab");
   const skipLink = page.getByRole("link", { name: "Skip to your tasks" });
+  // The capture field takes focus on load (on a phone nothing does), so walk back to the top.
+  for (let presses = 0; presses < 40; presses += 1) {
+    if (await skipLink.evaluate((link) => link === document.activeElement))
+      break;
+    await page.keyboard.press("Shift+Tab");
+  }
   await expect(skipLink).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.locator("main")).toBeFocused();
