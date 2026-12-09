@@ -36,7 +36,7 @@ test("a 503 and a 429 offer Try again with the draft and their own copy", () => 
     readClarifyResult({ error: "unavailable", values: { title: "Keep me" } }),
   ).toEqual({
     kind: "retry",
-    message: "Couldn’t save your next action. Try again.",
+    message: "Couldn't save your next action. Try again.",
     draft: "Keep me",
   });
   expect(

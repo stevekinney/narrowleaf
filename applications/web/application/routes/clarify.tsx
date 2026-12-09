@@ -1,4 +1,4 @@
-import { data, useLoaderData } from "react-router";
+import { data, isRouteErrorResponse, useLoaderData } from "react-router";
 import type { Route } from "./+types/clarify";
 import { ClarifyForm } from "../components/clarify-form.tsx";
 import { ConnectionBanners } from "../components/connection-banners.tsx";
@@ -33,12 +33,22 @@ export async function action({ request, context, params }: Route.ActionArgs) {
  * Without this, a fetcher whose request fails sends its error to the route's error boundary and
  * replaces the page the person is typing on.
  */
+/** A network failure or a 503/429 from the edge is the retry form; anything else is the error page. */
+function isRetryable(error: unknown): boolean {
+  if (error instanceof TypeError) return true;
+  return (
+    isRouteErrorResponse(error) &&
+    (error.status === 503 || error.status === 429)
+  );
+}
+
 export async function clientAction({ serverAction }: Route.ClientActionArgs) {
   try {
     return await serverAction();
   } catch (error) {
-    // A saved action redirects to the Inbox: let the router follow it.
-    if (error instanceof Response) throw error;
+    // A saved action redirects to the Inbox, and a server 500 reaches the error boundary with its
+    // request id: only an unreachable server or an overloaded one keeps the person on the form.
+    if (!isRetryable(error)) throw error;
     return data({ error: "unavailable" }, { status: 503 });
   }
 }

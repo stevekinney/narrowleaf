@@ -162,7 +162,7 @@ test("a temporary 503 keeps the draft and the capture, and Try again saves it", 
   await nextActionField(page).fill(venueAction);
   await saveNextAction(page).click();
   await expect(page.getByRole("alert")).toHaveText(
-    "Couldn’t save your next action. Try again.",
+    "Couldn't save your next action. Try again.",
   );
   await expect(nextActionField(page)).toHaveValue(venueAction);
   await expect(page).toHaveURL(/\/clarify$/);
@@ -175,6 +175,39 @@ test("a temporary 503 keeps the draft and the capture, and Try again saves it", 
   );
   await focusLink(page).click();
   await expect(focusRows(page)).toContainText(venueAction);
+});
+
+test("an unexpected 500 shows the error page with its reference, not the retry form, and writes nothing", async ({
+  page,
+}, testInfo) => {
+  await openInbox(page, testInfo);
+  await capture(page, meetup);
+  await clarifyLink(page, meetup).click();
+  await page.route("**/inbox/*/clarify.data*", async (route) => {
+    if (route.request().method() !== "POST") {
+      await route.continue();
+      return;
+    }
+    await route.fulfill({ status: 500, body: "boom" });
+  });
+  await nextActionField(page).fill(venueAction);
+  await saveNextAction(page).click();
+  await expect(
+    page.getByRole("heading", {
+      level: 1,
+      name: "Something went wrong on our side",
+    }),
+  ).toBeVisible();
+  await expect(page.getByText("mention this reference")).toBeVisible();
+  await expect(page.locator("code")).toHaveText(
+    /^req [0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}$/,
+  );
+  await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
+  await expect(nextActionField(page)).toHaveCount(0);
+  await expectNoSeriousViolations(page);
+  await page.unroute("**/inbox/*/clarify.data*");
+  await page.goto("/focus");
+  await expect(page.getByText("No next actions")).toBeVisible();
 });
 
 test("without JavaScript the form keeps its draft after a rejection and saves on the next try", async ({

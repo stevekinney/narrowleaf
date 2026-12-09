@@ -1,7 +1,7 @@
 import { runInDurableObject } from "cloudflare:test";
 import { env as environment, exports } from "cloudflare:workers";
 import type { User } from "@narrowleaf/storage/user";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import {
   createSignedInPerson,
   testContext,
@@ -280,3 +280,85 @@ for (const mode of ["document", "data"] as const) {
     expect(await actionCount(ownerId)).toBe(0);
   });
 }
+
+/**
+ * Makes the person's store fail `clarifyCapture` for as long as `run` takes, while everything
+ * else (the session check, the loader) reaches the real object.
+ */
+async function whileClarifyFails(
+  ownerId: string,
+  failure: Error,
+  run: () => Promise<void>,
+): Promise<void> {
+  const real = environment.OWNER_STORE.getByName.bind(environment.OWNER_STORE);
+  const spy = vi
+    .spyOn(environment.OWNER_STORE, "getByName")
+    .mockImplementation((name, options) => {
+      const stub = real(name, options);
+      if (name !== ownerId) return stub;
+      return new Proxy(stub, {
+        get(target, property) {
+          if (property === "clarifyCapture")
+            return () => Promise.reject(failure);
+          if (typeof property !== "string")
+            return Reflect.get(target, property) as unknown;
+          return (...values: unknown[]) =>
+            (target as unknown as Record<string, (...v: unknown[]) => unknown>)[
+              property
+            ]?.(...values);
+        },
+      });
+    });
+  try {
+    await run();
+  } finally {
+    spy.mockRestore();
+  }
+}
+
+test("a 503 on a document POST renders the form with the draft, the message and Try again, and the next submit saves", async () => {
+  const { cookie, ownerId } = await createSignedInPerson();
+  const id = await addCapture(ownerId);
+  const busy = Object.assign(new Error("busy"), {
+    retryable: true,
+    overloaded: true,
+  });
+  await whileClarifyFails(ownerId, busy, async () => {
+    const response = await post(
+      `/inbox/${id}/clarify`,
+      "Email the venue about dates",
+      cookie,
+    );
+    expect(response.status).toBe(503);
+    expect(response.headers.get("Content-Type")).toContain("text/html");
+    const html = await response.text();
+    expect(html).toContain('value="Email the venue about dates"');
+    expect(html).toContain("Couldn&#x27;t save your next action. Try again.");
+    expect(html).toMatch(/<button[^>]*type="submit"[^>]*>Try again<\/button>/);
+    expect(html).toContain('name="title"');
+    expect(html).toContain("Organize a meetup");
+  });
+  expect(await actionCount(ownerId)).toBe(0);
+  const second = await post(
+    `/inbox/${id}/clarify`,
+    "Email the venue about dates",
+    cookie,
+  );
+  expect(second.status).toBe(303);
+  expect(second.headers.get("Location")).toBe("/inbox");
+  expect(await actionCount(ownerId)).toBe(1);
+});
+
+test("an unexpected failure on a document POST is the error page with its request id, not the retry form", async () => {
+  const { cookie, ownerId } = await createSignedInPerson();
+  const id = await addCapture(ownerId);
+  await whileClarifyFails(ownerId, new Error("boom"), async () => {
+    const response = await post(`/inbox/${id}/clarify`, "Anything", cookie);
+    expect(response.status).toBe(500);
+    const html = await response.text();
+    expect(html).toContain("Something went wrong on our side");
+    expect(html).toMatch(/req [0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}/);
+    expect(html).not.toContain("Save next action");
+  });
+  expect(await actionCount(ownerId)).toBe(0);
+});

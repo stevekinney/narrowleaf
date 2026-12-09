@@ -6,7 +6,7 @@ import { useClarifyForm } from "../library/use-clarify-form.ts";
 type ClarifyFormProperties = { originalTitle: string };
 
 const retryClassName =
-  "min-h-11 rounded-lg border border-border bg-background px-3 text-sm font-medium md:min-h-9";
+  "relative z-10 min-h-11 rounded-lg border border-border bg-background px-3 text-sm font-medium md:min-h-8";
 
 /**
  * The next-action field, `Save next action` and `Cancel`. It is a plain form post without
