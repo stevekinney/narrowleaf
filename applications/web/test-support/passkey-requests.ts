@@ -162,10 +162,13 @@ export function passkeysOf(userId: string) {
       state.storage.sql
         .exec<{
           credential_id: string;
+          aaguid: string;
           name: string;
           transports: string;
           last_used_at: number | null;
-        }>("SELECT credential_id, name, transports, last_used_at FROM passkeys")
+        }>(
+          "SELECT credential_id, aaguid, name, transports, last_used_at FROM passkeys",
+        )
         .toArray(),
   );
 }
