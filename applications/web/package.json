@@ -14,6 +14,8 @@
     "@narrowleaf/components": "workspace:*",
     "@narrowleaf/domain": "workspace:*",
     "@narrowleaf/storage": "workspace:*",
+    "@simplewebauthn/browser": "catalog:",
+    "@simplewebauthn/server": "catalog:",
     "isbot": "catalog:",
     "lucide-react": "catalog:",
     "react": "catalog:",

@@ -11,12 +11,14 @@
     "./class-names": "./source/library/class-names.ts",
     "./dropdown-menu": "./source/ui/dropdown-menu.tsx",
     "./input": "./source/ui/input.tsx",
-    "./label": "./source/ui/label.tsx"
+    "./label": "./source/ui/label.tsx",
+    "./notice": "./source/notice.tsx"
   },
   "dependencies": {
     "@base-ui/react": "catalog:",
     "class-variance-authority": "catalog:",
     "clsx": "catalog:",
+    "lucide-react": "catalog:",
     "react": "catalog:",
     "tailwind-merge": "catalog:"
   },
