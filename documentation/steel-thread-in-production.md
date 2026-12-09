@@ -8,8 +8,8 @@ https://narrowleaf.lostgradient.workers.dev
 
 ## Deploy run
 
-- URL: https://github.com/stevekinney/narrowleaf/actions/runs/48322167529
-- `headSha`: `cfc2cbf7e10706e7688744d95a7aef75ce4eab82`
+- URL: https://github.com/stevekinney/narrowleaf/actions/runs/48324002188
+- `headSha`: `02632aa0cedccd72b06c3f5f6f941d8d83e99ada`
 
 It was the last `Deploy` run on `main` before this pull request was merged, and it succeeded. The smoke check below ran against it. This pull request's own post-merge deploy run is reported in the pull request comment, not here.
 
@@ -18,6 +18,7 @@ It was the last `Deploy` run on `main` before this pull request was merged, and 
 `git log --oneline --first-parent d852a2a..origin/main`
 
 ```text
+02632aa Rename the application OwnerStore class to User (#39)
 cfc2cbf Keep shared web fixtures in test-support (#38)
 5382d66 Lower the invite code minimum to 8 characters (#36)
 9fc7b2a Record approved workshop decisions (#35)
@@ -70,7 +71,7 @@ PASS 3 development routes are 404
 PASS 4 GET /inbox redirects to /sign-in?return=%2Finbox
 PASS 5 POST /inbox from a foreign origin is 403
 PASS 6 GET /no-such-page is 404 with the not-found page
-PASS 7 cf-ray a674ae988c4bd320-MCI
+PASS 7 cf-ray a674bb2e8fe55369-PIT
 7 of 7 checks passed
 ```
 
@@ -78,7 +79,7 @@ PASS 7 cf-ray a674ae988c4bd320-MCI
 
 `pnpm run verify:production -- https://narrowleaf.lostgradient.workers.dev --screenshots <directory outside the repository> --run 2`
 
-Run 2, made against the deploy of `5382d66` (https://github.com/stevekinney/narrowleaf/actions/runs/48318244717). `main` has moved to `cfc2cbf` since, and the journey wasn't repeated: #36 changed only the local `set-invite-code` script (its minimum length), and #38 moved test fixtures into `test-support` and added decision record 0037. Neither changes anything the journey exercises. The smoke check above was taken again on the `cfc2cbf` deploy. Run 1 failed at step 2 because of two defects in the script itself (see Findings), so this is the first complete walkthrough. The script redacts the invite code from everything it prints; `grep -c -F` for the code over this output and over this file counts 0.
+Run 2, made against the deploy of `5382d66` (https://github.com/stevekinney/narrowleaf/actions/runs/48318244717). `main` has moved to `02632aa` since, and the journey wasn't repeated, because every journey run leaves accounts that can't be deleted. #36 changed only the local `set-invite-code` script (its minimum length), and #38 moved test fixtures into `test-support` and added decision record 0037; neither changes anything the journey exercises. #39 is different: it renamed the application's `OwnerStore` class to `User`, in code the journey does exercise. The smoke check above was taken again on the `02632aa` deploy and passed, but it is signed out and doesn't reach that code, so the signed-in journey hasn't been shown to pass on the renamed class. Run 1 failed at step 2 because of two defects in the script itself (see Findings), so this is the first complete walkthrough. The script redacts the invite code from everything it prints; `grep -c -F` for the code over this output and over this file counts 0.
 
 ```text
 $ node scripts/verify-production.ts -- https://narrowleaf.lostgradient.workers.dev --screenshots /private/tmp/claude-501/s/615458672591/scratchpad/production-shots --run 2
@@ -153,6 +154,7 @@ Release verification stays open until someone records the VoiceOver observations
 ## Couldn't verify
 
 - The account's `workers.dev` subdomain through `cf`: no `cf` command that reads it turned up in `cf cli search`. The URL is the one the deploy issue verified, and every check above answered from that host.
+- The signed-in journey on the deploy of `02632aa`, after #39 renamed `OwnerStore` to `User`. Run 2 ran on the deploy of `5382d66`.
 - VoiceOver, on every screen, and forced colours on every screen but the Inbox (see above).
 
 ## Accounts left in production
