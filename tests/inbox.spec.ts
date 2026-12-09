@@ -240,11 +240,31 @@ test.describe("the slow state", () => {
   }, testInfo) => {
     await signInSeeded(page, testInfo);
     await openInbox(page);
+    // The page's timers are the test's to move, so how long the server takes can't decide it: a
+    // busy machine makes a real 100 ms navigation last past 300 ms. The navigation is held until
+    // the test says so, and only the page's clock says how long it has taken.
+    await page.clock.install();
+    await page.clock.pauseAt(new Date(Date.now() + 60_000));
+    const held = signal();
+    const release = signal();
     await page.route("**/*.data*", async (route) => {
-      await new Promise((resolve) => setTimeout(resolve, 100));
+      held.resolve();
+      await release.promise;
       await route.continue();
     });
     await page.evaluate(() => {
+      // Note every delay a timer is started with, so the test can tell when the navigation's
+      // timer exists before it moves the clock.
+      const delays: number[] = [];
+      Reflect.set(window, "timerDelays", delays);
+      const original: unknown = Reflect.get(window, "setTimeout");
+      if (typeof original !== "function") throw new Error("No setTimeout.");
+      Reflect.set(window, "setTimeout", (...parts: unknown[]): unknown => {
+        const delay = parts[1];
+        if (typeof delay === "number") delays.push(delay);
+        const started: unknown = Reflect.apply(original, window, parts);
+        return started;
+      });
       const seen: string[] = [];
       Reflect.set(window, "busyTargets", seen);
       new MutationObserver((mutations) => {
@@ -263,14 +283,38 @@ test.describe("the slow state", () => {
         attributeFilter: ["aria-busy"],
       });
     });
+    const busyTargets = () =>
+      page.evaluate(async () => {
+        // Let React render what the moved clock just asked for: its scheduler runs on messages,
+        // which the page clock doesn't fake, so two round trips come after its work.
+        for (let turn = 0; turn < 2; turn += 1) {
+          await new Promise<void>((resolve) => {
+            const channel = new MessageChannel();
+            channel.port1.onmessage = () => {
+              resolve();
+            };
+            channel.port2.postMessage(null);
+          });
+        }
+        const targets: unknown = Reflect.get(window, "busyTargets");
+        return Array.isArray(targets) ? targets.map(String) : ["no observer"];
+      });
     await olderTasksLink(page).click();
-    const seen = await page.evaluate(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 500));
-      const targets: unknown = Reflect.get(window, "busyTargets");
-      return Array.isArray(targets) ? targets.map(String) : ["no observer"];
+    await held.promise;
+    await page.waitForFunction(() => {
+      const delays: unknown = Reflect.get(window, "timerDelays");
+      return (
+        Array.isArray(delays) &&
+        delays.some((delay) => typeof delay === "number" && delay >= 100)
+      );
     });
-    expect(seen).toEqual([]);
+    // The navigation is in flight; 200 ms of the page's time is under the 300 ms threshold.
+    await page.clock.runFor(200);
+    expect(await busyTargets()).toEqual([]);
+    release.resolve();
     await expect(taskList(page).getByRole("listitem")).toHaveCount(5);
+    await page.clock.runFor(1000);
+    expect(await busyTargets()).toEqual([]);
   });
 });
 
