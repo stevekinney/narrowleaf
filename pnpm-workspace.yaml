@@ -1,4 +1,4 @@
-# See “0023 Pnpm workspace” and 0021-pnpm-with-pinned-dependencies.md.
+# See “0023 Pnpm workspace” and “0021 Pnpm with pinned dependencies”.
 packages:
   - applications/*
   - packages/*
