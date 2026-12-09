@@ -7,21 +7,40 @@ import {
   normalizeIdentifier,
 } from "./linear-evidence";
 import { resolveCheckout } from "./local-commands";
-import { changeCheckout, changeLinear, readCheckout } from "./state";
+import {
+  changeCheckout,
+  changeLinear,
+  emptyLinear,
+  readCheckout,
+} from "./state";
 
 type Engine = EngineInterface;
 
 export const selectionKey = (root: string): string =>
   `narrowleaf-worktree:selection:${root}`;
 
+/**
+ * Asks Git again, so a branch switched mid-session is noticed. When the checkout or its branch
+ * changed, evidence read for the old branch is dropped and the new branch's issue is seeded.
+ */
 export async function refreshCheckout($: Engine): Promise<CheckoutInfo | null> {
+  const before = await readCheckout($);
   const info = await resolveCheckout($);
   await changeCheckout($, () => info);
+  const moved =
+    before !== null &&
+    info !== null &&
+    (before.root !== info.root || before.branch !== info.branch);
+  if (moved) {
+    const selection = await selectionFor($, info);
+    await changeLinear($, () => ({ ...emptyLinear, selection }));
+  }
   return info;
 }
 
+/** Every refresh starts here, so none of them works from a branch the checkout has left. */
 export async function currentCheckout($: Engine): Promise<CheckoutInfo | null> {
-  return (await readCheckout($)) ?? (await refreshCheckout($));
+  return await refreshCheckout($);
 }
 
 async function storedSelection(
@@ -37,7 +56,13 @@ export async function currentSelection(
   $: Engine,
 ): Promise<IssueSelection | null> {
   const info = await currentCheckout($);
-  if (info === null) return null;
+  return info === null ? null : await selectionFor($, info);
+}
+
+async function selectionFor(
+  $: Engine,
+  info: CheckoutInfo,
+): Promise<IssueSelection | null> {
   const selected = await storedSelection($, info.root);
   if (selected !== null) return { identifier: selected, origin: "selected" };
   const inferred = issueIdentifierFromBranch(info.branch);

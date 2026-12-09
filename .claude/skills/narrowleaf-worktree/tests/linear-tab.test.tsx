@@ -190,3 +190,32 @@ test(
     await ui.unmount();
   },
 );
+
+test("a branch switched during the session is noticed and the old issue's evidence is dropped", async ($, on) => {
+  let branch = "nl-84-local-tab";
+  const host = scriptHost(on, (argv) =>
+    argv.join(" ") === "git branch --show-current"
+      ? { stdout: `${branch}\n` }
+      : undefined,
+  );
+  on("mcp.call", (_, event) =>
+    mcpAnswer(event.args["id"] === "NL-83" ? issue83 : issue84),
+  );
+  void host;
+  const ui = await $.ui.mount({ ...PANE, surface: "terminal" });
+  await ui.press({ key: "tab:linear" });
+  expect(
+    await ui.find({ type: "Text", text: /NL-84 Connect the Local pane/ }),
+  ).toBeDefined();
+
+  branch = "nl-83-band";
+  await ui.press({ key: "refresh" });
+
+  expect(
+    await ui.find({ type: "Text", text: /NL-83 Draw the above-prompt band/ }),
+  ).toBeDefined();
+  expect(
+    await ui.find({ type: "Text", text: /NL-84 Connect the Local pane/ }),
+  ).toBeUndefined();
+  await ui.unmount();
+});

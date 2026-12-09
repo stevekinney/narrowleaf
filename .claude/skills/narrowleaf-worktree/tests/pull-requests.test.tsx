@@ -308,6 +308,48 @@ test("checks for an old head are shown as stale once the head moves", async ($, 
   await ui.unmount();
 });
 
+test("a failed re-read keeps the snapshot, says so, and does not advance its time", async ($, on) => {
+  let isReadable = true;
+  githubHost(on, () => ({
+    list: listReply([pull(12, "sha-12")]),
+    checks: () =>
+      isReadable
+        ? checkRuns([
+            { name: "lint", status: "completed", conclusion: "success" },
+          ])
+        : { exitCode: 1, stderr: "Checks could not be read." },
+    threads: () => threadPage([], null),
+  }));
+  const ui = await $.ui.mount({ ...PANE, surface: "terminal" });
+  await ui.press({ key: "tab:pull-requests" });
+  expect(
+    await ui.find({ type: "Text", text: /Checks at sha-12: passing/ }),
+  ).toBeDefined();
+  const first = await ui.find({ type: "Text", text: /^Snapshot / });
+
+  isReadable = false;
+  await ui.press({ key: "refresh" });
+
+  expect(
+    await ui.find({
+      type: "Text",
+      text: /Checks: last read failed \(Checks could not be read\.\); these are an older snapshot/,
+    }),
+  ).toBeDefined();
+  expect(
+    await ui.find({ type: "Text", text: /Checks at sha-12: passing/ }),
+  ).toBeUndefined();
+  expect(
+    await ui.find({
+      type: "Text",
+      text: /1 of 1 rows could not be re-read/,
+    }),
+  ).toBeDefined();
+  const second = await ui.find({ type: "Text", text: /^Snapshot / });
+  expect(second?.text).toBe(first?.text);
+  await ui.unmount();
+});
+
 test("a 304 keeps the list but checks and threads are read again", async ($, on) => {
   let isUnchanged = false;
   let thread = [false];

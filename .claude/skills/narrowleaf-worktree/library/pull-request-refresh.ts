@@ -20,10 +20,16 @@ async function refreshRow(
   const checks = await github.checks(repository, row.headSha);
   const threads = await github.threads(repository, row.number);
   const isThrottled = checks === "throttled" || threads === "throttled";
+  // A string that isn't "throttled" is the reason a read failed. The old snapshot stays, marked.
+  const failures = [checks, threads].filter(
+    (result): result is string =>
+      typeof result === "string" && result !== "throttled",
+  );
   return {
     isThrottled,
     row: {
       ...row,
+      readError: failures.length === 0 ? null : failures.join("; "),
       checks: typeof checks === "string" ? row.checks : checks,
       unresolvedThreads:
         typeof threads === "string"
@@ -82,11 +88,15 @@ function mergeRows(
 
 function summaryMessage(
   isThrottled: boolean,
+  failed: number,
   listed: Listed,
   count: number,
 ): string | null {
   if (isThrottled) {
     return "GitHub is throttling this client; some rows show their last snapshot.";
+  }
+  if (failed > 0) {
+    return `${String(failed)} of ${String(count)} rows could not be re-read; they show their last snapshot.`;
   }
   const hasMore = listed.kind === "ok" && listed.hasMore;
   return hasMore
@@ -162,12 +172,14 @@ export async function refreshPullRequests(
   const read = await readRows($, { github, repository }, rows);
   const withIssues = await fillIssueStatus(read.rows, sources);
   const now = await $.clock.now();
+  const failed = withIssues.filter((row) => row.readError !== null).length;
   await changePullRequests($, (view) => ({
     ...view,
     rows: withIssues,
-    observedAt: now,
+    // Only a read that succeeded for every row counts as an observation.
+    observedAt: failed === 0 && !read.isThrottled ? now : view.observedAt,
     isLoading: false,
     isBackedOff: read.isThrottled,
-    message: summaryMessage(read.isThrottled, listed, rows.length),
+    message: summaryMessage(read.isThrottled, failed, listed, rows.length),
   }));
 }

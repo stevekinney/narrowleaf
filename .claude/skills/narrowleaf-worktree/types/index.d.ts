@@ -162,6 +162,8 @@ export type PullRequestRow = {
   unresolvedThreads: number;
   /** False while the pagination is unfinished: the count shows "Counting". */
   isThreadCountComplete: boolean;
+  /** Why the last read of the checks or threads failed, when it did; the old snapshot is kept. */
+  readError: string | null;
   /** An NL issue named in the title or branch. */
   issueIdentifier: string | null;
   /** Linear's status for that issue once Linear confirmed it; null while unverified. */

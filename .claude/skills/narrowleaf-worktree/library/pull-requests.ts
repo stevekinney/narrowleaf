@@ -205,6 +205,7 @@ export function newRow(item: PullListItem): PullRequestRow {
     checks: null,
     unresolvedThreads: 0,
     isThreadCountComplete: false,
+    readError: null,
     issueIdentifier: issueIdentifierIn(item.title, item.headRef),
     issueStatus: null,
   };
@@ -219,6 +220,9 @@ export function describeChecks(row: PullRequestRow): string {
   if (checks === null) return "Checks: not read yet";
   if (checks.headSha !== row.headSha) {
     return `Checks: stale, they describe ${shortSha(checks.headSha)}, not the head ${shortSha(row.headSha)}`;
+  }
+  if (row.readError !== null) {
+    return `Checks: last read failed (${row.readError}); these are an older snapshot`;
   }
   const head = shortSha(row.headSha);
   if (checks.state === "failing") {
