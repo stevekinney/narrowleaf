@@ -26,6 +26,7 @@ import {
   setPresence,
   signedUpPerson,
   statusLine,
+  type VirtualAuthenticator,
 } from "./support/profile.ts";
 import { signInAs } from "./support/sign-in.ts";
 
@@ -51,19 +52,14 @@ function projectContextOptions(use: ProjectUse): BrowserContextOptions {
 /** Two people, each in a browser context of their own. */
 const test = base.extend<{ pair: Pair }>({
   pair: async ({ browser }, use, testInfo) => {
-    const made: Person[] = [];
-    for (let index = 0; index < 2; index += 1) {
+    const newPerson = async (): Promise<Person> => {
       const context = await browser.newContext(
         projectContextOptions(testInfo.project.use),
       );
-      made.push({
-        name: uniqueDevName(testInfo),
-        context,
-        page: await context.newPage(),
-      });
-    }
-    const [alex, sam] = made;
-    if (alex === undefined || sam === undefined) throw new Error("No people.");
+      const page = await context.newPage();
+      return { name: uniqueDevName(testInfo), context, page };
+    };
+    const [alex, sam] = [await newPerson(), await newPerson()];
     await use({ alex, sam });
     await alex.context.close();
     await sam.context.close();
@@ -452,6 +448,8 @@ test("with the other person's id on every request, neither can see or complete t
   await test.step("Each Inbox holds only its own task", async () => {
     await expectOnlyTask(alex.page, meetup);
     await expectOnlyTask(sam.page, "Plan a picnic");
+    await expectNoSeriousViolations(alex.page);
+    await expectNoSeriousViolations(sam.page);
   });
   await test.step("Each refuses the other's task id", () =>
     eachRefusesTheOthersTask(pair, ids));
@@ -479,10 +477,6 @@ test("with the other person's id on every request, neither can see or complete t
   });
 });
 
-async function firstCredentialId(page: Page): Promise<string> {
-  return await page.locator('input[name="credentialId"]').first().inputValue();
-}
-
 async function renameTo(person: Person, name: string) {
   await openProfile(person.page);
   await displayNameField(person.page).fill(name);
@@ -502,6 +496,7 @@ async function signOutThroughTheMenu(page: Page) {
   await accountTrigger(page).click();
   await page.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/sign-in(\?|$)/);
+  await expectNoSeriousViolations(page);
 }
 
 async function signInWithThePasskey(page: Page) {
@@ -518,22 +513,32 @@ async function expectStillSignedIn(page: Page, path: string) {
   await expect(accountTrigger(page)).toBeVisible();
 }
 
-async function sendsRemovalOfTheOthersPasskey(pair: Pair) {
-  const { alex, sam } = pair;
-  const alexCredentialId = await firstCredentialId(alex.page);
-  const samCredentialId = await firstCredentialId(sam.page);
-  const removals = [
-    { person: sam, credentialId: alexCredentialId, owner: alex },
-    { person: alex, credentialId: samCredentialId, owner: sam },
-  ];
-  for (const { person, credentialId, owner } of removals) {
-    const response = await postNamingOther({
-      person,
-      path: "/profile",
-      form: { intent: "remove-passkey", credentialId },
-      ownerId: await userIdOf(owner.context),
-    });
-    expectRedirectTo(response, "/profile");
+async function addsASecondPasskey(person: Person, key: VirtualAuthenticator) {
+  await addSecondAuthenticator(key);
+  await setPresence(key, key.authenticatorId, false);
+  await openProfile(person.page);
+  await addPasskeyButton(person.page).click();
+  await expect(statusLine(person.page)).toHaveText("Passkey added.");
+  await expect(passkeyRows(person.page)).toHaveCount(2);
+}
+
+/** The thief asks to remove the victim's newest passkey, and both lists stay at two. */
+async function removalIsRefused(thief: Person, victim: Person) {
+  await openProfile(victim.page);
+  const credentialId = await victim.page
+    .locator('input[name="credentialId"]')
+    .last()
+    .inputValue();
+  const response = await postNamingOther({
+    person: thief,
+    path: "/profile",
+    form: { intent: "remove-passkey", credentialId },
+    ownerId: await userIdOf(victim.context),
+  });
+  expectRedirectTo(response, "/profile");
+  for (const person of [victim, thief]) {
+    await openProfile(person.page);
+    await expect(passkeyRows(person.page)).toHaveCount(2);
   }
 }
 
@@ -541,7 +546,7 @@ test("Profile, passkeys and sign out only touch the signed-in person", async ({
   pair,
 }) => {
   const { alex, sam } = pair;
-  await signedUpPerson(alex.page, "Alex");
+  const alexKey = await signedUpPerson(alex.page, "Alex");
   const samKey = await signedUpPerson(sam.page, "Sam");
   await carryOtherId(alex.context, await userIdOf(sam.context));
   await carryOtherId(sam.context, await userIdOf(alex.context));
@@ -552,23 +557,19 @@ test("Profile, passkeys and sign out only touch the signed-in person", async ({
     await expectNameIs(sam, "Samantha");
     await expectNameIs(alex, "Alexandra");
     await expectNoSeriousViolations(sam.page);
+    await expectNoSeriousViolations(alex.page);
   });
-  await test.step("Sam adds a passkey and Alex's list stays at one", async () => {
-    await addSecondAuthenticator(samKey);
-    await setPresence(samKey, samKey.authenticatorId, false);
-    await openProfile(sam.page);
-    await addPasskeyButton(sam.page).click();
-    await expect(statusLine(sam.page)).toHaveText("Passkey added.");
-    await expect(passkeyRows(sam.page)).toHaveCount(2);
+  await test.step("Each adds a passkey and the other's list is unchanged", async () => {
+    await addsASecondPasskey(sam, samKey);
     await openProfile(alex.page);
     await expect(passkeyRows(alex.page)).toHaveCount(1);
+    await addsASecondPasskey(alex, alexKey);
+    await openProfile(sam.page);
+    await expect(passkeyRows(sam.page)).toHaveCount(2);
   });
   await test.step("Neither can remove the other's passkey", async () => {
-    await sendsRemovalOfTheOthersPasskey(pair);
-    await openProfile(alex.page);
-    await expect(passkeyRows(alex.page)).toHaveCount(1);
-    await openProfile(sam.page);
-    await expect(passkeyRows(sam.page)).toHaveCount(2);
+    await removalIsRefused(sam, alex);
+    await removalIsRefused(alex, sam);
   });
   await test.step("Alex signs out, Sam stays in, Alex's passkey still signs in", async () => {
     await signOutThroughTheMenu(alex.page);
@@ -602,9 +603,6 @@ async function postFormAsDocument(person: Person, body: URLSearchParams) {
   expectRedirectTo(response, "/inbox");
 }
 
-const alexTaskTitle = (index: number) =>
-  `Alex task ${String(index + 1).padStart(2, "0")}`;
-
 /** Captures 25 tasks with client-made ids, then completes all of them in one submit. */
 async function alexCompletesTwentyFiveTasks(alex: Person) {
   const ids: string[] = [];
@@ -616,7 +614,7 @@ async function alexCompletesTwentyFiveTasks(alex: Person) {
       new URLSearchParams({
         intent: "capture",
         id,
-        title: alexTaskTitle(index),
+        title: `Alex task ${String(index + 1).padStart(2, "0")}`,
       }),
     );
   }
@@ -629,6 +627,7 @@ async function alexCompletesTwentyFiveTasks(alex: Person) {
 async function alexsCursorAndOlderTitles(alex: Person) {
   await alex.page.goto("/inbox/done");
   await expect(doneList(alex.page)).toHaveCount(20);
+  await expectNoSeriousViolations(alex.page);
   const href = await alex.page
     .getByRole("link", { name: /^Older/ })
     .getAttribute("href");
@@ -638,6 +637,7 @@ async function alexsCursorAndOlderTitles(alex: Person) {
   if (cursor === null) throw new Error("Alex's Done list has no cursor.");
   await alex.page.goto(`/inbox/done?cursor=${encodeURIComponent(cursor)}`);
   await expect(doneList(alex.page)).toHaveCount(5);
+  await expectNoSeriousViolations(alex.page);
   const texts = await doneList(alex.page).allInnerTexts();
   const titles = texts.map((text) => text.split("\n")[0] ?? "");
   for (const title of titles) expect(title).toMatch(/^Alex task \d\d$/);
@@ -652,8 +652,8 @@ test("a Done cursor from another person pages through none of their tasks", asyn
   await alexCompletesTwentyFiveTasks(alex);
   const { cursor, titles } = await alexsCursorAndOlderTitles(alex);
   const samTaskId = await captureThenReload(sam.page, "Plan a picnic");
-  const complete = { intent: "complete", id: samTaskId };
-  await postFormAsDocument(sam, new URLSearchParams(complete));
+  const complete = new URLSearchParams({ intent: "complete", id: samTaskId });
+  await postFormAsDocument(sam, complete);
 
   await sam.page.goto(`/inbox/done?cursor=${encodeURIComponent(cursor)}`);
   await expect(doneList(sam.page)).toHaveCount(1);
@@ -662,13 +662,20 @@ test("a Done cursor from another person pages through none of their tasks", asyn
     await expect(sam.page.locator("main")).not.toContainText(title);
   }
   await expectNoSeriousViolations(sam.page);
+  // A data request for Sam's Done list. Alex's cursor leads nowhere, so it answers with a redirect
+  // (status 202 for a `.data` request); without it the answer is 200 and holds Sam's own task.
   const origin = new URL(sam.page.url()).origin;
-  const data = await sam.page.request.get(
-    withCarrierQuery(
-      `${origin}/inbox/done.data?cursor=${encodeURIComponent(cursor)}`,
-      alexUserId,
-    ),
-    { headers: carrierHeaders(alexUserId) },
-  );
-  expect(await data.text()).not.toContain("Alex task");
+  const readData = (search: string) =>
+    sam.page.request.get(
+      withCarrierQuery(`${origin}/inbox/done.data${search}`, alexUserId),
+      { headers: carrierHeaders(alexUserId) },
+    );
+  const foreign = await readData(`?cursor=${encodeURIComponent(cursor)}`);
+  expect(foreign.status()).toBe(202);
+  expect(await foreign.text()).toContain("/inbox/done");
+  const own = await readData("");
+  expect(own.status()).toBe(200);
+  const ownText = await own.text();
+  expect(ownText).toContain("Plan a picnic");
+  expect(ownText).not.toContain("Alex task");
 });
