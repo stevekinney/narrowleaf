@@ -2,9 +2,10 @@ const millisecondsPerMinute = 60_000;
 const millisecondsPerHour = 3_600_000;
 const millisecondsPerDay = 86_400_000;
 
-type CalendarDate = { year: number; dayNumber: number };
+export type CalendarDate = { year: number; dayNumber: number };
 
-function calendarDate(
+/** The year and the day count of `timestamp`, read from a formatter that has year, month and day. */
+export function calendarDate(
   formatter: Intl.DateTimeFormat,
   timestamp: number,
 ): CalendarDate {

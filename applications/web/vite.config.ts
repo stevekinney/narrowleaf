@@ -36,6 +36,7 @@ export default defineConfig({
       "lucide-react/icons/key",
       "lucide-react/icons/key-round",
       "lucide-react/icons/check",
+      "lucide-react/icons/circle-check",
       "@narrowleaf/components > lucide-react/icons/circle-alert",
       "@simplewebauthn/browser",
       "lucide-react/icons/inbox",
