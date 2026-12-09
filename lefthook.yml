@@ -1,10 +1,19 @@
 # Git hooks, installed by `pnpm install` through the `prepare` script.
 # See documentation/decisions/0014-lefthook-runs-checks-before-every-commit.md.
-# Jobs run in order: names first, then ESLint's fixes, then Prettier formats the result.
+# Jobs run in order: names and README checks first, then ESLint's fixes, then Prettier formats the result.
 pre-commit:
   jobs:
     - name: file names
       run: pnpm run --silent lint:names
+
+    - name: readmes
+      glob:
+        - "applications/web/application/routes.ts"
+        - "applications/web/application/routes/*"
+        - "applications/web/application/components/*"
+        - "packages/components/package.json"
+        - "packages/components/README.md"
+      run: pnpm run --silent lint:readmes
 
     - name: eslint
       glob: "*.{ts,tsx}"
