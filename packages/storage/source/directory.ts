@@ -111,6 +111,16 @@ export class Directory extends DurableObject<unknown> {
     });
   }
 
+  /** Removes the identity only when it belongs to `userId`; the `users` row stays. */
+  unlinkIdentity(provider: string, subject: string, userId: string): void {
+    this.ctx.storage.sql.exec(
+      "DELETE FROM identities WHERE provider = ? AND subject = ? AND user_id = ?",
+      provider,
+      subject,
+      userId,
+    );
+  }
+
   createAttempt(input: {
     provider: string;
     purpose: AttemptPurpose;

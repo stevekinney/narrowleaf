@@ -1,6 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { decodeCursor, encodeCursor } from "@narrowleaf/domain/cursor";
 import { isUuid } from "@narrowleaf/domain/is-uuid";
+import { normalizeDisplayName } from "@narrowleaf/domain/normalize-display-name";
 import { normalizeTitle } from "@narrowleaf/domain/normalize-title";
 import type { Task, TaskStatus } from "@narrowleaf/domain/task";
 import { normalizeTimeZone } from "@narrowleaf/domain/time-zone";
@@ -164,6 +165,80 @@ export class OwnerStore extends DurableObject<unknown> {
       displayName: row.display_name,
       timeZone: row.time_zone,
     };
+  }
+
+  /** Changes nothing and returns `{ error }` for a name that is empty or too long. */
+  renameProfile(
+    displayName: string,
+  ): { displayName: string } | { error: "empty" | "too-long" } {
+    const normalized = normalizeDisplayName(displayName);
+    if (!normalized.ok) return { error: normalized.error };
+    const storage = this.ctx.storage;
+    storage.transactionSync(() => {
+      const updated = storage.sql.exec(
+        "UPDATE profile SET display_name = ? WHERE id = 1",
+        normalized.displayName,
+      );
+      if (updated.rowsWritten > 0) this.bumpVersion();
+    });
+    return { displayName: normalized.displayName };
+  }
+
+  /** Throws for a `credential_id` that is already here; the caller checks `getPasskey` first. */
+  addPasskey(passkey: NewPasskey): void {
+    this.ctx.storage.transactionSync(() => {
+      this.insertPasskey(passkey, Date.now());
+      this.bumpVersion();
+    });
+  }
+
+  /** Oldest first. `rowid` breaks the tie when two passkeys were added in the same millisecond. */
+  listPasskeys(): {
+    credentialId: string;
+    name: string;
+    createdAt: number;
+    lastUsedAt: number | null;
+  }[] {
+    return this.ctx.storage.sql
+      .exec<{
+        credential_id: string;
+        name: string;
+        created_at: number;
+        last_used_at: number | null;
+      }>(
+        "SELECT credential_id, name, created_at, last_used_at FROM passkeys ORDER BY created_at ASC, rowid ASC",
+      )
+      .toArray()
+      .map((row) => ({
+        credentialId: row.credential_id,
+        name: row.name,
+        createdAt: row.created_at,
+        lastUsedAt: row.last_used_at,
+      }));
+  }
+
+  /** The last passkey stays (409), so a person is never left with no way to sign in. */
+  removePasskey(
+    credentialId: string,
+  ): { removed: true } | { status: 404 } | { status: 409 } {
+    const storage = this.ctx.storage;
+    return storage.transactionSync(() => {
+      const total = storage.sql
+        .exec<{ total: number }>("SELECT count(*) AS total FROM passkeys")
+        .one().total;
+      const known =
+        storage.sql
+          .exec("SELECT 1 FROM passkeys WHERE credential_id = ?", credentialId)
+          .toArray().length > 0;
+      if (!known) return { status: 404 as const };
+      if (total <= 1) return { status: 409 as const };
+      storage.sql.exec(
+        "DELETE FROM passkeys WHERE credential_id = ?",
+        credentialId,
+      );
+      this.bumpVersion();
+      return { removed: true as const };
+    });
   }
 
   getPasskey(credentialId: string): StoredPasskey | null {
