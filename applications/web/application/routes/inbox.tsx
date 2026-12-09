@@ -17,12 +17,14 @@ import { InboxTaskList } from "../components/inbox-task-list.tsx";
 import { ListFilterNavigation } from "../components/list-filter-navigation.tsx";
 import { pendingCapture } from "../library/capture/pending-capture.ts";
 import { captureTask } from "../library/capture-task.ts";
+import { completeFromForm } from "../library/complete-tasks.ts";
 import { useConnectionState } from "../library/connection-state.ts";
 import { requestIdContext } from "../library/context.ts";
 import { callDurableObject } from "../library/durable-object-call.ts";
 import { requireOwner } from "../library/middleware/session.ts";
 import { StatusRegion } from "../library/status-announcement.tsx";
 import { useDelayedFlag } from "../library/use-delayed-flag.ts";
+import { useFocusAfterCompletion } from "../library/use-focus-after-completion.ts";
 
 const pageSize = 20;
 
@@ -32,8 +34,12 @@ export function meta() {
 
 export async function action({ request, context }: Route.ActionArgs) {
   const form = await request.formData();
-  if (form.get("intent") === "capture") {
+  const intent = form.get("intent");
+  if (intent === "capture") {
     return captureTask({ context, request, form });
+  }
+  if (intent === "complete") {
+    return completeFromForm({ context, request, form });
   }
   return data({ error: "invalid" }, { status: 422 });
 }
@@ -75,6 +81,10 @@ export default function Inbox() {
   const fetcher = useFetcher({ key: "capture" });
   const { offline, sessionEnded } = useConnectionState();
   const blocked = offline || sessionEnded;
+  useFocusAfterCompletion({
+    visibleIds: items.map((task) => task.id),
+    onLaterPage,
+  });
   if (shared === undefined)
     throw new Error("The signed-in layout didn't load.");
   const capture = pendingCapture({

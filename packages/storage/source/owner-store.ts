@@ -110,6 +110,11 @@ export type CaptureResult =
   | { fieldErrors: { title: "invalid-id" | "empty" | "too-long" } }
   | { status: 429; retryAfterSeconds: number };
 
+export type CompleteResult =
+  | { task: Task; alreadyDone: boolean }
+  | { status: 404 }
+  | { status: 429; retryAfterSeconds: number };
+
 type NewOwner = { userId: string; displayName: string; timeZone: string };
 
 // One person's data (documentation/decisions/0004-durable-object-per-person.md).
@@ -384,6 +389,42 @@ export class OwnerStore extends DurableObject<unknown> {
         version,
       };
       return { task };
+    });
+  }
+
+  /**
+   * Checks run in this order, and a step that returns writes nothing
+   * (documentation/steel-thread-contract.md, "Marking done"). A task that is already done answers
+   * from the row, so a retry at the write limit still finds it done. Someone else's id is a 404
+   * because this object holds only this person's tasks.
+   */
+  completeTask(id: string): CompleteResult {
+    if (!isUuid(id)) return { status: 404 };
+    const existing = this.findTask(id);
+    if (existing === null) return { status: 404 };
+    if (existing.status === "done")
+      return { task: existing, alreadyDone: true };
+    const storage = this.ctx.storage;
+    return storage.transactionSync(() => {
+      const allowance = takeWriteAllowance(storage.sql, Date.now());
+      if (!allowance.allowed) {
+        return { status: 429, retryAfterSeconds: allowance.retryAfterSeconds };
+      }
+      const now = Date.now();
+      const version = this.bumpVersion();
+      storage.sql.exec(
+        "UPDATE tasks SET status = 'done', completed_at = ?, version = ? WHERE id = ?",
+        now,
+        version,
+        id,
+      );
+      const task: Task = {
+        ...existing,
+        status: "done",
+        completedAt: now,
+        version,
+      };
+      return { task, alreadyDone: false };
     });
   }
 
