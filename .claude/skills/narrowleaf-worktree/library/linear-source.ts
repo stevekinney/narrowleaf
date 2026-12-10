@@ -3,6 +3,7 @@
 import type { EngineInterface } from "claude-code";
 
 import type { Blocker, IssueEvidence } from "../types";
+import { describeSearch, findLinearServer } from "./linear-server";
 import { messageOf } from "./local-commands";
 import { parseIssue, withBlockerIssue } from "./linear-evidence";
 
@@ -100,14 +101,43 @@ async function completeBlockers(
   return completed;
 }
 
+/**
+ * The configured server first. When the engine has no such server, look for the one connected
+ * server that has Linear's tools and use it, so a connector under another name still works.
+ */
+async function firstIssue(
+  $: Engine,
+  configured: string,
+  identifier: string,
+): Promise<{ server: string; raw: RawResult }> {
+  const request = { identifier, includeRelations: true };
+  const raw = await getIssue($, { server: configured, ...request });
+  if (!("failure" in raw) || raw.failure.kind !== "not-connected") {
+    return { server: configured, raw };
+  }
+  const search = await findLinearServer($);
+  if (search.kind !== "found" || search.server === configured) {
+    return {
+      server: configured,
+      raw: {
+        failure: {
+          kind: "not-connected",
+          reason: `${raw.failure.reason}${describeSearch(search)}`,
+        },
+      },
+    };
+  }
+  return {
+    server: search.server,
+    raw: await getIssue($, { server: search.server, ...request }),
+  };
+}
+
 export function createMcpLinearSource($: Engine, server: string): LinearSource {
   return {
     async fetchIssue(identifier) {
-      const raw = await getIssue($, {
-        server,
-        identifier,
-        includeRelations: true,
-      });
+      const first = await firstIssue($, server, identifier);
+      const raw = first.raw;
       if ("failure" in raw) return raw.failure;
       const evidence = parseIssue(raw.json);
       if (typeof evidence === "string")
@@ -115,7 +145,11 @@ export function createMcpLinearSource($: Engine, server: string): LinearSource {
       if (evidence.identifier.toUpperCase() !== identifier.toUpperCase()) {
         return { kind: "not-found" };
       }
-      const blockers = await completeBlockers($, server, evidence.blockers);
+      const blockers = await completeBlockers(
+        $,
+        first.server,
+        evidence.blockers,
+      );
       return { kind: "ok", evidence: { ...evidence, blockers } };
     },
   };

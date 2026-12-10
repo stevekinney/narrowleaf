@@ -246,6 +246,13 @@ test("with nothing selected the tab says not configured and reads nothing", asyn
       text: /Select the account, Worker, environment/,
     }),
   ).toBeDefined();
+  // Selecting a target would lead nowhere yet, and the tab says so.
+  expect(
+    await ui.find({
+      type: "Text",
+      text: /No read-only Cloudflare reader is wired yet \(NL-86\)/,
+    }),
+  ).toBeDefined();
   await ui.unmount();
 });
 
