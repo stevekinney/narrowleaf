@@ -14,7 +14,11 @@ export type BandOptions = {
 export async function band($: Engine, ui: Ui, options: BandOptions) {
   const { Box, Text, Button } = ui;
   const text = bandText(
-    { local: await readLocal($), linear: await readLinear($) },
+    {
+      local: await readLocal($),
+      linear: await readLinear($),
+      now: await $.clock.now(),
+    },
     textColumns(options.bodyColumns),
   );
   return (
