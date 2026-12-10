@@ -175,6 +175,10 @@ const statusText: Record<CloudflareView["status"], string> = {
   error: "Could not read; showing the last snapshot",
 };
 
+// Selecting a target is not enough yet: say so, instead of sending the person to /config for nothing.
+const unwiredHint =
+  "No read-only Cloudflare reader is wired yet (NL-86), so selecting a target will not show versions.";
+
 /** The words the Cloudflare tab draws. Unmatched evidence reads "unknown", never "pass". */
 export function describeCloudflare(
   view: CloudflareView,
@@ -191,6 +195,7 @@ export function describeCloudflare(
     lines.rows.push(
       `Select the ${view.missing.join(", ") || "Cloudflare target"} in /config.`,
     );
+    lines.rows.push(unwiredHint);
   }
   if (view.message !== null) lines.rows.push(view.message);
   if (view.snapshot === null) return lines;
