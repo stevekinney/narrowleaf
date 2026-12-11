@@ -68,6 +68,8 @@ const thirdPartyNames = {
   params: true,
   // WebAuthn's `PublicKeyCredentialCreationOptions.pubKeyCredParams`
   pubKeyCredParams: true,
+  // The OAuth provider's `completeAuthorization({ props })` and its `ctx.props`
+  props: true,
   // Node's `child_process` spawn option `env`
   env: true,
 };

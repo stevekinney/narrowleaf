@@ -12,6 +12,8 @@ virtualStoreType: global
 # Install scripts are blocked unless listed here. Lefthook's own postinstall
 # isn't needed: the `prepare` script runs `lefthook install`.
 allowBuilds:
+  # Pulled in by agents through mimetext; its postinstall only prints a banner.
+  core-js-pure: false
   esbuild: true
   lefthook: false
   workerd: true
@@ -22,9 +24,12 @@ catalog:
   "@base-ui/react": 1.9.0
   "@cloudflare/vite-plugin": 1.72.1
   "@cloudflare/vitest-plugin": 1.11.0
+  "@cloudflare/workers-oauth-provider": 1.4.1
   "@cloudflare/workers-types": 5.20261207.1
   "@fontsource-variable/source-serif-4": 5.3.2
   "@fontsource-variable/space-grotesk": 5.3.1
+  "@modelcontextprotocol/client": 2.4.0
+  "@modelcontextprotocol/server": 2.4.0
   "@playwright/test": 1.65.2
   "@react-router/dev": 8.5.3
   "@simplewebauthn/browser": 14.0.0
@@ -33,6 +38,7 @@ catalog:
   "@types/node": 24.19.4
   "@types/react": 19.3.3
   "@types/react-dom": 19.3.0
+  agents: 0.35.1
   class-variance-authority: 0.7.1
   clsx: 2.1.1
   isbot: 5.2.5
@@ -49,6 +55,7 @@ catalog:
   vite: 8.4.2
   vitest: 5.1.2
   wrangler: 4.172.0
+  zod: 4.6.7
 
 minimumReleaseAgeExclude:
   - "@cloudflare/workerd-darwin-64@1.20261207.1"
@@ -64,3 +71,9 @@ minimumReleaseAgeExclude:
   - wrangler@4.172.0
   - "@cloudflare/vitest-plugin@1.11.0"
   - lucide-react@1.89.0
+
+# The OAuth provider ships agent skills. Without this line pnpm 12 lists them as "awaiting approval"
+# on every install; declining keeps them out of the repository.
+permissions:
+  "@cloudflare/workers-oauth-provider":
+    skills: false

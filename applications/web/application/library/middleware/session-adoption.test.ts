@@ -9,6 +9,7 @@ import {
   ownerIdContext,
   requestIdContext,
   sessionEndedContext,
+  sessionIdContext,
 } from "../context.ts";
 import { sessionMiddleware } from "./session.ts";
 
@@ -107,6 +108,21 @@ describe("adoption and cookies", () => {
     );
     expect(context.get(ownerIdContext)).toBe(sam.ownerId);
     expect(context.get(ownerIdContext)).not.toBe(alex.ownerId);
+  });
+
+  test("a verified session exposes its id, and the adopted development user has none", async () => {
+    const { alexName, alex } = await people();
+    const withCookie = localhostContext(alexName);
+    await run(
+      new Request("http://localhost/", { headers: { Cookie: alex.cookie } }),
+      withCookie,
+    );
+    expect(withCookie.get(sessionIdContext)).toBe(alex.sessionId);
+
+    const adopted = localhostContext(alexName);
+    await run(new Request("http://localhost/"), adopted);
+    expect(adopted.get(ownerIdContext)).toBe(alex.ownerId);
+    expect(adopted.get(sessionIdContext)).toBeNull();
   });
 
   test("the wrong secret ends the session and then adopts the development user", async () => {

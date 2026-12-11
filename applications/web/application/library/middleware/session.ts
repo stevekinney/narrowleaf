@@ -6,6 +6,7 @@ import {
   ownerIdContext,
   requestIdContext,
   sessionEndedContext,
+  sessionIdContext,
   userContext,
 } from "../context.ts";
 import { callDurableObject } from "../durable-object-call.ts";
@@ -27,7 +28,7 @@ type Owner = { ownerId: string; user: DurableObjectStub<User> };
 async function findValidSession(
   context: Context,
   request: Request,
-): Promise<Owner | null> {
+): Promise<(Owner & { sessionId: string }) | null> {
   const session = parseSessionCookie(request);
   if (session === null) return null;
   const { environment } = context.get(cloudflareContext);
@@ -43,7 +44,9 @@ async function findValidSession(
     () => user.verifySession(session.sessionId, session.secret),
     options,
   );
-  return verified ? { ownerId: session.userId, user } : null;
+  return verified
+    ? { ownerId: session.userId, user, sessionId: session.sessionId }
+    : null;
 }
 
 function setOwner(context: Context, owner: Owner): void {
@@ -74,6 +77,8 @@ export const sessionMiddleware: MiddlewareFunction<Response> = async (
   const valid = await findValidSession(context, request);
   const owner = valid ?? (await adoptDevelopmentUser(context, request));
   if (owner !== null) setOwner(context, owner);
+  // Only a verified session has an id; the adopted development user does not.
+  if (valid !== null) context.set(sessionIdContext, valid.sessionId);
   const ended = valid === null && hasSessionCookie(request);
   if (ended) context.set(sessionEndedContext, true);
   const response = await next();

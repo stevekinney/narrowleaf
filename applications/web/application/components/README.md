@@ -99,6 +99,7 @@ Each file exports one component of the same name in PascalCase. "Used by" is the
 | [`PendingCapture`](pending-capture.tsx)              | The row for the capture in flight, or nothing.                                                            | `InboxTaskList`  |
 | [`PendingTaskRow`](pending-task-row.tsx)             | A row while its capture is saving: `Saving…` and a disabled box instead of dimming.                       | `PendingCapture` |
 | [`InboxEmptyState`](inbox-empty-state.tsx)           | What the Inbox says when it has no tasks.                                                                 | `inbox`          |
+| [`InboxRefreshError`](inbox-refresh-error.tsx)       | Says the open Inbox couldn't be updated, with the manual "Try again".                                     | `inbox`          |
 | [`InboxPagesNavigation`](inbox-pages-navigation.tsx) | Plain links to `?cursor=` pages, so paging works without JavaScript.                                      | `inbox`          |
 
 ### Done
@@ -120,11 +121,21 @@ Each file exports one component of the same name in PascalCase. "Used by" is the
 
 ### Profile
 
-| Component                                  | What it is                                                                                          | Used by           |
-| ------------------------------------------ | --------------------------------------------------------------------------------------------------- | ----------------- |
-| [`ProfileNameForm`](profile-name-form.tsx) | Rename. The server's refusal wins; otherwise a failed save has its own sentence.                    | `profile`         |
-| [`PasskeysSection`](passkeys-section.tsx)  | The person's passkeys, with removal. Focus moves once a removal finishes and its row is gone.       | `profile`         |
-| [`AddPasskey`](add-passkey.tsx)            | The second-passkey button and its ceremony. It never throws, and it stays focusable while it works. | `PasskeysSection` |
+| Component                                                            | What it is                                                                                          | Used by                        |
+| -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------ |
+| [`ProfileNameForm`](profile-name-form.tsx)                           | Rename. The server's refusal wins; otherwise a failed save has its own sentence.                    | `profile`                      |
+| [`PasskeysSection`](passkeys-section.tsx)                            | The person's passkeys, with removal. Focus moves once a removal finishes and its row is gone.       | `profile`                      |
+| [`AddPasskey`](add-passkey.tsx)                                      | The second-passkey button and its ceremony. It never throws, and it stays focusable while it works. | `PasskeysSection`              |
+| [`ConnectedApplicationsSection`](connected-applications-section.tsx) | The Connected apps list, with the disconnect flow and where focus goes afterwards.                  | `profile`                      |
+| [`ConnectedApplicationRow`](connected-application-row.tsx)           | One approval: the client's name, what it may do and when it was approved.                           | `ConnectedApplicationsSection` |
+| [`DisconnectDialog`](disconnect-dialog.tsx)                          | The confirmation for one approval. Opening focuses Cancel.                                          | `ConnectedApplicationsSection` |
+
+### Connecting a client
+
+| Component                           | What it is                                                                                                           | Used by           |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| [`ConsentForm`](consent-form.tsx)   | The client's name, one checkbox per requested permission, Allow and Deny. Both stay available with nothing selected. | `oauth-authorize` |
+| [`ConsentError`](consent-error.tsx) | The consent screen's error view, in one alert region.                                                                | `oauth-authorize` |
 
 ### Signing in and up
 

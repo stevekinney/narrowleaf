@@ -2,6 +2,7 @@ import { Button } from "@narrowleaf/components/button";
 import { cn } from "@narrowleaf/components/class-names";
 import type { Task } from "@narrowleaf/domain/task";
 import type { PendingCaptureValue } from "../library/capture/pending-capture.ts";
+import { taskListSlot } from "../library/live-inbox.ts";
 import { CompletableTaskRow } from "./completable-task-row.tsx";
 import { PendingCapture } from "./pending-capture.tsx";
 
@@ -32,6 +33,7 @@ export function InboxTaskList({
     <form method="post" className="flex flex-col gap-3">
       <input type="hidden" name="intent" value="complete" />
       <ul
+        data-slot={taskListSlot}
         aria-label="Inbox tasks"
         aria-busy={busy ? "true" : undefined}
         className={cn(

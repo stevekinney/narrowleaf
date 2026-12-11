@@ -5,7 +5,29 @@ import { normalizeDisplayName } from "@narrowleaf/domain/normalize-display-name"
 import { normalizeTitle } from "@narrowleaf/domain/normalize-title";
 import type { DoneItem, Task } from "@narrowleaf/domain/task";
 import { normalizeTimeZone } from "@narrowleaf/domain/time-zone";
+import type { McpScope } from "@narrowleaf/domain/mcp-scopes";
 import { listDonePage } from "./list-done.ts";
+import {
+  closeSessionSockets,
+  finishSocketClose,
+  publishInboxVersion,
+  registerInboxSocket,
+} from "./inbox-updates.ts";
+import {
+  consumePending,
+  createPending,
+  findGrant,
+  insertGrant,
+  isLinkedAndActive,
+  linkProviderGrant,
+  listActiveGrants,
+  peekPending,
+  refuseGrant,
+  revokeGrant,
+  type GrantRefusal,
+  type LinkResult,
+  type McpGrant,
+} from "./mcp-grants.ts";
 import { applyMigrations } from "./migrations.ts";
 import {
   clarifyCapture,
@@ -268,6 +290,8 @@ export class User extends DurableObject<unknown> {
       );
       this.bumpVersion();
     });
+    // After the commit, in the same synchronous step: sockets this session registered close now.
+    closeSessionSockets(this.ctx, sessionId);
   }
 
   /** Development only: the caller passes a constant list, so titles aren't normalized here. */
@@ -441,6 +465,24 @@ export class User extends DurableObject<unknown> {
     return { items: kept.map(toTask), nextCursor, total: this.inboxTotal() };
   }
 
+  /** `inboxTotal` and the version it was read at, in one synchronous step. */
+  inboxSummary(): { total: number; version: number } {
+    return { total: this.inboxTotal(), version: this.getVersion() };
+  }
+
+  /**
+   * `listInbox` and the version it was read at, in one synchronous step, so the version is exactly
+   * the state the page shows (documentation/decisions/0036-refresh-the-open-inbox-after-remote-capture.md).
+   */
+  inboxPage(options: { cursor: string | null; limit: number }): {
+    items: Task[];
+    nextCursor: string | null;
+    total: number;
+    version: number;
+  } {
+    return { ...this.listInbox(options), version: this.getVersion() };
+  }
+
   /** Newest completion first, then by id (documentation/decisions/0015-task-list-contract.md). */
   listDone(options: { cursor: string | null; limit: number }): {
     items: DoneItem[];
@@ -448,6 +490,123 @@ export class User extends DurableObject<unknown> {
     total: number;
   } {
     return listDonePage(this.ctx.storage.sql, options);
+  }
+
+  createPendingConsent(input: {
+    authorizationUrl: string;
+    bindingHash: string;
+  }) {
+    return this.inTransaction((sql, bump) =>
+      createPending(sql, bump, { ...input, now: Date.now() }),
+    );
+  }
+
+  /** The live consent for this reference and browser; nothing changes. */
+  peekPendingConsent(reference: string, bindingHash: string) {
+    const now = Date.now();
+    return peekPending(this.ctx.storage.sql, { reference, bindingHash, now });
+  }
+
+  /** Uses the consent up, so a repeat finds none (a denial does this). */
+  consumePendingConsent(reference: string, bindingHash: string) {
+    return this.inTransaction((sql, bump) =>
+      consumePending(sql, bump, { reference, bindingHash, now: Date.now() }),
+    );
+  }
+
+  /** Uses the consent up and makes the grant in one step, so a consumed reference never grants. */
+  approvePendingConsent(
+    reference: string,
+    bindingHash: string,
+    grant: { clientName: string; scopes: McpScope[] },
+  ): { authorizationUrl: string; grantId: string } | null {
+    if (grant.scopes.length === 0) return null; // A grant needs a scope; the reference stays live.
+    return this.inTransaction((sql, bump) => {
+      const now = Date.now();
+      const found = consumePending(sql, bump, { reference, bindingHash, now });
+      if (found === null) return null;
+      const grantId = insertGrant(sql, { ...grant, now });
+      return { authorizationUrl: found.authorizationUrl, grantId };
+    });
+  }
+
+  /** Approvals that haven't been disconnected, newest first. */
+  listMcpGrants(): McpGrant[] {
+    return listActiveGrants(this.ctx.storage.sql);
+  }
+
+  getMcpGrant(id: string) {
+    return findGrant(this.ctx.storage.sql, id);
+  }
+
+  /** Owner-scoped and repeatable: unknown is `null`, and a second revoke changes nothing. */
+  revokeMcpGrant(id: string) {
+    return this.inTransaction((sql, bump) =>
+      revokeGrant(sql, bump, { id, now: Date.now() }),
+    );
+  }
+
+  linkMcpProviderGrant(id: string, providerGrantId: string): LinkResult {
+    return this.inTransaction((sql, bump) =>
+      linkProviderGrant(sql, bump, { id, providerGrantId }),
+    );
+  }
+
+  isMcpGrantLinked(id: string, providerGrantId: string): boolean {
+    return isLinkedAndActive(this.ctx.storage.sql, { id, providerGrantId });
+  }
+
+  /** The grant check and the read share this one synchronous call. */
+  listInboxForGrant(
+    grantId: string,
+    options: { cursor: string | null; limit: number },
+  ) {
+    const refusal = refuseGrant(this.ctx.storage.sql, grantId, "mcp:read");
+    return refusal ?? this.listInbox(options);
+  }
+
+  /** The grant check and the capture share this one synchronous call, and a refusal writes nothing. */
+  captureForGrant(
+    grantId: string,
+    id: string,
+    title: string,
+  ): CaptureResult | GrantRefusal {
+    const refusal = refuseGrant(this.ctx.storage.sql, grantId, "mcp:capture");
+    return refusal ?? this.captureAndPublish(id, title);
+  }
+
+  /**
+   * `fetch` is only the Inbox update socket, and only the Worker reaches it, after it verified the
+   * browser's session. The object checks that session again as it registers the socket
+   * (documentation/decisions/0036-refresh-the-open-inbox-after-remote-capture.md).
+   */
+  override fetch(request: Request): Response {
+    return registerInboxSocket(this.ctx, request, () => this.getVersion());
+  }
+
+  /** Sends the current version to every open Inbox socket; returns how many it reached. */
+  publishInboxVersion(): number {
+    return publishInboxVersion(this.ctx, this.getVersion());
+  }
+
+  /**
+   * `captureToInbox` that then tells open Inboxes, and only when the capture wrote: a repeated id,
+   * a rejected title and a write at the limit leave the version alone and send nothing. Remote
+   * (MCP) capture calls this after it has checked the grant, never before.
+   */
+  captureAndPublish(id: string, title: string): CaptureResult {
+    const before = this.getVersion();
+    const result = this.captureToInbox(id, title);
+    if (this.getVersion() > before) this.publishInboxVersion();
+    return result;
+  }
+
+  override webSocketMessage(): void {
+    // The sockets only listen.
+  }
+
+  override webSocketClose(socket: WebSocket, code: number): void {
+    finishSocketClose(socket, code);
   }
 
   getVersion(): number {
@@ -479,6 +638,15 @@ export class User extends DurableObject<unknown> {
       passkey.name,
       now,
       passkey.lastUsedAt,
+    );
+  }
+
+  private inTransaction<Result>(
+    work: (sql: SqlStorage, bump: () => number) => Result,
+  ): Result {
+    const storage = this.ctx.storage;
+    return storage.transactionSync(() =>
+      work(storage.sql, () => this.bumpVersion()),
     );
   }
 
