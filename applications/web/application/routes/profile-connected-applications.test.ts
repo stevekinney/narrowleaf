@@ -317,8 +317,12 @@ test("when the durable revoke fails, the provider is not touched and the error s
     }),
   ).rejects.toBeDefined();
   expect(revokeGrant).not.toHaveBeenCalled();
-  // Nothing was revoked, so the grant still works.
+  // Nothing was revoked, so the grant still works, and Profile still lists the row with its control.
   expect(await real.listMcpGrants()).toHaveLength(1);
+  const html = await (await get("/profile", person.cookie)).text();
+  expect(html).toContain("Claude Code");
+  expect(html).toMatch(/aria-label="Disconnect Claude Code, approved /);
+  expect(html).not.toContain("No connected apps");
 });
 
 test("when the provider cleanup fails after the durable revoke, the disconnect still holds and only a request id and code are logged", async () => {

@@ -1,86 +1,35 @@
-import { expect, type Page, type TestInfo } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { uniqueDevName } from "./support/development-user.ts";
 import { expectNoSeriousViolations } from "./support/accessibility.ts";
 import { tabTo } from "./support/keyboard.ts";
 import {
-  beginAuthorization,
+  allow,
+  allowWithKeyboard,
+  baseOf,
+  captureBox,
+  captureLabel,
+  connected,
+  deny,
+  emptySelection,
+  readBox,
+  readLabel,
+  startConnection,
+  untick,
+} from "./support/mcp-connection.ts";
+import {
   callTool,
   callbackQuery,
-  exchangeCode,
   callbackAddress,
   closeCallbackListeners,
   refresh,
-  type Authorization,
 } from "./support/oauth-client.ts";
 import { signInAs } from "./support/sign-in.ts";
 import { test } from "./support/two-people.ts";
 import { openProfile } from "./support/profile.ts";
 
-const readLabel = "Read your Inbox";
-const captureLabel = "Add items to your Inbox";
-const emptySelection = "Select at least one permission.";
-
 test.afterEach(async () => {
   await closeCallbackListeners();
 });
-
-const readBox = (page: Page) => page.getByRole("checkbox", { name: readLabel });
-const captureBox = (page: Page) =>
-  page.getByRole("checkbox", { name: captureLabel });
-const allow = (page: Page) => page.getByRole("button", { name: "Allow" });
-const deny = (page: Page) => page.getByRole("button", { name: "Deny" });
-
-function baseOf(testInfo: TestInfo): string {
-  const baseURL = testInfo.project.use.baseURL;
-  if (baseURL === undefined) throw new Error("There is no base URL.");
-  return baseURL;
-}
-
-/** Signs a new person in and sends them through the client's authorization request. */
-async function startConnection(
-  page: Page,
-  testInfo: TestInfo,
-  options: { clientName?: string; scope?: string } = {},
-): Promise<Authorization> {
-  const baseURL = baseOf(testInfo);
-  await signInAs(page, uniqueDevName(testInfo));
-  const authorization = await beginAuthorization(
-    page.request,
-    baseURL,
-    options,
-  );
-  await page.goto(authorization.url);
-  await expect(
-    page.getByRole("heading", { level: 1, name: /^Connect / }),
-  ).toBeVisible();
-  return authorization;
-}
-
-/** Presses Allow with the keyboard and waits for the browser to land on the client's address. */
-async function allowWithKeyboard(page: Page): Promise<URLSearchParams> {
-  await tabTo(page, allow(page));
-  await page.keyboard.press("Enter");
-  await page.waitForURL(callbackAddress);
-  return callbackQuery(page);
-}
-
-async function untick(page: Page, label: string): Promise<void> {
-  const box = page.getByRole("checkbox", { name: label });
-  await tabTo(page, box);
-  await page.keyboard.press("Space");
-  await expect(box).not.toBeChecked();
-}
-
-async function connected(
-  page: Page,
-  authorization: Authorization,
-  query: URLSearchParams,
-) {
-  const code = query.get("code");
-  expect(code).not.toBeNull();
-  expect(query.get("state")).toBe(authorization.state);
-  return await exchangeCode(page.request, authorization, code ?? "");
-}
 
 test("Deny sends access_denied with the state and connects nothing", async ({
   page,
@@ -165,7 +114,13 @@ test("Allow with nothing selected says so, keeps the page and grants nothing", a
   await untick(page, readLabel);
   await untick(page, captureLabel);
   await tabTo(page, allow(page));
+  const submitted = page.waitForResponse(
+    (response) =>
+      response.request().method() === "POST" &&
+      new URL(response.url()).pathname.startsWith("/authorize"),
+  );
   await page.keyboard.press("Enter");
+  expect((await submitted).status()).toBe(422);
 
   const message = page.getByRole("alert").filter({ hasText: emptySelection });
   await expect(message).toBeVisible();
@@ -179,9 +134,25 @@ test("Allow with nothing selected says so, keeps the page and grants nothing", a
 
   // The request is still live: choosing one permission and allowing connects.
   await page.keyboard.press("Space");
+  await expect(readBox(page)).toBeChecked();
+  await expect(captureBox(page)).not.toBeChecked();
   const query = await allowWithKeyboard(page);
-  expect(query.get("state")).toBe(authorization.state);
-  expect(query.get("code")).not.toBeNull();
+  const tokens = await connected(page, authorization, query);
+
+  // Exactly the corrected selection was granted: Read, and not Capture.
+  const refused = await callTool(page.request, tokens.accessToken, {
+    name: "capture_to_inbox",
+    arguments: { id: crypto.randomUUID(), title: "Not allowed" },
+  });
+  expect(refused.result?.structuredContent).toMatchObject({
+    error: "insufficient_scope",
+    status: 403,
+  });
+  await openProfile(page);
+  const rows = page.getByRole("listitem").filter({ hasText: "Claude Code" });
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText(readLabel);
+  await expect(rows).not.toContainText(captureLabel);
 });
 
 async function openProfileInNewPage(page: Page): Promise<void> {

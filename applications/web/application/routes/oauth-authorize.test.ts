@@ -170,12 +170,16 @@ test("Allow with nothing selected is a 422 that keeps the request and grants not
   expect(html).toContain("Read your Inbox");
   expect(html.match(/checked=""/g) ?? []).toHaveLength(0);
   expect(await storeFor(person.ownerId).listMcpGrants()).toEqual([]);
-  // The same screen can still be answered.
+  // The same screen can still be answered, and exactly the corrected selection is granted.
   const retry = await submitConsent(consent, {
     decision: "allow",
     scopes: ["mcp:capture"],
   });
   expect(retry.status).toBe(302);
+  expect(queryOf(retry).get("code")).not.toBeNull();
+  const grants = await storeFor(person.ownerId).listMcpGrants();
+  expect(grants).toHaveLength(1);
+  expect(grants[0]?.scopes).toEqual(["mcp:capture"]);
 });
 
 test("Allow with a scope the client didn't ask for is refused and grants nothing", async () => {
@@ -214,7 +218,10 @@ test("a consent answers once: a second Allow is stale and a denied one cannot th
     scopes: ["mcp:read"],
   });
   expect(second.status).toBe(400);
-  expect(await second.text()).toContain("no longer active");
+  expect(await second.text()).toMatch(
+    /<p role="alert"[^>]*>This connection request is no longer active\. Start again in your client\.<\/p>/,
+  );
+  expect(second.headers.get("Location")).toBeNull();
   expect(await storeFor(person.ownerId).listMcpGrants()).toHaveLength(1);
 
   const denied = await startConsent();
