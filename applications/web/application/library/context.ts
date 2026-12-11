@@ -17,3 +17,6 @@ export const ownerIdContext = createContext<string | null>(null);
 export const userContext = createContext<DurableObjectStub<User> | null>(null);
 
 export const sessionEndedContext = createContext<boolean>(false);
+
+/** The id of the verified session behind this request, or `null` when there is none (the development user has no session). */
+export const sessionIdContext = createContext<string | null>(null);

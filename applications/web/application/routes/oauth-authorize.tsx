@@ -8,7 +8,11 @@ import { data, redirect, useActionData } from "react-router";
 import type { Route } from "./+types/oauth-authorize";
 import { ConsentError } from "../components/consent-error.tsx";
 import { ConsentForm } from "../components/consent-form.tsx";
-import { oauthContext, requestIdContext } from "../library/context.ts";
+import {
+  oauthContext,
+  requestIdContext,
+  sessionIdContext,
+} from "../library/context.ts";
 import {
   callDurableObject,
   thrownStatus,
@@ -78,7 +82,10 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   }
   const { user } = requireOwner(context, request);
   const secret = readBindingSecret(request) ?? newBindingSecret();
-  const bindingHash = await hashBindingSecret(secret);
+  const bindingHash = await hashBindingSecret(
+    secret,
+    context.get(sessionIdContext),
+  );
   if (bindingHash === null) throw notFound(context);
   const options = { requestId: context.get(requestIdContext) };
   try {
@@ -220,7 +227,10 @@ type Answer = {
 async function answer({ oauth, owner, context, request, form }: Answer) {
   const reference = form.get("reference");
   const secret = readBindingSecret(request);
-  const bindingHash = secret === null ? null : await hashBindingSecret(secret);
+  const bindingHash =
+    secret === null
+      ? null
+      : await hashBindingSecret(secret, context.get(sessionIdContext));
   if (typeof reference !== "string" || !isUuid(reference))
     return staleResponse();
   if (bindingHash === null) return staleResponse();

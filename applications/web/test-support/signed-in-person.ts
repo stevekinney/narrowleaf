@@ -6,6 +6,7 @@ import {
   directoryStub,
   userForId,
 } from "../application/library/authentication/sign-in.ts";
+import { serializeSessionCookie } from "../application/library/session-cookie.ts";
 import {
   cloudflareContext,
   requestIdContext,
@@ -77,7 +78,12 @@ async function addSeededPasskeys(
  */
 export async function createSignedInPerson(
   options: { displayName?: string; passkeys?: number; origin?: string } = {},
-): Promise<{ ownerId: string; cookie: string; passkeyIds: string[] }> {
+): Promise<{
+  ownerId: string;
+  cookie: string;
+  sessionId: string;
+  passkeyIds: string[];
+}> {
   const result = await completeSignIn(
     developmentIdentity(options.displayName),
     testContext(),
@@ -93,5 +99,30 @@ export async function createSignedInPerson(
     result.ownerId,
     options.passkeys ?? 0,
   );
-  return { ownerId: result.ownerId, cookie, passkeyIds };
+  return {
+    ownerId: result.ownerId,
+    cookie,
+    sessionId: sessionIdOf(cookie),
+    passkeyIds,
+  };
+}
+
+/** The session id in a `name=userId.sessionId.secret` cookie. */
+function sessionIdOf(cookie: string): string {
+  const value = cookie.slice(cookie.indexOf("=") + 1);
+  return value.split(".")[1] ?? "";
+}
+
+/** A second, separate session for a person who already has one: its `Cookie` header value and id. */
+export async function addSession(
+  ownerId: string,
+  origin: string,
+): Promise<{ cookie: string; sessionId: string }> {
+  const session = await userForId(environment, ownerId).createSession();
+  const cookie = serializeSessionCookie(
+    { userId: ownerId, ...session },
+    `${origin}/`,
+  ).split(";")[0];
+  if (cookie === undefined) throw new Error("no cookie");
+  return { cookie, sessionId: sessionIdOf(cookie) };
 }

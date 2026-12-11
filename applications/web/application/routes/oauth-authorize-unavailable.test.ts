@@ -1,40 +1,18 @@
-import {
-  AuthorizationError,
-  type AuthRequest,
-  type OAuthHelpers,
-} from "@cloudflare/workers-oauth-provider";
 import { runInDurableObject } from "cloudflare:test";
 import { env as environment } from "cloudflare:workers";
-import { createElement, type FunctionComponent } from "react";
-import { renderToReadableStream } from "react-dom/server";
+import { expect, test } from "vitest";
 import {
-  createStaticHandler,
-  type ActionFunction,
-  type LoaderFunction,
-  createStaticRouter,
-  StaticRouterProvider,
-  useLoaderData,
-  type RouteObject,
-} from "react-router";
-import { expect, test, vi } from "vitest";
+  fakeProvider,
+  runConsentRoute,
+} from "../../test-support/consent-route.ts";
 import {
   authorizeUrl,
   openConsent,
   pkcePair,
-  redirectUri,
   registerClient,
   secureOrigin,
 } from "../../test-support/oauth-client.ts";
-import {
-  createSignedInPerson,
-  testContext,
-} from "../../test-support/signed-in-person.ts";
-import {
-  ownerIdContext,
-  oauthContext,
-  userContext,
-} from "../library/context.ts";
-import Authorize, { action, loader } from "./oauth-authorize.tsx";
+import { createSignedInPerson } from "../../test-support/signed-in-person.ts";
 
 // The Worker path can't make a Durable Object call fail, so these run the route's own loader,
 // action and component through React Router's static handler, with a store that fails one call and
@@ -65,88 +43,6 @@ function storeThatFails(ownerId: string, method: Failing, error = overloaded) {
       return Reflect.get(target, property) as unknown;
     },
   });
-}
-
-/** Like the provider, refuses a request with no query: the action's own re-render of the loader has none. */
-function authRequestFrom(request: Request): AuthRequest {
-  const query = new URL(request.url).searchParams;
-  if (!query.has("client_id")) {
-    throw new AuthorizationError("invalid_request", {
-      description: "No client.",
-    });
-  }
-  return {
-    responseType: "code",
-    clientId: query.get("client_id") ?? "",
-    redirectUri: query.get("redirect_uri") ?? "",
-    scope: (query.get("scope") ?? "").split(" "),
-    state: query.get("state") ?? "",
-    codeChallenge: query.get("code_challenge") ?? "",
-    codeChallengeMethod: "S256",
-    resource: query.get("resource") ?? "",
-  };
-}
-
-function fakeProvider() {
-  const completeAuthorization = vi.fn(() =>
-    Promise.resolve({ redirectTo: `${redirectUri}?code=fake&state=state-123` }),
-  );
-  const helpers = {
-    parseAuthRequest: (request: Request) =>
-      Promise.resolve().then(() => authRequestFrom(request)),
-    lookupClient: () => Promise.resolve({ clientName: "Claude Code" }),
-    completeAuthorization,
-  };
-  return { oauth: helpers as unknown as OAuthHelpers, completeAuthorization };
-}
-
-/** The route's component takes `loaderData` as a property, which React Router passes in the browser build. */
-function Screen() {
-  const loaderData: unknown = useLoaderData();
-  return createElement(
-    Authorize as unknown as FunctionComponent<{ loaderData: unknown }>,
-    { loaderData },
-  );
-}
-
-const routes: RouteObject[] = [
-  {
-    id: "routes/oauth-authorize",
-    path: "/authorize",
-    loader: loader as unknown as LoaderFunction,
-    action: action as unknown as ActionFunction,
-    Component: Screen,
-  },
-];
-
-/** Runs one request through the route and renders what the browser would get. */
-async function run(
-  request: Request,
-  setup: { ownerId: string; store: unknown; oauth: OAuthHelpers },
-) {
-  const context = testContext();
-  context.set(ownerIdContext, setup.ownerId);
-  context.set(userContext, setup.store as ReturnType<typeof storeFor>);
-  context.set(oauthContext, setup.oauth);
-  const result = await createStaticHandler(routes).query(request, {
-    requestContext: context,
-  });
-  if (result instanceof Response) {
-    return {
-      status: result.status,
-      location: result.headers.get("Location"),
-      html: "",
-    };
-  }
-  const stream = await renderToReadableStream(
-    createElement(StaticRouterProvider, {
-      router: createStaticRouter(routes, result),
-      context: result,
-      hydrate: false,
-    }),
-  );
-  const html = (await new Response(stream).text()).replaceAll("&#x27;", "'");
-  return { status: result.statusCode, location: null, html };
 }
 
 async function openFor(scope = "mcp:read mcp:capture") {
@@ -206,12 +102,13 @@ test("when the store is unavailable as the consent opens, the error view says so
   const clientId = await registerClient();
   const { challenge } = await pkcePair();
   const { oauth } = fakeProvider();
-  const result = await run(
+  const result = await runConsentRoute(
     new Request(authorizeUrl({ clientId, challenge }), {
       headers: { Cookie: person.cookie },
     }),
     {
       ownerId: person.ownerId,
+      sessionId: person.sessionId,
       store: storeThatFails(person.ownerId, "createPendingConsent"),
       oauth,
     },
@@ -226,10 +123,11 @@ test("when the store is unavailable as the consent opens, the error view says so
 test("when the store is unavailable as Allow is read, the screen stays with the selection and the request stays live", async () => {
   const { person, consent } = await openFor();
   const { oauth, completeAuthorization } = fakeProvider();
-  const failed = await run(
+  const failed = await runConsentRoute(
     consentPost(consent, { decision: "allow", scopes: ["mcp:read"] }),
     {
       ownerId: person.ownerId,
+      sessionId: person.sessionId,
       store: storeThatFails(person.ownerId, "peekPendingConsent"),
       oauth,
     },
@@ -246,9 +144,14 @@ test("when the store is unavailable as Allow is read, the screen stays with the 
   expect(await storeFor(person.ownerId).listMcpGrants()).toEqual([]);
 
   // The same form answered again, with the store back, is granted.
-  const retried = await run(
+  const retried = await runConsentRoute(
     consentPost(consent, { decision: "allow", scopes: ["mcp:read"] }),
-    { ownerId: person.ownerId, store: storeFor(person.ownerId), oauth },
+    {
+      ownerId: person.ownerId,
+      sessionId: person.sessionId,
+      store: storeFor(person.ownerId),
+      oauth,
+    },
   );
   expect(retried.status).toBe(302);
   expect(completeAuthorization).toHaveBeenCalledOnce();
@@ -257,10 +160,11 @@ test("when the store is unavailable as Allow is read, the screen stays with the 
 test("when Allow fails before it consumes the request, the screen stays and the retry is granted", async () => {
   const { person, consent } = await openFor();
   const { oauth, completeAuthorization } = fakeProvider();
-  const failed = await run(
+  const failed = await runConsentRoute(
     consentPost(consent, { decision: "allow", scopes: ["mcp:capture"] }),
     {
       ownerId: person.ownerId,
+      sessionId: person.sessionId,
       store: storeThatFails(person.ownerId, "approvePendingConsent"),
       oauth,
     },
@@ -272,9 +176,14 @@ test("when Allow fails before it consumes the request, the screen stays and the 
   expect(await storeFor(person.ownerId).listMcpGrants()).toEqual([]);
   expect(completeAuthorization).not.toHaveBeenCalled();
 
-  const retried = await run(
+  const retried = await runConsentRoute(
     consentPost(consent, { decision: "allow", scopes: ["mcp:capture"] }),
-    { ownerId: person.ownerId, store: storeFor(person.ownerId), oauth },
+    {
+      ownerId: person.ownerId,
+      sessionId: person.sessionId,
+      store: storeFor(person.ownerId),
+      oauth,
+    },
   );
   expect(retried.status).toBe(302);
   const [grant] = await storeFor(person.ownerId).listMcpGrants();
@@ -285,10 +194,11 @@ test("when Allow fails before it consumes the request, the screen stays and the 
 test("when Deny fails before it consumes the request, the screen stays and no redirect is sent", async () => {
   const { person, consent } = await openFor();
   const { oauth } = fakeProvider();
-  const failed = await run(
+  const failed = await runConsentRoute(
     consentPost(consent, { decision: "deny", scopes: ["mcp:read"] }),
     {
       ownerId: person.ownerId,
+      sessionId: person.sessionId,
       store: storeThatFails(person.ownerId, "consumePendingConsent"),
       oauth,
     },
@@ -298,9 +208,14 @@ test("when Deny fails before it consumes the request, the screen stays and no re
   expect(failed.html).toContain("Deny");
   expect(await pendingCount(person.ownerId)).toBe(1);
 
-  const retried = await run(
+  const retried = await runConsentRoute(
     consentPost(consent, { decision: "deny", scopes: [] }),
-    { ownerId: person.ownerId, store: storeFor(person.ownerId), oauth },
+    {
+      ownerId: person.ownerId,
+      sessionId: person.sessionId,
+      store: storeFor(person.ownerId),
+      oauth,
+    },
   );
   expect(retried.status).toBe(302);
   expect(retried.location).toContain("error=access_denied");
@@ -313,9 +228,14 @@ test("a failure that isn't temporary still reaches the error page", async () => 
   const broken = storeThatFails(person.ownerId, "peekPendingConsent", () =>
     Promise.reject(new Error("boom")),
   );
-  const result = await run(
+  const result = await runConsentRoute(
     consentPost(consent, { decision: "allow", scopes: ["mcp:read"] }),
-    { ownerId: person.ownerId, store: broken, oauth },
+    {
+      ownerId: person.ownerId,
+      sessionId: person.sessionId,
+      store: broken,
+      oauth,
+    },
   );
   expect(result.status).toBe(500);
   expect(result.html).not.toContain(unavailableMessage);

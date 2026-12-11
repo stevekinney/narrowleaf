@@ -34,12 +34,25 @@ export function newBindingSecret(): string {
   );
 }
 
-/** The hash the store keeps, or `null` for a secret that isn't one. */
+/**
+ * The hash the store keeps, or `null` for a secret that isn't one. With a verified session the
+ * session id goes into the hash, so a pending consent made in one session can't be answered from
+ * another session of the same person. Without one (the development user adopted without a session)
+ * the cookie secret alone binds it. Neither the secret nor the session id is stored.
+ */
 export async function hashBindingSecret(
   secret: string,
+  sessionId: string | null,
 ): Promise<string | null> {
   const bytes = decodeSecret(secret);
-  return bytes === null ? null : await hashSecret(bytes);
+  if (bytes === null) return null;
+  if (sessionId === null) return await hashSecret(bytes);
+  // The secret is always 32 bytes, so the session id after it can't shift into it.
+  const session = new TextEncoder().encode(`session:${sessionId}`);
+  const joined = new Uint8Array(bytes.length + session.length);
+  joined.set(bytes);
+  joined.set(session, bytes.length);
+  return await hashSecret(joined);
 }
 
 /** `Path=/` because the `__Host-` prefix requires it; the cookie only ever proves which browser it is. */

@@ -17,6 +17,7 @@ import {
   untick,
 } from "./support/mcp-connection.ts";
 import {
+  beginAuthorization,
   callTool,
   callbackQuery,
   callbackAddress,
@@ -272,4 +273,52 @@ test("another person's Profile and Disconnect cannot reach this approval", async
     arguments: {},
   });
   expect(still.status).toBe(200);
+});
+
+test("a consent made in one session of a person can't be answered from another session of theirs", async ({
+  pair,
+}, testInfo) => {
+  const { alex, sam } = pair;
+  const baseURL = baseOf(testInfo);
+  const name = uniqueDevName(testInfo);
+  await signInAs(alex.page, name);
+  const authorization = await beginAuthorization(alex.page.request, baseURL);
+  await alex.page.goto(authorization.url);
+  await expect(
+    alex.page.getByRole("heading", { level: 1, name: /^Connect / }),
+  ).toBeVisible();
+  const reference = await alex.page
+    .locator('input[name="reference"]')
+    .getAttribute("value");
+  expect(reference).not.toBeNull();
+
+  // A second session of the same person, in another browser that also holds A's consent cookie.
+  await signInAs(sam.page, name);
+  const binding = (await alex.context.cookies()).filter((cookie) =>
+    cookie.name.endsWith("mcp-consent"),
+  );
+  expect(binding).toHaveLength(1);
+  await sam.context.addCookies(binding);
+  for (const decision of ["allow", "deny"]) {
+    const refused = await sam.page.request.post(`${baseURL}/authorize`, {
+      form: { reference: reference ?? "", decision, scope: "mcp:read" },
+      headers: { Origin: baseURL },
+      maxRedirects: 0,
+    });
+    expect(refused.status()).toBe(400);
+    expect(refused.headers()["location"]).toBeUndefined();
+    expect(await refused.text()).toContain(
+      "This connection request is no longer active. Start again in your client.",
+    );
+  }
+
+  // The session that made the request can still answer it.
+  const query = await allowWithKeyboard(alex.page);
+  await connected(alex.page, authorization, query);
+
+  // It really was the same person: the other session sees the approval.
+  await openProfile(sam.page);
+  await expect(
+    sam.page.getByRole("listitem").filter({ hasText: "Claude Code" }),
+  ).toHaveCount(1);
 });
