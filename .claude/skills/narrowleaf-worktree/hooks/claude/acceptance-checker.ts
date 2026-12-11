@@ -1,6 +1,7 @@
 // A subagent the model can spawn to hold the branch's diff against the issue's acceptance criteria.
 // It reads and runs read-only Git; a guard on its Bash calls enforces that, not just the prompt.
 import type { EngineInterface, PluginOptions, Register } from "claude-code";
+import { shellCommands } from "../../library/shell-command";
 import { refusalFor } from "../conversation/guard-commands";
 
 type Hooks = Parameters<Register>[0];
@@ -23,8 +24,28 @@ A box ticked in Linear is a claim, not evidence. A criterion with no matching ch
 const readOnlyGit =
   /^git (?:diff|log|show|status|merge-base|rev-parse|branch --show-current|ls-files|blame)(?: [^;&|<>`$()\n]*)?$/;
 
+// Options those subcommands take that write a file or run a program. Git accepts a long option by any
+// unambiguous prefix, so `--outp=x` is `--output=x`: a word refuses when it names a prefix of these.
+const writingOptions = ["output", "ext-diff", "textconv"];
+
+function isWritingOption(word: string): boolean {
+  if (!word.startsWith("--")) return false;
+  const name = (word.slice(2).split("=")[0] ?? "").toLowerCase();
+  return writingOptions.some(
+    (option) =>
+      name.startsWith(option) ||
+      (name.length >= 2 && name !== "text" && option.startsWith(name)),
+  );
+}
+
 export function isReadOnlyCommand(command: string): boolean {
-  return readOnlyGit.test(command.trim());
+  if (!readOnlyGit.test(command.trim())) return false;
+  // Read the words as the shell hands them to git, so `"--output=x"` is seen without its quotes.
+  const commands = shellCommands(command);
+  return (
+    commands.length === 1 &&
+    !(commands[0] ?? []).some((word) => isWritingOption(word.text))
+  );
 }
 
 async function isChecker(

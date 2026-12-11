@@ -1,6 +1,7 @@
 // Refuses the four shell commands CLAUDE.md forbids, quoting the rule back to the model so it
 // changes course instead of retrying. The command is read as shell (library/shell-command.ts), so
-// `echo "--no-verify"` or a heredoc that mentions a rule is let through.
+// `echo "--no-verify"` or a heredoc that mentions a rule is let through, while a quoted flag such as
+// `pkill "-f" vite` is still a flag, because the shell strips the quotes.
 import type { PluginOptions, Register } from "claude-code";
 
 import {
@@ -45,7 +46,7 @@ function gitCommand(
   while (index < words.length) {
     const word = words[index];
     if (word === undefined) return null;
-    if (word.isQuoted || !word.text.startsWith("-")) {
+    if (!word.text.startsWith("-")) {
       return { subcommand: word.text, rest: words.slice(index) };
     }
     index += takesValue.has(word.text) ? 2 : 1;

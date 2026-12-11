@@ -4,7 +4,10 @@
 
 export type Word = {
   text: string;
-  /** True when any part of the word was quoted or escaped: a flag in quotes is an argument. */
+  /**
+   * True when any part of the word was quoted or escaped. It matters only for `NAME=value`
+   * prefixes: the shell strips quotes before the program sees them, so `"-f"` is still a flag.
+   */
   isQuoted: boolean;
 };
 
@@ -179,9 +182,7 @@ function nestedSource(words: Word[]): string | null {
   if (!shells.has(program)) return null;
   const flag = words.findIndex(
     (word, position) =>
-      position > 0 &&
-      !word.isQuoted &&
-      /^-[a-zA-Z]*c[a-zA-Z]*$/.test(word.text),
+      position > 0 && /^-[a-zA-Z]*c[a-zA-Z]*$/.test(word.text),
   );
   return flag === -1 ? null : (words[flag + 1]?.text ?? null);
 }
@@ -201,13 +202,28 @@ export function shellCommands(source: string, depth = 0): Word[][] {
   return found;
 }
 
-/** The unquoted words that read as flags. */
+/** The words before a `--` that ends the options, after the program; quoting changes nothing. */
+function optionsAndOperands(words: readonly Word[]): {
+  options: Word[];
+  operands: Word[];
+} {
+  const rest = words.slice(1);
+  const end = rest.findIndex((word) => word.text === "--");
+  const before = end === -1 ? rest : rest.slice(0, end);
+  const after = end === -1 ? [] : rest.slice(end + 1);
+  return {
+    options: before.filter((word) => word.text.startsWith("-")),
+    operands: [
+      ...before.filter((word) => !word.text.startsWith("-")),
+      ...after,
+    ],
+  };
+}
+
+/** The words that read as flags, quoted or not, up to a `--`. */
 export const flagsOf = (words: readonly Word[]): string[] =>
-  words
-    .slice(1)
-    .filter((word) => !word.isQuoted && word.text.startsWith("-"))
-    .map((word) => word.text);
+  optionsAndOperands(words).options.map((word) => word.text);
 
 /** The words that are not flags, after the program. */
 export const argumentsOf = (words: readonly Word[]): Word[] =>
-  words.slice(1).filter((word) => word.isQuoted || !word.text.startsWith("-"));
+  optionsAndOperands(words).operands;

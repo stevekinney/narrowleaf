@@ -16,6 +16,8 @@ test("only read-only git commands pass the guard", () => {
     "git log --oneline -5",
     "git show HEAD:package.json",
     "git status --short",
+    "git log -p --no-ext-diff -3",
+    "git diff --text HEAD~1",
   ]) {
     expect(isReadOnlyCommand(command)).toBe(true);
   }
@@ -29,6 +31,12 @@ test("only read-only git commands pass the guard", () => {
     "rm -rf node_modules",
     "pnpm test",
     "git branch -D main",
+    "git diff --output=CLAUDE.md HEAD~1",
+    "git diff --output CLAUDE.md",
+    'git diff "--output=CLAUDE.md"',
+    "git log -p --outp=package.json",
+    "git show --ext-diff HEAD",
+    "git diff --textconv HEAD",
   ]) {
     expect(isReadOnlyCommand(command)).toBe(false);
   }
