@@ -11,7 +11,7 @@ This works inside [0034](0034-scope-and-revoke-mcp-client-grants.md) and changes
 
 **Change version.** Creating and consuming a pending consent each bump the owner's change version once, like every other write ([0018](0018-change-versions-before-sync.md), [0036](0036-refresh-the-open-inbox-after-remote-capture.md)). A refused call, a no-op disconnect and a repeated disconnect do not.
 
-**Where MCP is served.** The OAuth provider fixes its resource at construction, and the resource must be a canonical https URL (http only on loopback). The Worker builds one provider per resource, and serves OAuth and `/mcp` only when the request's origin is the origin of `MCP_RESOURCE_URL`, or, when that variable is empty, on a loopback http origin so local development and Playwright work. Everywhere else the variable stays empty and MCP is off, which is the safe default: turning it on in a deployed environment is a deliberate setting of that environment (`documentation/mcp-deployment.md`).
+**Where MCP is served.** The OAuth provider fixes its resource at construction, and the resource must be a canonical https URL (http only on loopback). The Worker builds one provider per resource, and serves OAuth and `/mcp` only when the request's origin is the origin of `MCP_RESOURCE_URL`, or, when that variable is empty, on a loopback origin (`http://localhost`, `http://127.0.0.1` or a `*.localhost` name over http or https, such as a checkout's named address) so local development and Playwright work. Everywhere else the variable stays empty and MCP is off, which is the safe default: turning it on in a deployed environment is a deliberate setting of that environment (`documentation/mcp-deployment.md`).
 
 ## Why
 

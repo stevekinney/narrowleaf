@@ -5,7 +5,7 @@ The Worker serves a remote MCP endpoint at `/mcp` behind OAuth 2.1 with PKCE and
 ## Try it locally
 
 1. Copy `applications/web/.dev.vars.example` to `applications/web/.dev.vars`, then run `corepack pnpm run dev`. It prints this worktree's URL (the port comes from `scripts/ports.ts`). The development user (`NARROWLEAF_DEV_USER`) is signed in automatically, so the consent screen needs no passkey.
-2. With `MCP_RESOURCE_URL` empty, the resource is the request's own `http://localhost:<port>/mcp`, so nothing else needs configuring. Local KV is a Miniflare namespace in the worktree's state directory.
+2. With `MCP_RESOURCE_URL` empty, the resource is the request's own origin plus `/mcp`: `http://localhost:<port>/mcp`, or a checkout's named address such as `https://<branch-slug>.narrowleaf.localhost/mcp`. Nothing else needs configuring. Local KV is a Miniflare namespace in the worktree's state directory.
 3. Point a client at `http://localhost:<port>/mcp`. For Claude Code: `claude mcp add --transport http narrowleaf http://localhost:<port>/mcp`, then `/mcp` and choose Authenticate. The browser opens `/authorize`; choose the permissions and Allow.
 4. Profile, under Connected apps, lists each approval with Disconnect. The next call with a disconnected approval is refused even though the provider's token has not expired.
 
@@ -18,7 +18,7 @@ Every environment (default, `production`, `preview`, `end-to-end`) declares the 
 | `OAUTH_KV`         | KV namespace | The OAuth provider's registered clients, grants, authorization codes and tokens. One namespace per environment, never shared.         |
 | `MCP_RESOURCE_URL` | Plain `var`  | The canonical https URL of `/mcp` for the environment, for example `https://narrowleaf.example.com/mcp`. No trailing slash, no query. |
 
-`MCP_RESOURCE_URL` is empty in the file for every environment, and an empty value turns MCP off everywhere except a loopback http origin. Nothing is served at `/mcp`, `/authorize`, `/oauth/*` or `/.well-known/oauth-*` on a deployed Worker until the variable is set, and a request whose origin is not the origin of the configured URL is also not served by the provider. Setting it is a deliberate step per environment.
+`MCP_RESOURCE_URL` is empty in the file for every environment, and an empty value turns MCP off everywhere except a loopback origin (`localhost`, `127.0.0.1` or a `*.localhost` name). Nothing is served at `/mcp`, `/authorize`, `/oauth/*` or `/.well-known/oauth-*` on a deployed Worker until the variable is set, and a request whose origin is not the origin of the configured URL is also not served by the provider. Setting it is a deliberate step per environment.
 
 The variable is not a secret and the Worker needs no OAuth secret: the provider keeps its own encryption keys in KV.
 

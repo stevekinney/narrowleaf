@@ -5,8 +5,15 @@ export const registrationPath = "/oauth/register";
 
 const loopbackHosts = new Set(["localhost", "127.0.0.1"]);
 
+/**
+ * This machine only: `localhost` and `127.0.0.1` over http, and any `*.localhost` name over http or
+ * https, which is how each checkout's named address looks (documentation/decisions/0041-name-local-addresses-from-the-branch.md).
+ * Names under `localhost` never resolve off this machine (RFC 6761).
+ */
 function isLoopback(url: URL): boolean {
-  return url.protocol === "http:" && loopbackHosts.has(url.hostname);
+  if (url.protocol === "http:" && loopbackHosts.has(url.hostname)) return true;
+  const named = url.hostname.endsWith(".localhost");
+  return named && (url.protocol === "http:" || url.protocol === "https:");
 }
 
 /** The deployed value, or an empty string when it is unset. */
