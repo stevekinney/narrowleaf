@@ -1,10 +1,8 @@
 // The three outside readers, built over the engine's `$`, and the context a pane hands to its handlers.
 import type { EngineInterface, PluginOptions } from "claude-code";
 
-import {
-  unwiredCloudflareSource,
-  type CloudflareSource,
-} from "./cloudflare-evidence";
+import type { CloudflareSource } from "./cloudflare-evidence";
+import { createWranglerSource } from "./cloudflare-source";
 import { createGhSource, type GitHubSource } from "./github-source";
 import { createMcpLinearSource, type LinearSource } from "./linear-source";
 
@@ -28,7 +26,7 @@ export function createSources($: Engine, options: PluginOptions): Sources {
       : defaultLinearServer;
   return {
     linear: createMcpLinearSource($, server),
-    cloudflare: unwiredCloudflareSource,
+    cloudflare: createWranglerSource($),
     github: (root) => createGhSource($, root),
   };
 }

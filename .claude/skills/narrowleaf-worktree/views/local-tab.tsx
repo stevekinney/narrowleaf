@@ -2,13 +2,13 @@ import type {
   LocalActionName,
   LocalActionResult,
   LocalObservation,
+  LocalState,
 } from "../types";
 import type { ExplainOffer } from "../library/explanations";
-import { describeAge } from "../library/freshness";
+import { ageWords } from "../library/freshness";
 import {
   availableActions,
-  describeLocal,
-  type Availability,
+  headlineFor,
   type LocalActions,
 } from "../library/local-status";
 import type { Ui } from "./elements";
@@ -27,69 +27,76 @@ export type LocalTabHandlers = {
   explain: () => unknown;
 };
 
-type ActionLineProperties = {
-  name: string;
-  key: string;
-  hotkey: string;
-  availability: Availability;
-  onPress: () => unknown;
+const stateLook: Record<LocalState, { mark: string; color: string }> = {
+  ready: { mark: "●", color: "success" },
+  starting: { mark: "◐", color: "warning" },
+  queued: { mark: "◐", color: "warning" },
+  paused: { mark: "◐", color: "warning" },
+  stopped: { mark: "○", color: "subtle" },
+  failed: { mark: "●", color: "error" },
+  unavailable: { mark: "●", color: "error" },
+  external: { mark: "●", color: "warning" },
 };
 
-// An action the CLI would refuse is not a Button: it is a line that says why.
-function actionLine(ui: Ui, line: ActionLineProperties) {
-  const { Button, Text } = ui;
-  return line.availability.isEnabled ? (
-    <Button
-      key={line.key}
-      label={line.name}
-      hotkey={line.hotkey}
-      onPress={line.onPress}
-    />
-  ) : (
-    <Text
-      dimColor
-    >{`${line.name} unavailable: ${line.availability.reason}`}</Text>
+const actionButtons: readonly {
+  action: LocalActionName;
+  label: string;
+  hotkey: string;
+}[] = [
+  { action: "start", label: "Start", hotkey: "s" },
+  { action: "stop", label: "Stop", hotkey: "x" },
+  { action: "logs", label: "Logs", hotkey: "l" },
+];
+
+// Only what can be pressed is drawn. A disabled action is not a control, and the state line
+// already says why nothing is offered.
+function actionRow(
+  ui: Ui,
+  actions: LocalActions,
+  model: LocalTabModel,
+  handlers: LocalTabHandlers,
+) {
+  const { Box, Button, Text } = ui;
+  if (model.busy !== null && model.busy !== "refresh") {
+    return <Text dimColor>{`Running ${model.busy}…`}</Text>;
+  }
+  return (
+    <Box flexDirection="row" gap={1}>
+      {actionButtons
+        .filter((entry) => actions[entry.action].isEnabled)
+        .map((entry) => (
+          <Button
+            key={`local:${entry.action}`}
+            label={entry.label}
+            hotkey={entry.hotkey}
+            onPress={() => handlers.run(entry.action)}
+          />
+        ))}
+      {model.offer.isOffered ? (
+        <Button
+          key="local:explain"
+          label={model.offer.label}
+          hotkey="e"
+          onPress={handlers.explain}
+        />
+      ) : null}
+    </Box>
   );
 }
 
-function actionsBlock(
-  ui: Ui,
-  actions: LocalActions,
-  handlers: LocalTabHandlers,
-) {
+function addresses(ui: Ui, observation: LocalObservation) {
   const { Box, Link, Text } = ui;
+  const { httpsUrl, loopbackUrl } = observation.status;
   return (
-    <Box flexDirection="column" marginTop={1}>
-      {actionLine(ui, {
-        name: "Start",
-        key: "local:start",
-        hotkey: "s",
-        availability: actions.start,
-        onPress: () => handlers.run("start"),
-      })}
-      {actionLine(ui, {
-        name: "Stop",
-        key: "local:stop",
-        hotkey: "x",
-        availability: actions.stop,
-        onPress: () => handlers.run("stop"),
-      })}
-      {actionLine(ui, {
-        name: "Logs",
-        key: "local:logs",
-        hotkey: "l",
-        availability: actions.logs,
-        onPress: () => handlers.run("logs"),
-      })}
-      {actions.openApplication.url === null ? (
-        <Text dimColor>
-          {`Open app unavailable: ${actions.openApplication.reason}`}
-        </Text>
-      ) : (
-        <Link
-          href={actions.openApplication.url}
-          label={`Open app: ${actions.openApplication.url}`}
-        />
+    <Box flexDirection="column">
+      {httpsUrl === undefined ? null : (
+        <Link href={httpsUrl} label={httpsUrl} />
+      )}
+      {loopbackUrl === undefined ? null : (
+        <Box flexDirection="row" gap={1}>
+          <Text dimColor>loopback</Text>
+          <Link href={loopbackUrl} label={loopbackUrl} />
+        </Box>
       )}
     </Box>
   );
@@ -100,28 +107,12 @@ function resultBlock(ui: Ui, result: LocalActionResult | null) {
   if (result === null) return null;
   return (
     <Box flexDirection="column" marginTop={1}>
-      <Text weight="semibold">
+      <Text color={result.isOk ? "success" : "error"} weight="semibold">
         {`${result.action}: ${result.isOk ? "ok" : "did not succeed"}`}
       </Text>
-      <Text>{result.output === "" ? "(no output)" : result.output}</Text>
-    </Box>
-  );
-}
-
-function addressLinks(ui: Ui, observation: LocalObservation) {
-  const { Box, Link } = ui;
-  const { status } = observation;
-  return (
-    <Box flexDirection="column">
-      {status.httpsUrl === undefined ? null : (
-        <Link href={status.httpsUrl} label={`HTTPS: ${status.httpsUrl}`} />
-      )}
-      {status.loopbackUrl === undefined ? null : (
-        <Link
-          href={status.loopbackUrl}
-          label={`Loopback: ${status.loopbackUrl}`}
-        />
-      )}
+      <Text dimColor>
+        {result.output === "" ? "(no output)" : result.output}
+      </Text>
     </Box>
   );
 }
@@ -131,33 +122,32 @@ export function localTab(
   model: LocalTabModel,
   handlers: LocalTabHandlers,
 ) {
-  const { Box, Text, Button } = ui;
+  const { Box, Text } = ui;
   const { observation } = model;
   if (observation === null) {
     return <Text dimColor>Reading this checkout's dev server…</Text>;
   }
-  const actions = availableActions(observation.status, model.busy);
-  const age = describeAge(observation.receivedAt, model.now, 30_000);
-  const lines = describeLocal(observation).filter(
-    (line) => !line.startsWith("HTTPS:") && !line.startsWith("Loopback:"),
-  );
+  const { status } = observation;
+  const look = stateLook[status.state];
+  const actions = availableActions(status, model.busy);
   return (
-    <Box flexDirection="column">
-      {lines.map((line, index) => (
-        <Text weight={index === 0 ? "semibold" : "regular"}>{line}</Text>
-      ))}
-      {addressLinks(ui, observation)}
-      <Text dimColor>{`Read ${age.text}`}</Text>
-      {model.busy === null ? null : <Text>{`Running ${model.busy}…`}</Text>}
-      {actionsBlock(ui, actions, handlers)}
-      {model.offer.isOffered ? (
-        <Button
-          key="local:explain"
-          label={model.offer.label}
-          hotkey="e"
-          onPress={handlers.explain}
-        />
-      ) : null}
+    <Box flexDirection="column" gap={1}>
+      <Box flexDirection="column">
+        <Box flexDirection="row" gap={1}>
+          <Text color={look.color} weight="semibold">
+            {`${look.mark} ${headlineFor(status.state)}`}
+          </Text>
+          <Text dimColor>{ageWords(observation.receivedAt, model.now)}</Text>
+        </Box>
+        {status.reason === undefined ? null : (
+          <Text color={look.color}>{status.reason}</Text>
+        )}
+        {observation.isFromCli ? null : (
+          <Text dimColor>Read by the plugin, not the CLI.</Text>
+        )}
+      </Box>
+      {addresses(ui, observation)}
+      {actionRow(ui, actions, model, handlers)}
       {model.note === null ? null : <Text dimColor>{model.note}</Text>}
       {resultBlock(ui, model.result)}
     </Box>

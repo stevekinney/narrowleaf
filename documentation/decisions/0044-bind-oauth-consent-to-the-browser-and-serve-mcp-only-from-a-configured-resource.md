@@ -1,4 +1,4 @@
-# 0043. Bind each OAuth consent to the browser that opened it, and serve MCP only from a configured resource
+# 0044. Bind each OAuth consent to the browser that opened it, and serve MCP only from a configured resource
 
 - Date: 2026-12-09
 - Status: Accepted

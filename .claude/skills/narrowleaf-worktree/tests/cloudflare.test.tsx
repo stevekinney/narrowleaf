@@ -10,7 +10,7 @@ import {
 } from "../library/cloudflare-evidence";
 import { emptyCloudflare } from "../library/state";
 import type { CloudflareSnapshot, CloudflareView, SmokeRecord } from "../types";
-import { PANE, scriptHost } from "./support";
+import { PANE, root, scriptHost } from "./support";
 
 const firstSmoke: SmokeRecord = {
   environment: "production",
@@ -62,10 +62,7 @@ const snapshot: CloudflareSnapshot = {
 };
 
 describe("configuration", () => {
-  test('nothing selected is "not configured", naming what is missing', () => {
-    expect(readConfiguration({})).toEqual({
-      missing: ["account", "Worker", "environment (preview or production)"],
-    });
+  test('an environment that is neither preview nor production is "not configured"', () => {
     expect(
       readConfiguration({
         cloudflareAccount: "a",
@@ -75,6 +72,32 @@ describe("configuration", () => {
     ).toEqual({
       missing: ["environment (preview or production)"],
     });
+  });
+
+  test("nothing selected reads production's Worker, with no account", () => {
+    expect(readConfiguration({})).toEqual({
+      configuration: {
+        account: "",
+        worker: "narrowleaf",
+        environment: "production",
+      },
+    });
+  });
+
+  test("preview defaults to its own Worker, and an explicit Worker wins", () => {
+    expect(readConfiguration({ cloudflareEnvironment: "Preview" })).toEqual({
+      configuration: {
+        account: "",
+        worker: "narrowleaf-preview",
+        environment: "preview",
+      },
+    });
+    expect(
+      readConfiguration({
+        cloudflareEnvironment: "preview",
+        cloudflareWorker: "w",
+      }),
+    ).toMatchObject({ configuration: { worker: "w" } });
   });
 
   test("preview and production are separate selections", () => {
@@ -232,61 +255,180 @@ describe("preview evidence for a revision", () => {
   });
 });
 
-test("with nothing selected the tab says not configured and reads nothing", async ($, on) => {
-  scriptHost(on, () => undefined);
+const wranglerPath = `${root}/applications/web/node_modules/.bin/wrangler`;
+const newest = "abcdef1234567890";
+const older = "01234567deadbeef";
+
+/** What wrangler prints for the two reads, as the real CLI shapes its --json. */
+function wranglerReplies(argv: readonly string[]) {
+  if (argv[0] !== wranglerPath) return undefined;
+  if (argv[1] === "deployments") {
+    return {
+      stdout: JSON.stringify([
+        {
+          id: "dep-1",
+          created_on: "2026-12-09T11:55:05.000Z",
+          versions: [
+            { version_id: newest, percentage: 90 },
+            { version_id: older, percentage: 10 },
+          ],
+        },
+      ]),
+    };
+  }
+  return {
+    stdout: JSON.stringify([
+      { id: newest, metadata: { created_on: "2026-12-09T11:55:05.000Z" } },
+      { id: older, metadata: { created_on: "2026-12-09T11:00:05.000Z" } },
+    ]),
+  };
+}
+
+test("with nothing selected the tab reads production's Worker through wrangler, read-only", async ($, on) => {
+  const { calls } = scriptHost(on, wranglerReplies);
   const ui = await $.ui.mount({ ...PANE, surface: "terminal" });
   await ui.press({ key: "tab:cloudflare" });
 
+  const wrangler = calls.filter((call) => call.argv[0] === wranglerPath);
+  expect(wrangler.map((call) => call.argv.slice(1))).toEqual([
+    ["deployments", "list", "--name", "narrowleaf", "--json"],
+    ["versions", "list", "--name", "narrowleaf", "--json"],
+  ]);
+  expect(await ui.find({ type: "Text", text: "narrowleaf" })).toBeDefined();
+  expect(await ui.find({ type: "Text", text: "production" })).toBeDefined();
+  expect(await ui.find({ type: "Text", text: "Serving" })).toBeDefined();
   expect(
-    await ui.find({ type: "Text", text: /Cloudflare: Not configured/ }),
+    await ui.find({ type: "Text", text: "Recent deployments" }),
+  ).toBeDefined();
+  // Each row is a Box of separate Texts, so its text reads without spaces.
+  expect(
+    await ui.find({ type: "Box", text: /^90%abcdef125 min agosmoke unknown$/ }),
   ).toBeDefined();
   expect(
-    await ui.find({
-      type: "Text",
-      text: /Select the account, Worker, environment/,
-    }),
+    await ui.find({ type: "Box", text: /^10%012345671 h agosmoke unknown$/ }),
   ).toBeDefined();
-  // Selecting a target would lead nowhere yet, and the tab says so.
-  expect(
-    await ui.find({
-      type: "Text",
-      text: /No read-only Cloudflare reader is wired yet \(NL-86\)/,
-    }),
-  ).toBeDefined();
+  expect(await ui.find({ type: "Text", text: /smoke pass/ })).toBeUndefined();
   await ui.unmount();
 });
 
 test(
-  "a selected Worker with no reader says so instead of guessing",
-  {
-    options: {
-      cloudflareAccount: "acct",
-      cloudflareWorker: "narrowleaf",
-      cloudflareEnvironment: "production",
-    },
-  },
+  "preview reads the preview Worker",
+  { options: { cloudflareEnvironment: "preview" } },
   async ($, on) => {
-    scriptHost(on, () => undefined);
+    const { calls } = scriptHost(on, wranglerReplies);
+    const ui = await $.ui.mount({ ...PANE, surface: "terminal" });
+    await ui.press({ key: "tab:cloudflare" });
+    expect(
+      calls
+        .filter((call) => call.argv[0] === wranglerPath)
+        .map((call) => call.argv[4]),
+    ).toEqual(["narrowleaf-preview", "narrowleaf-preview"]);
+    await ui.unmount();
+  },
+);
+
+// The manifest lists the environment's options, so the engine itself replaces any other value with
+// the default before the mod reads it. The "not configured" words stay for readConfiguration's own
+// callers (covered above); through the engine the tab reads production instead.
+test(
+  "an environment outside the manifest's choices reads as production, not as a guess",
+  { options: { cloudflareEnvironment: "staging" } },
+  async ($, on) => {
+    const { calls } = scriptHost(on, wranglerReplies);
     const ui = await $.ui.mount({ ...PANE, surface: "terminal" });
     await ui.press({ key: "tab:cloudflare" });
 
     expect(
-      await ui.find({ type: "Text", text: /Cloudflare: No reader wired/ }),
-    ).toBeDefined();
+      calls
+        .filter((call) => call.argv[0] === wranglerPath)
+        .map((call) => call.argv[4]),
+    ).toEqual(["narrowleaf", "narrowleaf"]);
     expect(
       await ui.find({
         type: "Text",
-        text: /No read-only Cloudflare reader is wired/,
+        text: "Set the Cloudflare environment to preview or production.",
       }),
-    ).toBeDefined();
-    expect(
-      await ui.find({ type: "Button", key: "cloudflare:explain" }),
     ).toBeUndefined();
     await ui.unmount();
   },
 );
 
-test("a stored snapshot is drawn with its split traffic, historical smoke and an Explain only for failure", async ($, on) => {
+test("wrangler that is not signed in says to log in, and offers no Explain", async ($, on) => {
+  scriptHost(on, (argv) =>
+    argv[0] === wranglerPath
+      ? { exitCode: 1, stderr: "You are not logged in." }
+      : undefined,
+  );
+  const ui = await $.ui.mount({ ...PANE, surface: "terminal" });
+  await ui.press({ key: "tab:cloudflare" });
+
+  expect(
+    await ui.find({
+      type: "Text",
+      text: "wrangler isn't signed in. Run `wrangler login`.",
+    }),
+  ).toBeDefined();
+  expect(
+    await ui.find({ type: "Button", key: "cloudflare:explain" }),
+  ).toBeUndefined();
+  await ui.unmount();
+});
+
+test("wrangler that cannot run says it could not read, instead of guessing", async ($, on) => {
+  scriptHost(on, (argv) =>
+    argv[0] === wranglerPath ? { error: "spawn ENOENT" } : undefined,
+  );
+  const ui = await $.ui.mount({ ...PANE, surface: "terminal" });
+  await ui.press({ key: "tab:cloudflare" });
+
+  expect(
+    await ui.find({ type: "Text", text: /^Couldn't read Cloudflare/ }),
+  ).toBeDefined();
+  expect(await ui.find({ type: "Text", text: "Serving" })).toBeUndefined();
+  expect(
+    await ui.find({ type: "Button", key: "cloudflare:explain" }),
+  ).toBeUndefined();
+  await ui.unmount();
+});
+
+test("a build with no reader says so instead of guessing", async ($, on) => {
+  scriptHost(on, () => undefined);
+  const unwired: CloudflareView = {
+    ...emptyCloudflare,
+    status: "unwired",
+    message: "No read-only Cloudflare reader is wired in this build.",
+  };
+  // Serve the stored view and open on its tab without a refresh, so the drawing is what is tested.
+  on("state.get", (_, event, next) => {
+    if (event.key === "tab") {
+      return {
+        value: { value: { shape: "tab-1", value: "cloudflare" }, version: 1 },
+      };
+    }
+    return event.key === "cloudflare"
+      ? {
+          value: {
+            value: { shape: "cloudflare-1", value: unwired },
+            version: 1,
+          },
+        }
+      : next(event);
+  });
+  const ui = await $.ui.mount({ ...PANE, surface: "terminal" });
+
+  expect(
+    await ui.find({
+      type: "Text",
+      text: "No Cloudflare reader in this build.",
+    }),
+  ).toBeDefined();
+  expect(
+    await ui.find({ type: "Button", key: "cloudflare:explain" }),
+  ).toBeUndefined();
+  await ui.unmount();
+});
+
+test("a stored snapshot is drawn with its split traffic, unmatched smoke left out, and an Explain only for failure", async ($, on) => {
   scriptHost(on, () => undefined);
   const stored: CloudflareView = applyReading(
     emptyCloudflare,
@@ -299,31 +441,36 @@ test("a stored snapshot is drawn with its split traffic, historical smoke and an
     },
     Date.parse("2026-12-09T12:00:05.000Z"),
   );
-  on("state.get", (_, event, next) =>
-    event.key === "cloudflare"
+  // Serve the stored view and open on its tab without a refresh, so the drawing is what is tested.
+  on("state.get", (_, event, next) => {
+    if (event.key === "tab") {
+      return {
+        value: { value: { shape: "tab-1", value: "cloudflare" }, version: 1 },
+      };
+    }
+    return event.key === "cloudflare"
       ? {
           value: {
             value: { shape: "cloudflare-1", value: stored },
             version: 1,
           },
         }
-      : next(event),
-  );
+      : next(event);
+  });
   const ui = await $.ui.mount({ ...PANE, surface: "terminal" });
-  await ui.press({ key: "tab:cloudflare" });
 
+  expect(await ui.find({ type: "Text", text: "narrowleaf" })).toBeDefined();
+  expect(await ui.find({ type: "Text", text: "production" })).toBeDefined();
   expect(
-    await ui.find({ type: "Text", text: /90% v-new.*smoke fail/ }),
+    await ui.find({ type: "Box", text: /^90%v-newsmoke fail$/ }),
   ).toBeDefined();
   expect(
-    await ui.find({ type: "Text", text: /10% v-old.*smoke unknown/ }),
+    await ui.find({ type: "Box", text: /^10%v-oldsmoke unknown$/ }),
   ).toBeDefined();
-  expect(
-    await ui.find({
-      type: "Text",
-      text: /preview v-old: fail.*\(historical\)/,
-    }),
-  ).toBeDefined();
+  // The preview failure for v-old is another environment's: it never marks the serving v-old.
+  expect(await ui.findAll({ type: "Text", text: /smoke fail/ })).toHaveLength(
+    1,
+  );
   expect(
     await ui.find({ type: "Button", key: "cloudflare:explain" }),
   ).toBeDefined();

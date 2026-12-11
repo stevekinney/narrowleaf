@@ -137,7 +137,8 @@ test("Explain sends one prompt built from the evidence on screen, and nothing el
   const ui = await $.ui.mount({ ...PANE, surface: "terminal" });
   await ui.press({ key: "refresh" });
   await ui.press({ key: "local:logs" });
-  const before = await ui.find({ type: "Text", text: /^State: Failed/ });
+  const before = await ui.find({ type: "Text", text: /^● Failed$/ });
+  expect(before).toBeDefined();
   await ui.press({ key: "local:explain" });
 
   expect(submitted).toHaveLength(1);
@@ -150,7 +151,7 @@ test("Explain sends one prompt built from the evidence on screen, and nothing el
     await ui.find({ type: "Text", text: /about this observation/ }),
   ).toBeDefined();
   // The provider-derived state is exactly what it was.
-  expect((await ui.find({ type: "Text", text: /^State: Failed/ }))?.text).toBe(
+  expect((await ui.find({ type: "Text", text: /^● Failed$/ }))?.text).toBe(
     before?.text,
   );
   await ui.unmount();
@@ -192,9 +193,9 @@ test("a model failure leaves the observed state intact and is recorded on the ex
       text: /failed: The prompt was not accepted: the model is busy/,
     }),
   ).toBeDefined();
-  expect(await ui.find({ type: "Text", text: /^State: Failed/ })).toBeDefined();
+  expect(await ui.find({ type: "Text", text: /^● Failed$/ })).toBeDefined();
   expect(
-    await ui.find({ type: "Text", text: /^Reason: The task ended: Failed\./ }),
+    await ui.find({ type: "Text", text: /^The task ended: Failed\.$/ }),
   ).toBeDefined();
   await ui.unmount();
 });

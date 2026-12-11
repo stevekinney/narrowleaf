@@ -21,7 +21,7 @@ import {
 } from "../library/mcp/consent-binding.ts";
 
 // A pending consent is bound to the browser (the consent cookie) and, when the person has a verified
-// session, to that session too (documentation/decisions/0043-*.md).
+// session, to that session too (documentation/decisions/0044-*.md).
 
 const staleMessage =
   "This connection request is no longer active. Start again in your client.";

@@ -52,8 +52,9 @@ test("a Linear connector under another name is found and used, blockers included
   const ui = await $.ui.mount({ ...PANE, surface: "terminal" });
   await ui.press({ key: "tab:linear" });
 
+  expect(await ui.find({ type: "Text", text: "NL-84" })).toBeDefined();
   expect(
-    await ui.find({ type: "Text", text: /NL-84 Connect the Local pane/ }),
+    await ui.find({ type: "Text", text: /^Connect the Local pane/ }),
   ).toBeDefined();
   expect(
     await ui.find({ type: "Text", text: /Could not reach/ }),

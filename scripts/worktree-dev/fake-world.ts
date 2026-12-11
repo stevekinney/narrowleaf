@@ -27,8 +27,11 @@ export type FakeTask = {
   id: number;
   label: string;
   path: string;
+  group: string;
   status: Record<string, unknown>;
   command: string;
+  /** Names of the variables `env -u` kept out of the `pueue add` that made the task. */
+  unset?: string[];
 };
 
 type FakeRoute = Route & { cwd: string };
@@ -48,6 +51,19 @@ export type WorldOptions = {
   removeFails?: boolean;
   /** Processes left behind after a kill: they listen on the checkout's port. */
   strays?: Stray[];
+  /** Pueue's groups and their parallel-task limits. Only `default`, with one slot, unless given. */
+  groups?: Record<string, number>;
+};
+
+/** Made-up values: a test failure may print them. */
+export const fakeEnvironment = {
+  PATH: "/usr/bin:/bin",
+  HOME: "/Users/someone",
+  LINEAR_API_KEY: "made-up",
+  github_token: "made-up",
+  DATABASE_PASSWORD: "made-up",
+  SIGNING_SECRET: "made-up",
+  GOOGLE_APPLICATION_CREDENTIALS: "made-up",
 };
 
 const none: RunResult = { status: 1, stdout: "" };
@@ -61,6 +77,7 @@ export function task(
     id,
     label: owner.label,
     path: owner.path,
+    group: "narrowleaf-dev",
     command: "node scripts/worktree-dev.ts launch --task",
     status: { Running: { start: new Date().toISOString() } },
   };
@@ -84,17 +101,29 @@ type State = {
   tasks: FakeTask[];
   routes: FakeRoute[];
   strays: Stray[];
+  groups: Map<string, number>;
   nextId: number;
 };
 
-function addTask(state: State, commandArguments: string[]): RunResult {
+function addTask(
+  state: State,
+  commandArguments: string[],
+  unset: string[],
+): RunResult {
   const at = (flag: string) =>
-    commandArguments[commandArguments.indexOf(flag) + 1] ?? "";
+    commandArguments.includes(flag)
+      ? (commandArguments[commandArguments.indexOf(flag) + 1] ?? "")
+      : undefined;
+  // Like Pueue, a task without a group goes to `default`, and an unknown group is refused.
+  const group = at("--group") ?? "default";
+  if (!state.groups.has(group)) return none;
   const id = state.nextId++;
   state.tasks.push({
     id,
-    label: at("--label"),
-    path: at("--working-directory"),
+    label: at("--label") ?? "",
+    path: at("--working-directory") ?? "",
+    group,
+    unset,
     command: commandArguments
       .slice(commandArguments.indexOf("--") + 1)
       .join(" "),
@@ -118,34 +147,74 @@ function killTask(state: State, id: number): RunResult {
   return ok();
 }
 
-function pueue(state: State, commandArguments: string[]): RunResult {
-  if (state.options.pueueDown === true) return none;
-  const [verb] = commandArguments;
-  const id = Number(commandArguments[1]);
-  switch (verb) {
-    case "status":
-      return ok(
-        JSON.stringify({
-          tasks: Object.fromEntries(state.tasks.map((t) => [String(t.id), t])),
-        }),
-      );
-    case "add":
-      return addTask(state, commandArguments);
-    case "kill":
-      return killTask(state, id);
-    case "remove":
-      if (state.options.removeFails === true) return none;
-      state.tasks.splice(
-        0,
-        state.tasks.length,
-        ...state.tasks.filter((t) => t.id !== id),
-      );
-      return ok();
-    case "log":
-      return ok(`log of ${commandArguments.at(-1) ?? ""}`);
-    default:
-      return none;
+function group(state: State, commandArguments: string[]): RunResult {
+  const [, action] = commandArguments;
+  if (action === "--json") {
+    const groups = [...state.groups].map(([name, limit]) => [
+      name,
+      { status: "Running", parallel_tasks: limit },
+    ]);
+    return ok(JSON.stringify(Object.fromEntries(groups)));
   }
+  const name = commandArguments.at(-1) ?? "";
+  if (action !== "add" || state.groups.has(name)) return none;
+  const limit = commandArguments.indexOf("--parallel");
+  state.groups.set(
+    name,
+    limit === -1 ? 1 : Number(commandArguments[limit + 1]),
+  );
+  return ok();
+}
+
+function parallel(state: State, commandArguments: string[]): RunResult {
+  const name = commandArguments[commandArguments.indexOf("--group") + 1] ?? "";
+  if (!state.groups.has(name)) return none;
+  state.groups.set(name, Number(commandArguments.at(-1)));
+  return ok();
+}
+
+function removeTask(state: State, id: number): RunResult {
+  if (state.options.removeFails === true) return none;
+  state.tasks.splice(
+    0,
+    state.tasks.length,
+    ...state.tasks.filter((t) => t.id !== id),
+  );
+  return ok();
+}
+
+type Verb = (
+  state: State,
+  commandArguments: string[],
+  unset: string[],
+) => RunResult;
+
+const verbs: Record<string, Verb> = {
+  status: (state) =>
+    ok(
+      JSON.stringify({
+        tasks: Object.fromEntries(state.tasks.map((t) => [String(t.id), t])),
+      }),
+    ),
+  add: addTask,
+  group,
+  parallel,
+  kill: (state, commandArguments) =>
+    killTask(state, Number(commandArguments[1])),
+  remove: (state, commandArguments) =>
+    removeTask(state, Number(commandArguments[1])),
+  log: (_state, commandArguments) =>
+    ok(`log of ${commandArguments.at(-1) ?? ""}`),
+};
+
+function pueue(
+  state: State,
+  commandArguments: string[],
+  unset: string[] = [],
+): RunResult {
+  if (state.options.pueueDown === true) return none;
+  const verb = verbs[commandArguments[0] ?? ""];
+  return verb === undefined ? none : verb(state, commandArguments, unset);
 }
 
 function lsof(state: State, commandArguments: string[]): RunResult {
@@ -168,9 +237,30 @@ function lsof(state: State, commandArguments: string[]): RunResult {
     : ok(`p${String(pid)}\nfcwd\nn${folder}\n`);
 }
 
+/** `env -u A -u B pueue …`: the names it unsets, then the command it runs. */
+function unwrapEnv(commandArguments: string[]): {
+  unset: string[];
+  command: string[];
+} {
+  const unset: string[] = [];
+  let at = 0;
+  while (commandArguments[at] === "-u") {
+    unset.push(commandArguments[at + 1] ?? "");
+    at += 2;
+  }
+  return { unset, command: commandArguments.slice(at) };
+}
+
 function runner(state: State, commands: string[][]): Runner {
   return (command, commandArguments) => {
     const name = command.split("/").at(-1) ?? command;
+    if (name === "env") {
+      // Recorded as the command `env` runs, so tests look for `pueue add` the same way either way.
+      const { unset, command: wrapped } = unwrapEnv(commandArguments);
+      const [inner = "", ...innerArguments] = wrapped;
+      commands.push([inner, ...innerArguments]);
+      return inner === "pueue" ? pueue(state, innerArguments, unset) : none;
+    }
     commands.push([name, ...commandArguments]);
     if (name === "pueue") return pueue(state, commandArguments);
     if (name === "portless") {
@@ -198,6 +288,7 @@ export function fakeWorld(options: WorldOptions) {
     tasks: options.tasks ?? [],
     routes: options.routes ?? [],
     strays: options.strays ?? [],
+    groups: new Map(Object.entries(options.groups ?? { default: 1 })),
     nextId: 100,
   };
   const signalled: string[] = [];
@@ -208,6 +299,7 @@ export function fakeWorld(options: WorldOptions) {
     // Each world has its own lock folder, so test files running side by side never share a lock.
     lockDirectory: mkdtempSync(join(tmpdir(), "narrowleaf-lock-test-")),
     wait: () => Promise.resolve(),
+    environment: fakeEnvironment,
     terminate: (pid, signal) => {
       signalled.push(`${signal}:${String(pid)}`);
       const at = state.strays.findIndex((stray) => stray.pid === pid);
@@ -216,8 +308,8 @@ export function fakeWorld(options: WorldOptions) {
     fetcher: () =>
       Promise.resolve({ status: 200, body: `<title>${signInTitle}</title>` }),
   };
-  const { tasks, routes, strays } = state;
-  return { tasks, routes, commands, dependencies, signalled, strays };
+  const { tasks, routes, strays, groups } = state;
+  return { tasks, routes, commands, dependencies, signalled, strays, groups };
 }
 
 export type World = ReturnType<typeof fakeWorld>;
