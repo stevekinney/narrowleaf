@@ -86,6 +86,14 @@ type Scanner = {
   heredocs: { delimiter: string; isIndented: boolean; expands: boolean }[];
   /** True after a redirection operator: the next word is its target, not part of the command. */
   isRedirectTarget: boolean;
+  /** True after `<<<`: the target is text the command reads on its standard input. */
+  isHereString: boolean;
+  /** The here-strings of the command being read. */
+  hereStrings: string[];
+  /** The command piped into the one being read, as in `echo … | sh`. */
+  pipeSource: Word[] | null;
+  /** Where the current line's commands start in `commands`. */
+  lineStart: number;
 };
 
 // Bash runs `$(…)` and backticks inside double quotes and unquoted heredocs, so their commands are
@@ -173,7 +181,9 @@ function clearWord(scanner: Scanner): void {
 
 function endWord(scanner: Scanner): void {
   if (scanner.hasWord && scanner.isRedirectTarget) {
+    if (scanner.isHereString) scanner.hereStrings.push(scanner.text);
     scanner.isRedirectTarget = false;
+    scanner.isHereString = false;
   } else if (scanner.hasWord) {
     scanner.words.push({
       text: scanner.text,
@@ -184,11 +194,62 @@ function endWord(scanner: Scanner): void {
   clearWord(scanner);
 }
 
+// A shell with no `-c` runs what it reads on standard input: a heredoc on its line, a here-string,
+// or what `echo` or `printf` pipes into it. Quoting a heredoc's delimiter stops the outer shell
+// expanding the body, not the inner one running it.
+
+/** True for `bash`, `sh -s` and the like, which read their script from standard input. */
+function readsScriptFromInput(words: Word[]): boolean {
+  const command = withoutPrefixes(words);
+  if (!shells.has(programOf(command)) || nestedSource(command) !== null) {
+    return false;
+  }
+  // `bash script.sh` runs the file, not its input; `bash -s arg` and `bash -` still read input.
+  const operand = command.slice(1).find((word) => !word.text.startsWith("-"));
+  return operand === undefined || command.some((word) => word.text === "-s");
+}
+
+/** The text `echo` or `printf` writes, as near as a reader can tell without running it. */
+function printedText(words: Word[]): string | null {
+  const command = withoutPrefixes(words);
+  if (!["echo", "printf"].includes(programOf(command))) return null;
+  return command
+    .slice(1)
+    .filter((word) => !/^-[neE]+$/.test(word.text))
+    .map((word) => word.text.replaceAll("\\n", "\n"))
+    .join(" ");
+}
+
 function endCommand(scanner: Scanner): void {
   endWord(scanner);
   scanner.isRedirectTarget = false;
-  if (scanner.words.length > 0) scanner.commands.push(scanner.words);
+  scanner.isHereString = false;
+  const words = scanner.words;
+  if (words.length > 0) scanner.commands.push(words);
+  if (words.length > 0 && readsScriptFromInput(words)) {
+    const piped =
+      scanner.pipeSource === null ? null : printedText(scanner.pipeSource);
+    const scripts = [
+      ...scanner.hereStrings,
+      ...(piped === null ? [] : [piped]),
+    ];
+    scanner.commands.push(...scripts.flatMap(scan));
+  }
+  scanner.hereStrings = [];
+  scanner.pipeSource = null;
   scanner.words = [];
+}
+
+/** Ends the command at `;`, `&`, `|`, `(`, `)` or a backtick, noting a pipe into the next one. */
+function readSeparator(scanner: Scanner, source: string, index: number) {
+  const ending = scanner.words;
+  const isPipe =
+    source[index] === "|" &&
+    source[index + 1] !== "|" &&
+    source[index - 1] !== "|";
+  endCommand(scanner);
+  if (isPipe) scanner.pipeSource = ending;
+  return index + 1;
 }
 
 function addCharacter(scanner: Scanner, character: string): void {
@@ -271,25 +332,36 @@ function readRedirection(
   let index = start + 1;
   while (index < start + 3 && /[<>&|]/.test(source[index] ?? "")) index += 1;
   scanner.isRedirectTarget = true;
+  scanner.isHereString = source.startsWith("<<<", start);
   return index;
 }
 
-/** Skips the bodies of the heredocs opened on the line that just ended. */
+/**
+ * Skips the bodies of the heredocs opened on the line that just ended, reading the commands they
+ * run: substitutions in an unquoted body, and the whole body when a shell on that line reads it.
+ */
 function skipHeredocBodies(scanner: Scanner, source: string, start: number) {
+  const feedsShell = scanner.commands
+    .slice(scanner.lineStart)
+    .some(readsScriptFromInput);
   let index = start;
   for (const heredoc of scanner.heredocs) {
+    const body: string[] = [];
     while (index < source.length) {
       const end = source.indexOf("\n", index);
       const line = source.slice(index, end === -1 ? source.length : end);
       index = end === -1 ? source.length : end + 1;
       const candidate = heredoc.isIndented ? line.trim() : line;
       if (candidate === heredoc.delimiter) break;
+      body.push(line);
       if (heredoc.expands) {
         scanner.commands.push(...substitutionsIn(line).flatMap(scan));
       }
     }
+    if (feedsShell) scanner.commands.push(...scan(body.join("\n")));
   }
   scanner.heredocs = [];
+  scanner.lineStart = scanner.commands.length;
   return index;
 }
 
@@ -303,6 +375,10 @@ function scan(source: string): Word[][] {
     hasWord: false,
     heredocs: [],
     isRedirectTarget: false,
+    isHereString: false,
+    hereStrings: [],
+    pipeSource: null,
+    lineStart: 0,
   };
   let index = 0;
   while (index < source.length) {
@@ -321,8 +397,7 @@ function scan(source: string): Word[][] {
     } else if (character === "#" && !scanner.hasWord) {
       while (index < source.length && source[index] !== "\n") index += 1;
     } else if (/[;&|()`]/.test(character)) {
-      endCommand(scanner);
-      index += 1;
+      index = readSeparator(scanner, source, index);
     } else if (character === " " || character === "\t") {
       endWord(scanner);
       index += 1;
