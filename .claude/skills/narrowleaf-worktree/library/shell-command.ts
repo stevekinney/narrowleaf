@@ -289,6 +289,63 @@ function readQuoted(
   return index + 1;
 }
 
+const ansiEscapes: Record<string, string> = {
+  a: "\x07",
+  b: "\b",
+  e: "\x1b",
+  E: "\x1b",
+  f: "\f",
+  n: "\n",
+  r: "\r",
+  t: "\t",
+  v: "\v",
+};
+
+/** One escape inside `$'…'` starting after its backslash: the text and the index after it. */
+function ansiEscape(source: string, start: number): [string, number] {
+  const character = source[start] ?? "";
+  const numeric =
+    /^(?:x[0-9a-fA-F]{1,2}|u[0-9a-fA-F]{1,4}|U[0-9a-fA-F]{1,8}|[0-7]{1,3})/.exec(
+      source.slice(start, start + 9),
+    )?.[0];
+  if (numeric !== undefined) {
+    const isOctal = /^[0-7]/.test(numeric);
+    const code = Number.parseInt(
+      isOctal ? numeric : numeric.slice(1),
+      isOctal ? 8 : 16,
+    );
+    return [String.fromCodePoint(code), start + numeric.length];
+  }
+  if (character === "c")
+    return [
+      String.fromCharCode((source.codePointAt(start + 1) ?? 64) & 31),
+      start + 2,
+    ];
+  return [ansiEscapes[character] ?? character, start + 1];
+}
+
+/** Reads a `$'…'` run starting after its opening quote, decoding escapes as Bash does. */
+function readAnsiQuoted(
+  scanner: Scanner,
+  source: string,
+  start: number,
+): number {
+  scanner.isQuoted = true;
+  scanner.hasWord = true;
+  let index = start;
+  while (index < source.length && source[index] !== "'") {
+    if (source[index] === "\\") {
+      const [text, next] = ansiEscape(source, index + 1);
+      scanner.text += text;
+      index = next;
+    } else {
+      scanner.text += source[index] ?? "";
+      index += 1;
+    }
+  }
+  return index + 1;
+}
+
 /** Reads the delimiter word after `<<`; returns where the scan resumes. */
 function readHeredocStart(
   scanner: Scanner,
@@ -389,6 +446,11 @@ function scan(source: string): Word[][] {
     const character = source[index] ?? "";
     if (character === "'" || character === '"') {
       index = readQuoted(scanner, source, index + 1, character);
+    } else if (source.startsWith("$'", index)) {
+      index = readAnsiQuoted(scanner, source, index + 2);
+    } else if (source.startsWith('$"', index)) {
+      // A locale string reads as a double-quoted one.
+      index = readQuoted(scanner, source, index + 2, '"');
     } else if (source.startsWith("\\\n", index)) {
       // A line continuation: Bash removes both characters, so they make no word.
       index += 2;

@@ -86,6 +86,12 @@ const refused: [string, string][] = [
   ["pkill \\\n  -f \\\n  vite", "pkill -f vite"],
   ["git commit -m x \\\n--no-verify", "--no-verify"],
   ['bash -c "git push \\\n--force"', "force-push"],
+  ["bash -c $'pkill -f vite'", "pkill -f vite"],
+  ["$'pkill' -f vite", "pkill -f vite"],
+  ["bash -c $'git push \\x2d\\x2dforce'", "force-push"],
+  ["bash -c $'echo hi\\ngit push origin main'", "Never push to `main`"],
+  ["pkill $'\\055f' vite", "pkill -f vite"],
+  ['git $"push" --force', "force-push"],
 ];
 
 for (const [command, quoted] of refused) {
@@ -127,6 +133,7 @@ const allowed = [
   "echo 'pkill -f vite' | grep vite",
   "bash scripts/check.sh <<'EOF'\npkill -f vite\nEOF",
   "echo 'pkill -f vite' || bash",
+  "echo $'pkill -f vite'",
   'FOO="pkill -f vite" echo hi',
   "env FOO=bar git status",
   "echo '$(pkill -f vite)'",
