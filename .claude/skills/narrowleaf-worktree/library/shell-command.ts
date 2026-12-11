@@ -35,8 +35,84 @@ type Scanner = {
   isQuoted: boolean;
   bare: string;
   hasWord: boolean;
-  heredocs: { delimiter: string; isIndented: boolean }[];
+  heredocs: { delimiter: string; isIndented: boolean; expands: boolean }[];
 };
+
+// Bash runs `$(…)` and backticks inside double quotes and unquoted heredocs, so their commands are
+// read too. Single-quoted text stays literal.
+
+/** The index of the backtick that closes one opened before `start`, or the end of the text. */
+function backtickEnd(source: string, start: number): number {
+  let index = start;
+  while (index < source.length && source[index] !== "`") {
+    index += source[index] === "\\" ? 2 : 1;
+  }
+  return Math.min(index, source.length);
+}
+
+/** The index of the `"` that closes one opened before `start`, or the end of the text. */
+function doubleQuoteEnd(source: string, start: number): number {
+  let index = start;
+  while (index < source.length && source[index] !== '"') {
+    if (source[index] === "\\") index += 2;
+    else if (source.startsWith("$(", index)) {
+      index = substitutionEnd(source, index + 2) + 1;
+    } else if (source[index] === "`")
+      index = backtickEnd(source, index + 1) + 1;
+    else index += 1;
+  }
+  return Math.min(index, source.length);
+}
+
+/** The index of the `)` that closes a `$(` opened before `start`, or the end of the text. */
+function substitutionEnd(source: string, start: number): number {
+  let depth = 1;
+  let index = start;
+  while (index < source.length) {
+    const character = source[index];
+    if (character === "\\") index += 2;
+    else if (character === "'") {
+      const close = source.indexOf("'", index + 1);
+      index = close === -1 ? source.length : close + 1;
+    } else if (character === '"') index = doubleQuoteEnd(source, index + 1) + 1;
+    else {
+      if (character === "(") depth += 1;
+      if (character === ")") depth -= 1;
+      if (depth === 0) return index;
+      index += 1;
+    }
+  }
+  return source.length;
+}
+
+/** A substitution starting at `index`: its body and the index after it, or null when there is none. */
+function substitutionAt(
+  source: string,
+  index: number,
+): { body: string; next: number } | null {
+  if (source.startsWith("$(", index)) {
+    const end = substitutionEnd(source, index + 2);
+    return { body: source.slice(index + 2, end), next: end + 1 };
+  }
+  if (source[index] === "`") {
+    const end = backtickEnd(source, index + 1);
+    return { body: source.slice(index + 1, end), next: end + 1 };
+  }
+  return null;
+}
+
+/** The bodies of the substitutions in text that expands them, such as an unquoted heredoc. */
+function substitutionsIn(source: string): string[] {
+  const bodies: string[] = [];
+  let index = 0;
+  while (index < source.length) {
+    const found = substitutionAt(source, index);
+    if (found !== null) bodies.push(found.body);
+    if (found !== null) index = found.next;
+    else index += source[index] === "\\" ? 2 : 1;
+  }
+  return bodies;
+}
 
 function endWord(scanner: Scanner): void {
   if (scanner.hasWord) {
@@ -75,6 +151,13 @@ function readQuoted(
   scanner.hasWord = true;
   let index = start;
   while (index < source.length && source[index] !== mark) {
+    const found = mark === '"' ? substitutionAt(source, index) : null;
+    if (found !== null) {
+      scanner.commands.push(...scan(found.body));
+      scanner.text += source.slice(index, found.next);
+      index = found.next;
+      continue;
+    }
     if (mark === '"' && source[index] === "\\" && index + 1 < source.length) {
       index += 1;
     }
@@ -95,14 +178,17 @@ function readHeredocStart(
   if (isIndented) index += 1;
   while (source[index] === " " || source[index] === "\t") index += 1;
   let delimiter = "";
+  let expands = true;
   while (index < source.length && !/[\s;&|()<>]/.test(source[index] ?? "")) {
     const character = source[index] ?? "";
     if (character !== "'" && character !== '"' && character !== "\\") {
       delimiter += character;
-    }
+    } else expands = false;
     index += 1;
   }
-  if (delimiter !== "") scanner.heredocs.push({ delimiter, isIndented });
+  if (delimiter !== "") {
+    scanner.heredocs.push({ delimiter, isIndented, expands });
+  }
   return index;
 }
 
@@ -116,6 +202,9 @@ function skipHeredocBodies(scanner: Scanner, source: string, start: number) {
       index = end === -1 ? source.length : end + 1;
       const candidate = heredoc.isIndented ? line.trim() : line;
       if (candidate === heredoc.delimiter) break;
+      if (heredoc.expands) {
+        scanner.commands.push(...substitutionsIn(line).flatMap(scan));
+      }
     }
   }
   scanner.heredocs = [];

@@ -36,6 +36,11 @@ const refused: [string, string][] = [
   ["env -i PATH=/bin pkill -f vite", "pkill -f vite"],
   ["nice -n 5 git commit --no-verify", "--no-verify"],
   ["/usr/bin/sudo -- git push -f", "force-push"],
+  ['echo "$(pkill -f vite)"', "pkill -f vite"],
+  ['result="$(git commit --no-verify -m x)"', "--no-verify"],
+  ['echo "done: `git push --force`"', "force-push"],
+  ['echo "$(git commit -m "x" --no-verify)"', "--no-verify"],
+  ["cat <<EOF\n$(pkill -f vite)\nEOF", "pkill -f vite"],
 ];
 
 for (const [command, quoted] of refused) {
@@ -62,6 +67,9 @@ const allowed = [
   "git push origin -- --force",
   'FOO="pkill -f vite" echo hi',
   "env FOO=bar git status",
+  "echo '$(pkill -f vite)'",
+  'echo "\\$(pkill -f vite)"',
+  "cat <<'EOF'\n$(pkill -f vite)\nEOF",
   "cat <<'EOF'\ngit push --force\npkill -f vite\nEOF\ngit status",
 ];
 

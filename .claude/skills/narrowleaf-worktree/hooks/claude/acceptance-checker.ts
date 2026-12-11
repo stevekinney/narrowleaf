@@ -22,7 +22,7 @@ A box ticked in Linear is a claim, not evidence. A criterion with no matching ch
 
 // The git commands that only read. No pipes, redirects or substitutions, so nothing else can ride along.
 const readOnlyGit =
-  /^git (?:diff|log|show|status|merge-base|rev-parse|branch --show-current|ls-files|blame)(?: [^;&|<>`$()\n]*)?$/;
+  /^(?:git (?:diff|log|show|status|merge-base|rev-parse|ls-files|blame)(?: [^;&|<>`$()\n]*)?|git branch --show-current)$/;
 
 // Options those subcommands take that write a file or run a program. Git accepts a long option by any
 // unambiguous prefix, so `--outp=x` is `--output=x`: a word refuses when it names a prefix of these.
