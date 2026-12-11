@@ -19,14 +19,15 @@ Read the vault name and path from the main checkout's untracked `CLAUDE.local.md
 
 Start with the vault's `+index.md` and the likely folder index. Search with `obsidian vault=Narrowleaf search:context query="<words>" limit=10`. Follow `links` or `backlinks` as needed. A note that already covers the subject is the place to update it.
 
-| Folder            | Holds                                         | Default type |
-| ----------------- | --------------------------------------------- | ------------ |
-| `Decisions/`      | Archived copies of architecture decisions     | `reference`  |
-| `Retrospectives/` | Workflow retrospectives and evidence          | `reference`  |
-| `Reference/`      | Settings, commands and other facts to look up | `reference`  |
-| `Research/`       | Spikes, comparisons and findings              | `research`   |
-| `Improvements/`   | Small recurring problems: warnings, flakes    | `note`       |
-| `Grand Plans/`    | Unpolished plans and early project ideas      | `note`       |
+| Folder            | Holds                                          | Default type |
+| ----------------- | ---------------------------------------------- | ------------ |
+| `Decisions/`      | Archived copies of architecture decisions      | `reference`  |
+| `Retrospectives/` | Workflow retrospectives and evidence           | `reference`  |
+| `Reference/`      | Settings, commands and other facts to look up  | `reference`  |
+| `Prompts/`        | Polished prompts and reusable prompt templates | `reference`  |
+| `Research/`       | Spikes, comparisons and findings               | `research`   |
+| `Improvements/`   | Small recurring problems: warnings, flakes     | `note`       |
+| `Grand Plans/`    | Unpolished plans and early project ideas       | `note`       |
 
 Use `Reference/` for project notes without a more specific home. Keep folders at most two levels deep. Use readable filenames without date prefixes.
 
