@@ -98,7 +98,10 @@ export type CheckoutTasks = {
   elsewhere: PueueTask[];
 };
 
-/** Only a task with this checkout's exact label and working directory counts as its own. */
+/**
+ * Only a task with this checkout's exact label and working directory counts as its own. The group
+ * doesn't matter, so a task started before the dev group existed is still found and stopped.
+ */
 export function tasksOfCheckout(
   tasks: PueueTask[],
   identity: CheckoutIdentity,
@@ -123,13 +126,78 @@ export const launchCommand = [
   "--task",
 ];
 
-/** Adds the dev task and starts it at once, so two long-lived tasks need no queue limit changed. */
+/**
+ * The Pueue group every checkout's dev task runs in. It allows any number of tasks at once, so a
+ * long-lived dev server never holds the single slot of Pueue's `default` group.
+ */
+export const taskGroup = "narrowleaf-dev";
+
+/** The parallel-task limit of each Pueue group, or null when `pueue group --json` can't be read. */
+export function parseGroups(text: string): Map<string, number> | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (!isRecord(parsed)) return null;
+  const groups = new Map<string, number>();
+  for (const [name, group] of Object.entries(parsed)) {
+    if (isRecord(group) && typeof group.parallel_tasks === "number") {
+      groups.set(name, group.parallel_tasks);
+    }
+  }
+  return groups;
+}
+
+function readGroups(run: Runner): Map<string, number> | null {
+  const result = run("pueue", ["group", "--json"]);
+  return result.status === 0 ? parseGroups(result.stdout) : null;
+}
+
+/** Makes sure the dev group exists with no limit. Another checkout may create it at the same moment. */
+export function ensureGroup(run: Runner = runCommand): boolean {
+  const before = readGroups(run);
+  if (before === null) return false;
+  const limit = before.get(taskGroup);
+  if (limit === 0) return true;
+  if (limit !== undefined) {
+    return run("pueue", ["parallel", "--group", taskGroup, "0"]).status === 0;
+  }
+  if (
+    run("pueue", ["group", "add", "--parallel", "0", taskGroup]).status === 0
+  ) {
+    return true;
+  }
+  return readGroups(run)?.has(taskGroup) ?? false;
+}
+
+type Environment = Record<string, string | undefined>;
+
+/** Names that look like they hold a credential. Pueue stores and prints the environment of every task. */
+const credentialName = /KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL/i;
+
+/** The variables to leave out of the task. The dev server reads its secrets from `.dev.vars`. */
+export function credentialNames(environment: Environment): string[] {
+  return Object.keys(environment)
+    .filter((name) => credentialName.test(name))
+    .sort();
+}
+
+/** Adds the dev task to its own group and starts it at once, without the caller's credentials. */
 export function addTask(
   identity: CheckoutIdentity,
   run: Runner = runCommand,
+  environment: Environment = process.env,
 ): number | null {
-  const result = run("pueue", [
+  if (!ensureGroup(run)) return null;
+  const unset = credentialNames(environment).flatMap((name) => ["-u", name]);
+  const result = run("env", [
+    ...unset,
+    "pueue",
     "add",
+    "--group",
+    taskGroup,
     "--immediate",
     "--print-task-id",
     "--label",
