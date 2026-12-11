@@ -20,6 +20,7 @@ export default [
   ]),
   // JSON resource routes stay outside the layout, whose loader would redirect a signed-out request
   // instead of answering 401.
+  route("inbox/updates", "routes/inbox-updates.ts"),
   route("profile/passkeys/start", "routes/profile-passkey-start.tsx"),
   route("profile/passkeys/finish", "routes/profile-passkey-finish.tsx"),
   // The OAuth consent screen. The provider hands `/authorize` to React Router

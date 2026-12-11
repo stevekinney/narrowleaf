@@ -55,3 +55,22 @@ test("the application's own Origin reaches the 404", async () => {
   const response = await post("/no-such-page", "http://example.com");
   expect(response.status).toBe(404);
 });
+
+test("a WebSocket handshake needs this site's Origin even though it is a GET", () => {
+  const upgrade = { Upgrade: "websocket" };
+  expect(hasAllowedOrigin(new Request(url, { headers: upgrade }))).toBe(false);
+  expect(
+    hasAllowedOrigin(
+      new Request(url, {
+        headers: { ...upgrade, Origin: "https://evil.test" },
+      }),
+    ),
+  ).toBe(false);
+  expect(
+    hasAllowedOrigin(
+      new Request(url, {
+        headers: { ...upgrade, Origin: "http://example.com" },
+      }),
+    ),
+  ).toBe(true);
+});

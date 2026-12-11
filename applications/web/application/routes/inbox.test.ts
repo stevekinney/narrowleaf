@@ -197,3 +197,62 @@ test("each stored row has a Clarify link named for its task, and a clarified cap
   expect(after).toContain(second.title);
   expect(after).toContain(", 1 task");
 });
+
+function getLiveRead(cookie?: string, search = "") {
+  return exports.default.fetch(
+    `${origin}/inbox.data?_routes=routes%2Finbox&live-refresh=1${search}`,
+    {
+      redirect: "manual",
+      headers: cookie === undefined ? {} : { Cookie: cookie },
+    },
+  );
+}
+
+test("the page carries the version it was read at, and a later write moves it", async () => {
+  const { cookie, ownerId } = await createSignedInPerson();
+  const before = await storeFor(ownerId).inboxPage({ cursor: null, limit: 1 });
+  const first = await (await getInbox(cookie)).text();
+  expect(first).toContain(`version\\",${String(before.version)}`);
+  await storeFor(ownerId).captureToInbox(crypto.randomUUID(), "Moves it");
+  const after = await storeFor(ownerId).inboxPage({ cursor: null, limit: 1 });
+  expect(after.version).toBeGreaterThan(before.version);
+  const second = await (await getInbox(cookie)).text();
+  expect(second).toContain(`version\\",${String(after.version)}`);
+});
+
+test("a background read returns the page as data, while the same data URL without the marker redirects when signed out", async () => {
+  const { cookie, ownerId } = await createSignedInPerson();
+  const title = `Live ${crypto.randomUUID()}`;
+  await storeFor(ownerId).captureToInbox(crypto.randomUUID(), title);
+  const response = await getLiveRead(cookie);
+  expect(response.status).toBe(200);
+  expect(await response.text()).toContain(title);
+
+  const ordinary = await exports.default.fetch(`${origin}/inbox.data`, {
+    redirect: "manual",
+  });
+  expect(await ordinary.text()).toContain("/sign-in");
+});
+
+test("a background read with no session says so as data, with no redirect and no cookie change", async () => {
+  const response = await getLiveRead();
+  expect(await response.text()).toContain("session-ended");
+  expect(response.headers.get("Location")).toBeNull();
+  expect(response.headers.get("Set-Cookie")).toBeNull();
+});
+
+test("a background read stays on a later page that has emptied instead of redirecting", async () => {
+  const { cookie, ownerId } = await createSignedInPerson();
+  const tasks = newTasks(2);
+  await addTasks(ownerId, tasks);
+  const oldest = tasks.at(-1);
+  if (oldest === undefined) throw new Error("No tasks.");
+  const cursor = encodeCursor({ timestamp: oldest.createdAt, id: oldest.id });
+  const response = await getLiveRead(
+    cookie,
+    `&cursor=${encodeURIComponent(cursor)}`,
+  );
+  const text = await response.text();
+  expect(text).not.toContain("session-ended");
+  expect(text).toContain("onLaterPage");
+});

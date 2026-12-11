@@ -26,6 +26,7 @@ flowchart LR
 
   root --> signIn["/sign-in"]
   root --> createAccount["/create-account"]
+  root --> inboxUpdates("/inbox/updates · WebSocket")
   root --> signOut("/sign-out · POST")
   root --> authStart("/auth/:provider/start · POST")
   root --> authFinish("/auth/:provider/finish · POST")
@@ -37,7 +38,7 @@ flowchart LR
 
   classDef resource fill:#f4f4f5,stroke:#71717a;
   classDef development stroke-dasharray: 4 3;
-  class home,signOut,authStart,authFinish,passkeyStart,passkeyFinish,devSeed resource;
+  class home,inboxUpdates,signOut,authStart,authFinish,passkeyStart,passkeyFinish,devSeed resource;
   class devSignIn,devSeed development;
 ```
 
@@ -59,6 +60,7 @@ The profile passkey routes and `/sign-out` sit outside the layout on purpose. Th
 | `/inbox`                                   | [`inbox.tsx`](inbox.tsx)                                   | Required          | `user.listInbox`, paged by `?cursor=`                                | `intent=capture`: `user.captureToInbox`. `intent=complete`: `user.completeTask`                                                                  | `CaptureForm`, `InboxTaskList`, `InboxEmptyState`, `InboxPagesNavigation`, `ConnectionBanners`, `ListFilterNavigation` |
 | `/inbox/done`                              | [`done.tsx`](done.tsx)                                     | Required          | `user.listDone`, paged by `?cursor=`                                 | None                                                                                                                                             | `CompletedTaskList`, `DoneEmptyState`, `DonePagesNavigation`, `ListFilterNavigation`                                   |
 | `/inbox/:taskId/clarify`                   | [`clarify.tsx`](clarify.tsx)                               | Required          | `user.findOpenCapture`                                               | `user.clarifyCapture`, then redirects to the Inbox                                                                                               | `ClarifyForm`                                                                                                          |
+| `/inbox/updates`                           | [`inbox-updates.ts`](inbox-updates.ts)                     | Required, socket  | `426` without an upgrade; `401` without a session                    | None; `user.fetch` registers a hibernatable WebSocket that only sends `{ version }`                                                              | A WebSocket                                                                                                            |
 | `/focus`                                   | [`focus.tsx`](focus.tsx)                                   | Required          | `user.listFocus`, paged by `?cursor=`                                | `intent=complete`: completes the action                                                                                                          | `FocusActionList`, `FocusEmptyState`, `FocusPagesNavigation`, `ConnectionBanners`, `ListFilterNavigation`              |
 | `/profile`                                 | [`profile.tsx`](profile.tsx)                               | Required          | `user.getProfile`, `user.listPasskeys`                               | `intent=rename`: `user.renameProfile`. `intent=remove-passkey`: `user.removePasskey`                                                             | `ProfileNameForm`, `PasskeysSection`                                                                                   |
 | `/profile/passkeys/start`                  | [`profile-passkey-start.tsx`](profile-passkey-start.tsx)   | Required, as JSON | None                                                                 | Registration options and an attempt cookie; `401`, `429` as JSON                                                                                 | JSON                                                                                                                   |
@@ -68,7 +70,7 @@ The profile passkey routes and `/sign-out` sit outside the layout on purpose. Th
 | `/development/seed`                        | [`development-seed.tsx`](development-seed.tsx)             | Required          | `404` outside a development build; `405`                             | `user.seedSampleTasks`                                                                                                                           | JSON                                                                                                                   |
 | `*`                                        | [`not-found.tsx`](not-found.tsx)                           | Either            | `404`                                                                | `404`                                                                                                                                            | The root error boundary                                                                                                |
 
-[`signed-in.tsx`](signed-in.tsx) is the layout around `/inbox`, `/inbox/done`, `/inbox/:taskId/clarify`, `/focus` and `/profile`. Its loader reads `user.getProfile` and `user.inboxTotal` once, and its component renders the skip link, `SignedInHeader` and `<main>`. These pages read its data with `useRouteLoaderData("routes/signed-in")`.
+[`signed-in.tsx`](signed-in.tsx) is the layout around `/inbox`, `/inbox/done`, `/inbox/:taskId/clarify`, `/focus` and `/profile`. Its loader reads `user.getProfile` and `user.inboxSummary` once, and its component renders the skip link, `SignedInHeader` and `<main>`. These pages read its data with `useRouteLoaderData("routes/signed-in")`.
 
 ## What runs before every route
 
