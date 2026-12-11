@@ -78,7 +78,7 @@ test("the repository's test commands are recognised and the others are not", () 
 
 test("a file's area names the records that govern it", () => {
   const numbers = (path: string) => recordsFor(path).map((r) => r.number);
-  expect(numbers("/r/applications/web/app/routes/inbox.tsx")).toEqual([
+  expect(numbers("/r/applications/web/application/routes/inbox.tsx")).toEqual([
     "0002",
     "0004",
   ]);
@@ -156,7 +156,7 @@ test("an Edit of a route shows the records for routes", async ($, on) => {
   const ui = await $.ui.mount(
     toolUse(
       "Edit",
-      { file_path: "/r/applications/web/app/routes/inbox.tsx" },
+      { file_path: "/r/applications/web/application/routes/inbox.tsx" },
       { ok: true },
     ) as never,
   );

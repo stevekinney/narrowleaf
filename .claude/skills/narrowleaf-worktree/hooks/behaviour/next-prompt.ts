@@ -42,7 +42,9 @@ export function specCandidates(routeFile: string): string[] {
 }
 
 async function suggestionFor($: Engine, path: string): Promise<string | null> {
-  const route = /^(.*)\/applications\/web\/app\/routes\/([^/]+)$/.exec(path);
+  const route = /^(.*)\/applications\/web\/application\/routes\/([^/]+)$/.exec(
+    path,
+  );
   if (route?.[1] !== undefined && route[2] !== undefined) {
     for (const candidate of specCandidates(route[2])) {
       if (await $.fs.exists(`${route[1]}/tests/${candidate}.spec.ts`)) {

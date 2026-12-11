@@ -41,7 +41,7 @@ const suggest = ($: Engine) =>
 test("a route edit suggests the Playwright spec it guesses, when it exists", async ($, on) => {
   const seen = setup(
     on,
-    [prompt, edit(`${root}/applications/web/app/routes/done.tsx`)],
+    [prompt, edit(`${root}/applications/web/application/routes/done.tsx`)],
     [`${root}/tests/done.spec.ts`],
   );
   await suggest($);
