@@ -1,7 +1,7 @@
 {
   "name": "narrowleaf-worktree",
   "version": "0.1.0",
-  "description": "Shows this checkout's dev server, Linear issue, Cloudflare versions and pull requests in one Details pane. Read-only except the Local tab's start and stop.",
+  "description": "This checkout's dev server, Linear issue, Cloudflare versions and pull requests in a band and a Details pane; guards CLAUDE.md's rules on shell commands; gives Claude worktree tools and the issue's criteria. See decision 0043.",
   "types": "./types/index.d.ts",
   "userConfig": {
     "linearServer": {
@@ -13,20 +13,27 @@
     "cloudflareAccount": {
       "type": "string",
       "title": "Cloudflare account",
-      "description": "The account the Cloudflare tab reads. Leave empty until a read-only reader is wired.",
+      "description": "Optional. The account ID wrangler reads; empty means the account wrangler is signed in to.",
       "default": ""
     },
     "cloudflareWorker": {
       "type": "string",
       "title": "Cloudflare Worker",
-      "description": "The Worker the Cloudflare tab reads.",
+      "description": "Optional. Empty means the Worker wrangler.jsonc names for the environment: narrowleaf or narrowleaf-preview.",
       "default": ""
     },
     "cloudflareEnvironment": {
       "type": "string",
       "title": "Cloudflare environment",
-      "description": "Either preview or production. Each is read on its own; leave empty until a read-only reader is wired.",
-      "default": ""
+      "description": "Which Worker the Cloudflare tab reads.",
+      "default": "production",
+      "options": ["production", "preview"]
+    },
+    "stopServerOnExit": {
+      "type": "boolean",
+      "title": "Stop the dev server on exit",
+      "description": "When you leave Claude Code, stop this checkout's dev server if Pueue runs it.",
+      "default": false
     }
   }
 }

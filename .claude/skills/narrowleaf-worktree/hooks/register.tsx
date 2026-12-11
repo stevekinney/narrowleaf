@@ -6,6 +6,31 @@ import { createSources } from "../library/sources";
 import { readTab } from "../library/state";
 import { band } from "../views/band";
 import { detailsPane } from "../views/details-pane";
+import {
+  registerClaudeFeatures,
+  startClaudeFeatures,
+} from "./claude/register-all";
+import { registerIssueThroughCompaction } from "./behaviour/issue-through-compaction";
+import { registerNextPrompt } from "./behaviour/next-prompt";
+import { registerSafeCommands } from "./behaviour/safe-commands";
+import { registerWorktrunkWorktrees } from "./behaviour/worktrunk-worktrees";
+import { registerReadyAlert } from "./conversation/ready-alert";
+import { pinStatusLine, registerStatusLine } from "./conversation/status-line";
+import { registerToolCards } from "./conversation/tool-cards";
+import { registerContextMenu } from "./look/context-menu";
+import { registerCloudflareChoice } from "./session/cloudflare-choice";
+import { startCheckPolling } from "./session/poll-checks";
+import { registerStopServer } from "./session/stop-server";
+import { registerTestLedger } from "./session/test-ledger";
+import { registerAmbientTint } from "./surfaces/ambient-tint";
+import { registerIssueLinks } from "./surfaces/issue-links";
+import { registerTestProgress } from "./surfaces/test-progress";
+import { registerWelcomeCard } from "./surfaces/welcome-card";
+import {
+  handleNarrowleafArguments,
+  registerNarrowleafAutocomplete,
+} from "./look/subcommands";
+import { applyTheme } from "./look/theme";
 
 const PANE = "details";
 const COMMAND = "narrowleaf";
@@ -28,7 +53,7 @@ async function openDetails($: Engine, options: PluginOptions): Promise<string> {
   if (await isStale($, active)) {
     void refreshTab($, active, { sources: createSources($, options), options });
   }
-  return "Details opened. Esc returns to the prompt.";
+  return "Details opened.";
 }
 
 // Cheap and local: who the checkout is and the dev server's state. No provider is asked yet.
@@ -44,13 +69,38 @@ async function pressDetails($: Engine, options: PluginOptions): Promise<void> {
 }
 
 export const register: Register = (on, options) => {
+  registerClaudeFeatures(on, options);
+  registerToolCards(on, options);
+  registerStatusLine(on, options);
+  registerReadyAlert(on, options);
+  registerWorktrunkWorktrees(on, options);
+  registerSafeCommands(on, options);
+  registerNextPrompt(on, options);
+  registerIssueThroughCompaction(on, options);
+  registerCloudflareChoice(on, options);
+  registerStopServer(on, options);
+  registerTestLedger(on, options);
+  registerTestProgress(on, options);
+  registerAmbientTint(on, options);
+  registerWelcomeCard(on, options);
+  registerIssueLinks(on, options);
+
   on("session.start", async ($, event, next) => {
     await $.command.register({
       name: COMMAND,
-      description: "Open the Narrowleaf worktree Details pane",
+      description:
+        "Narrowleaf worktree: open Details, or start, stop, status, logs, issue NL-84",
     });
+    // The tools and agent type are extras: failing to register them must not cost the band.
+    try {
+      await startClaudeFeatures($);
+    } catch (error) {
+      $.ui.log(`Narrowleaf tools were not registered: ${String(error)}`);
+    }
     const started = await next(event);
-    void bootstrap($);
+    void applyTheme($);
+    startCheckPolling($, options);
+    void bootstrap($).then(() => pinStatusLine($));
     return started;
   });
 
@@ -62,9 +112,13 @@ export const register: Register = (on, options) => {
     return next(event);
   });
 
-  on("command.run", { command: COMMAND }, async ($) => ({
-    text: await openDetails($, options),
-  }));
+  on("command.run", { command: COMMAND }, async ($, event) => {
+    const answer = await handleNarrowleafArguments($, event.args, options);
+    return answer ?? { text: await openDetails($, options) };
+  });
+
+  registerContextMenu(on, options);
+  registerNarrowleafAutocomplete(on, options);
 
   on("ui.render", { component: "AbovePrompt" }, async ($, event, next) => {
     if (event.props.hasSurvey) return next(event);

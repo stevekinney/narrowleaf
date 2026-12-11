@@ -37,19 +37,24 @@ test("the branch’s issue appears once Linear confirms it, with its open blocke
   const ui = await $.ui.mount({ ...PANE, surface: "terminal" });
   await ui.press({ key: "tab:linear" });
 
+  expect(await ui.find({ type: "Text", text: "NL-84" })).toBeDefined();
   expect(
-    await ui.find({ type: "Text", text: /NL-84 Connect the Local pane/ }),
+    await ui.find({ type: "Text", text: /^Connect the Local pane/ }),
   ).toBeDefined();
+  // Linear's own status and an age mean Linear confirmed it; the branch named it.
+  expect(await ui.find({ type: "Text", text: "Backlog" })).toBeDefined();
+  expect(await ui.find({ type: "Text", text: "just now" })).toBeDefined();
   expect(
-    await ui.find({ type: "Text", text: /verified in Linear/ }),
+    await ui.find({ type: "Text", text: "from the branch" }),
   ).toBeDefined();
+  expect(await ui.find({ type: "Text", text: "Blocked by 1" })).toBeDefined();
   const blocker = await ui.find({
     type: "Link",
     text: /NL-83 Draw the above-prompt band/,
   });
   expect(blocker?.text).toContain("In Progress");
   expect(
-    await ui.find({ type: "Text", text: /Grooming pending/ }),
+    await ui.find({ type: "Text", text: "Grooming pending" }),
   ).toBeDefined();
   // Read-only: only get_issue, on the server named in the options.
   expect(new Set(mcp.map((call) => call.tool))).toEqual(new Set(["get_issue"]));
@@ -64,16 +69,20 @@ test("missing criterion evidence stays unchecked", async ($, on) => {
   const ui = await $.ui.mount({ ...PANE, surface: "terminal" });
   await ui.press({ key: "tab:linear" });
 
-  const unverified = await ui.findAll({
-    type: "Text",
-    text: /^\[ \] unverified/,
-  });
-  const checked = await ui.findAll({
-    type: "Text",
-    text: /^\[x\] checked in Linear/,
-  });
-  expect(unverified).toHaveLength(2);
+  const unchecked = await ui.findAll({ type: "Text", text: "○" });
+  const checked = await ui.findAll({ type: "Text", text: "✓" });
+  expect(unchecked).toHaveLength(2);
   expect(checked).toHaveLength(1);
+  expect(
+    await ui.find({ type: "Text", text: "1 of 3 checked in Linear" }),
+  ).toBeDefined();
+  // The ticked criterion's own text is drawn too.
+  expect(
+    await ui.find({
+      type: "Text",
+      text: /^Open app points to the verified URL/,
+    }),
+  ).toBeDefined();
   await ui.unmount();
 });
 
@@ -86,20 +95,23 @@ test("explicit selection works when the branch names no issue", async ($, on) =>
   const ui = await $.ui.mount({ ...PANE, surface: "terminal" });
   await ui.press({ key: "tab:linear" });
   expect(
-    await ui.find({ type: "Text", text: /No issue is selected/ }),
+    await ui.find({
+      type: "Text",
+      text: /No issue selected, and the branch names none/,
+    }),
   ).toBeDefined();
   expect(mcp).toEqual([]);
 
   await ui.input({ key: "linear:issue", text: "90" });
 
   expect(mcp[0]?.parameters["id"]).toBe("NL-90");
-  expect(await ui.find({ type: "Text", text: /NL-90/ })).toBeDefined();
-  expect(await ui.find({ type: "Text", text: /typed here/ })).toBeDefined();
+  expect(await ui.find({ type: "Text", text: "NL-90" })).toBeDefined();
+  // A typed selection is not from the branch.
   expect(
-    await ui.find({
-      type: "Text",
-      text: /edited since: grooming may be stale/,
-    }),
+    await ui.find({ type: "Text", text: "from the branch" }),
+  ).toBeUndefined();
+  expect(
+    await ui.find({ type: "Text", text: "Groomed 2026-12-01, edited since" }),
   ).toBeDefined();
   await ui.unmount();
 });
@@ -119,9 +131,9 @@ test("an issue Linear does not have is said so and nothing is invented", async (
   await ui.press({ key: "tab:linear" });
 
   expect(
-    await ui.find({ type: "Text", text: /Linear has no issue NL-999/ }),
+    await ui.find({ type: "Text", text: "Linear has no issue NL-999." }),
   ).toBeDefined();
-  expect(await ui.find({ type: "Text", text: /not verified/ })).toBeDefined();
+  expect(await ui.find({ type: "Text", text: "not verified" })).toBeDefined();
   expect(
     await ui.find({ type: "Text", text: /Acceptance criteria/ }),
   ).toBeUndefined();
@@ -134,7 +146,7 @@ test("a blocker Linear cannot read counts as open, with its status unknown", asy
   await ui.press({ key: "tab:linear" });
 
   expect(
-    await ui.find({ type: "Text", text: /NL-83 .*\(status unknown\)/ }),
+    await ui.find({ type: "Text", text: /NL-83 .* · status unknown$/ }),
   ).toBeDefined();
   await ui.unmount();
 });
@@ -157,9 +169,12 @@ test("a failed refresh keeps the last evidence and says why", async ($, on) => {
       text: /Could not reach the "claude.ai Linear" server/,
     }),
   ).toBeDefined();
+  // The last evidence is still drawn, and the error is the bare message.
   expect(
-    await ui.find({ type: "Text", text: /NL-84 Connect the Local pane/ }),
+    await ui.find({ type: "Text", text: /^Connect the Local pane/ }),
   ).toBeDefined();
+  expect(await ui.find({ type: "Text", text: "NL-84" })).toBeDefined();
+  expect(await ui.find({ type: "Text", text: /^Linear: / })).toBeUndefined();
   await ui.unmount();
 });
 
@@ -171,9 +186,8 @@ test("old evidence is visibly dated when the tab is drawn again", async ($, on) 
   await clock.advance(30 * 60_000);
 
   const again = await $.ui.mount({ ...PANE, surface: "terminal" });
-  expect(
-    await again.find({ type: "Text", text: /30 min ago\), stale/ }),
-  ).toBeDefined();
+  expect(await again.find({ type: "Text", text: "30 min ago" })).toBeDefined();
+  expect(await again.find({ type: "Text", text: "just now" })).toBeUndefined();
   await again.unmount();
 });
 
@@ -204,18 +218,21 @@ test("a branch switched during the session is noticed and the old issue's eviden
   void host;
   const ui = await $.ui.mount({ ...PANE, surface: "terminal" });
   await ui.press({ key: "tab:linear" });
+  expect(await ui.find({ type: "Text", text: "NL-84" })).toBeDefined();
   expect(
-    await ui.find({ type: "Text", text: /NL-84 Connect the Local pane/ }),
+    await ui.find({ type: "Text", text: /^Connect the Local pane/ }),
   ).toBeDefined();
 
   branch = "nl-83-band";
   await ui.press({ key: "refresh" });
 
+  expect(await ui.find({ type: "Text", text: "NL-83" })).toBeDefined();
   expect(
-    await ui.find({ type: "Text", text: /NL-83 Draw the above-prompt band/ }),
+    await ui.find({ type: "Text", text: /^Draw the above-prompt band/ }),
   ).toBeDefined();
+  expect(await ui.find({ type: "Text", text: "NL-84" })).toBeUndefined();
   expect(
-    await ui.find({ type: "Text", text: /NL-84 Connect the Local pane/ }),
+    await ui.find({ type: "Text", text: /^Connect the Local pane/ }),
   ).toBeUndefined();
   await ui.unmount();
 });
@@ -248,13 +265,13 @@ test("blockers past the lookup limit stay open and unknown instead of disappeari
   expect(
     await ui.find({
       type: "Text",
-      text: /NL-108 Blocker NL-108 \(status unknown\)/,
+      text: /NL-108 Blocker NL-108 · status unknown$/,
     }),
   ).toBeDefined();
   expect(
     await ui.find({
       type: "Text",
-      text: /NL-109 Blocker NL-109 \(status unknown\)/,
+      text: /NL-109 Blocker NL-109 · status unknown$/,
     }),
   ).toBeDefined();
   expect(
