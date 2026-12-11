@@ -12,6 +12,7 @@ import {
   markPage,
   openLiveInbox,
   parseVersion,
+  rows,
   rowsWith,
   type SocketWatch,
 } from "./support/live-inbox.ts";
@@ -175,8 +176,11 @@ test("after Disconnect the issued token is refused and nothing is published", as
   // Disconnecting is itself a write, so the version the refused call must leave alone is the one after it.
   await disconnectFromProfile(alex);
   const version = await currentVersion(alex);
+  const samVersion = await currentVersion(sam);
   const frames = scene.alexWatch.frames.length;
   const reads = scene.alexWatch.reads.length;
+  const alexRows = await rows(alex.page).allTextContents();
+  const samRows = await rows(sam.page).allTextContents();
 
   const refusedTitle = uniqueTitle();
   const refused = await captureOverMcp(client, {
@@ -194,6 +198,10 @@ test("after Disconnect the issued token is refused and nothing is published", as
   expect(scene.samWatch.frames).toHaveLength(1);
   expect(scene.samWatch.reads).toHaveLength(0);
   expect(await currentVersion(alex)).toBe(version);
+  expect(await currentVersion(sam)).toBe(samVersion);
+  // The whole list, not only the refused title, is what it was before the denied call.
+  expect(await rows(alex.page).allTextContents()).toEqual(alexRows);
+  expect(await rows(sam.page).allTextContents()).toEqual(samRows);
   await expectInboxUntouched(scene);
   await client.dispose();
 });
