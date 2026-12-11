@@ -23,7 +23,7 @@ A record's "Reopen when" line is a tripwire. If the work you're planning trips o
 | [0004](0004-durable-object-per-person.md)                                                       | One SQLite Durable Object per person, plus one directory object                                      | Accepted           |
 | [0005](0005-passkeys-behind-a-provider-seam.md)                                                 | Passkeys for sign-in, behind a seam that takes other providers                                       | Accepted           |
 | [0006](0006-sql-without-an-orm.md)                                                              | Plain SQL on Durable Object storage, no ORM                                                          | Accepted           |
-| [0007](0007-development-user.md)                                                                | Local development adopts a development user; authorization still runs                                | Accepted           |
+| [0007](0007-development-user.md)                                                                | Local development adopts a development user; authorization still runs                                | Superseded by 0042 |
 | [0008](0008-per-worktree-local-state.md)                                                        | Every worktree has its own local data, ports and test state                                          | Accepted           |
 | [0009](0009-test-stack.md)                                                                      | Vite for builds, Vitest inside workerd, Playwright end to end                                        | Accepted           |
 | [0010](0010-design-for-a-remote-mcp-server.md)                                                  | Design now for a remote MCP server with OAuth                                                        | Superseded by 0034 |
@@ -53,10 +53,12 @@ A record's "Reopen when" line is a tripwire. If the work you're planning trips o
 | [0035](0035-preserve-clarify-drafts-and-structure-mcp-errors.md)                                | Keep Clarify drafts on temporary failures and structure MCP tool errors                              | Accepted           |
 | [0036](0036-refresh-the-open-inbox-after-remote-capture.md)                                     | Refresh the open Inbox after remote capture while preserving reading position                        | Accepted           |
 | [0037](0037-keep-web-fixtures-in-test-support.md)                                               | Shared web fixtures live in test-support                                                             | Accepted           |
-| [0038](0038-compose-the-local-worktree-lifecycle.md)                                            | Worktrunk, Portless, and Pueue compose the local worktree lifecycle                                  | Accepted           |
+| [0038](0038-compose-the-local-worktree-lifecycle.md)                                            | Worktrunk, Portless, and Pueue compose the local worktree lifecycle                                  | Superseded by 0041 |
 | [0039](0039-rename-the-production-user-durable-object.md)                                       | Register the production Durable Object as User and retain the local namespace                        | Accepted           |
 | [0040](0040-agents-merge-into-project-branches-and-the-owner-merges-main.md)                    | Agents merge into project branches on their own, and only the owner merges into main                 | Accepted           |
-| [0041](0041-bind-oauth-consent-to-the-browser-and-serve-mcp-only-from-a-configured-resource.md) | Bind each OAuth consent to the browser that opened it, and serve MCP only from a configured resource | Accepted           |
+| [0041](0041-name-local-addresses-from-the-branch.md)                                            | Worktrunk, Portless and Pueue compose the local worktree lifecycle; the branch names the address     | Accepted           |
+| [0042](0042-adopt-the-development-user-on-named-local-hosts.md)                                 | Adopt the development user on loopback and named local hosts                                         | Accepted           |
+| [0043](0043-bind-oauth-consent-to-the-browser-and-serve-mcp-only-from-a-configured-resource.md) | Bind each OAuth consent to the browser that opened it, and serve MCP only from a configured resource | Accepted           |
 
 ## Settled from the old open list
 

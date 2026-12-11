@@ -42,8 +42,9 @@ export function clearSessionCookie(requestUrl: string | URL): string {
 }
 
 // Development builds only: signing out sets it so adoption stops, and a sign-in clears it
-// (documentation/decisions/0007-development-user.md). It is a session cookie, so it carries no
-// Secure attribute: it only exists on localhost and 127.0.0.1.
+// (documentation/decisions/0042-adopt-the-development-user-on-named-local-hosts.md). It is a session
+// cookie, so it carries no Secure attribute: it only exists on the hosts that adopt the development
+// user. The worktree readiness probe sends it by name (scripts/worktree-dev/readiness.ts).
 export const adoptionPausedCookieName = "development-adoption-paused";
 
 export function pauseAdoptionCookie(): string {

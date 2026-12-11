@@ -1,6 +1,6 @@
 # Connecting MCP clients: local use and deployment
 
-The Worker serves a remote MCP endpoint at `/mcp` behind OAuth 2.1 with PKCE and dynamic client registration ([0034](decisions/0034-scope-and-revoke-mcp-client-grants.md), [0041](decisions/0041-bind-oauth-consent-to-the-browser-and-serve-mcp-only-from-a-configured-resource.md)). The tools are `list_inbox` (scope `mcp:read`) and `capture_to_inbox` (scope `mcp:capture`).
+The Worker serves a remote MCP endpoint at `/mcp` behind OAuth 2.1 with PKCE and dynamic client registration ([0034](decisions/0034-scope-and-revoke-mcp-client-grants.md), [0043](decisions/0043-bind-oauth-consent-to-the-browser-and-serve-mcp-only-from-a-configured-resource.md)). The tools are `list_inbox` (scope `mcp:read`) and `capture_to_inbox` (scope `mcp:capture`).
 
 ## Try it locally
 

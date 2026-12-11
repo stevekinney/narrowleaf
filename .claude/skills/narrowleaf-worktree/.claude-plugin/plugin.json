@@ -1,0 +1,32 @@
+{
+  "name": "narrowleaf-worktree",
+  "version": "0.1.0",
+  "description": "Shows this checkout's dev server, Linear issue, Cloudflare versions and pull requests in one Details pane. Read-only except the Local tab's start and stop.",
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "linearServer": {
+      "type": "string",
+      "title": "Linear MCP server",
+      "description": "The name /mcp lists the read-only Linear server under.",
+      "default": "claude.ai Linear"
+    },
+    "cloudflareAccount": {
+      "type": "string",
+      "title": "Cloudflare account",
+      "description": "The account the Cloudflare tab reads. Leave empty until a read-only reader is wired.",
+      "default": ""
+    },
+    "cloudflareWorker": {
+      "type": "string",
+      "title": "Cloudflare Worker",
+      "description": "The Worker the Cloudflare tab reads.",
+      "default": ""
+    },
+    "cloudflareEnvironment": {
+      "type": "string",
+      "title": "Cloudflare environment",
+      "description": "Either preview or production. Each is read on its own; leave empty until a read-only reader is wired.",
+      "default": ""
+    }
+  }
+}

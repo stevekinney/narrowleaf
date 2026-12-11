@@ -6,7 +6,7 @@ import { requireOwner } from "../library/middleware/session.ts";
 import { notFound } from "../library/responses.ts";
 
 // Development only: adds the sample tasks to the signed-in person's Inbox
-// (documentation/decisions/0007-development-user.md).
+// (documentation/decisions/0042-adopt-the-development-user-on-named-local-hosts.md).
 export async function action({ request, context }: Route.ActionArgs) {
   if (!import.meta.env.DEV) throw notFound(context);
   const { ownerId, user } = requireOwner(context, request);

@@ -71,6 +71,31 @@ describe("adoption", () => {
     expect(second?.ownerId).toBe(first?.ownerId);
   });
 
+  test("adopts on a checkout's named https address", async () => {
+    const name = freshName();
+    const request = new Request(
+      "https://steve-move-seed-fixtures.narrowleaf.localhost/inbox",
+    );
+    const first = await adoptDevelopmentUser(contextWith(name), request);
+    expect(first?.ownerId).toBeTruthy();
+    expect(await profileOf(first?.ownerId ?? "")).toMatchObject({
+      displayName: name,
+      timeZone: "UTC",
+    });
+  });
+
+  test.each([
+    "https://attacker.localhost/",
+    "https://evil-narrowleaf.localhost/",
+    "https://narrowleaf.localhost.evil.com/",
+  ])("adopts nobody on the lookalike host %s", async (address) => {
+    const owner = await adoptDevelopmentUser(
+      contextWith(freshName()),
+      new Request(address),
+    );
+    expect(owner).toBeNull();
+  });
+
   test("adopts nobody on another host and creates nothing", async () => {
     const name = freshName();
     const owner = await adoptDevelopmentUser(
