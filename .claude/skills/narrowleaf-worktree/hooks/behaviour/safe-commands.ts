@@ -4,6 +4,8 @@
 // reached is never overturned; only an `ask` is upgraded.
 import type { PluginOptions, Register } from "claude-code";
 
+import { isWritingOption } from "../../library/git-options";
+
 type On = Parameters<Register>[0];
 
 const unquotedForbidden = /[;&|<>()`{}$\\\n\r*?[\]!]/;
@@ -57,8 +59,12 @@ const gitForbidden = [
 function isSafeGit(words: string[]): boolean {
   const [, subcommand, ...rest] = words;
   if (!["status", "diff", "log"].includes(subcommand ?? "")) return false;
-  return !rest.some((word) =>
-    gitForbidden.some((pattern) => pattern.test(word)),
+  // A text converter or external diff that the person's own git configuration turns on still runs
+  // by default, as it would for any `git diff` they approve; only asking for one by option is refused.
+  return !rest.some(
+    (word) =>
+      isWritingOption(word) ||
+      gitForbidden.some((pattern) => pattern.test(word)),
   );
 }
 

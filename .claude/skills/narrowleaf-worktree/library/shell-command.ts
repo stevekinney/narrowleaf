@@ -26,6 +26,23 @@ const wrappers = new Map<string, string>([
   ["builtin", ""],
 ]);
 const shells = new Set(["bash", "sh", "zsh", "dash"]);
+// Reserved words that can stand where a program goes: the program is the word after them, so
+// `if true; then pkill -f vite; fi` is read as running `pkill`.
+const reservedWords = new Set([
+  "if",
+  "then",
+  "else",
+  "elif",
+  "fi",
+  "do",
+  "done",
+  "while",
+  "until",
+  "!",
+  "{",
+  "}",
+  "coproc",
+]);
 const maximumDepth = 3;
 
 type Scanner = {
@@ -283,7 +300,9 @@ function withoutPrefixes(words: Word[]): Word[] {
     const word = words[index];
     if (word === undefined) break;
     const valueLetters = wrappers.get(programOf([word]));
-    if (isAssignment(word)) index += 1;
+    if (isAssignment(word) || reservedWords.has(word.text)) index += 1;
+    // `function name { … }`: the name is not a program.
+    else if (word.text === "function") index += 2;
     else if (valueLetters !== undefined) {
       index = afterWrapperOptions(words, index + 1, valueLetters);
     } else break;

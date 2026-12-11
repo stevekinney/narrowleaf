@@ -48,6 +48,13 @@ const refused: [string, string][] = [
   ["git push origin topic main", "Never push to `main`"],
   ["git push --all origin", "Never push to `main`"],
   ["git push --mirror origin", "Never push to `main`"],
+  ["if true; then pkill -f vite; fi", "pkill -f vite"],
+  ["for process in vite; do pkill -f vite; done", "pkill -f vite"],
+  ["while ! git push --force; do sleep 1; done", "force-push"],
+  ["{ git commit --no-verify -m x; }", "--no-verify"],
+  ["! gh pr merge 60", "Only the owner merges"],
+  ["function f { pkill -f vite; }", "pkill -f vite"],
+  ["if true\nthen\n  git push origin main\nfi", "Never push to `main`"],
 ];
 
 for (const [command, quoted] of refused) {
@@ -76,6 +83,8 @@ const allowed = [
   "git push origin refs/heads/topic:refs/heads/main-notes",
   "git push origin maintenance",
   "git fetch origin main",
+  "if git diff --quiet; then echo clean; fi",
+  "for file in a b; do echo $file; done",
   'FOO="pkill -f vite" echo hi',
   "env FOO=bar git status",
   "echo '$(pkill -f vite)'",
