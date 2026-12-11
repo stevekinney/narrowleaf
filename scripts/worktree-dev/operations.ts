@@ -232,7 +232,7 @@ async function findOrAddTask(
   }
   const replaced = replaceFinishedTask(status, dependencies);
   if (replaced !== null) return { outcome: replaced };
-  const id = addTask(identity, dependencies.run);
+  const id = addTask(identity, dependencies.run, dependencies.environment);
   if (id === null) {
     return {
       outcome: { exitCode: 1, message: "Pueue wouldn't add the task." },
