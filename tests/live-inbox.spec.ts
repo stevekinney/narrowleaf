@@ -17,7 +17,7 @@ import {
 } from "./support/live-inbox.ts";
 import {
   captureRemotely,
-  signInSecondSession,
+  connectRemoteClient,
 } from "./support/remote-capture.ts";
 import { test } from "./support/two-people.ts";
 
@@ -67,7 +67,7 @@ test("a remote capture appears in the open Inbox and not in the other person's",
   await typeDraftWithSelection(alex.page);
 
   const label = uniqueLabel();
-  await captureRemotely(alex.page, { title: label });
+  await captureRemotely(alex, { title: label });
 
   await expect(rowsWith(alex.page, label)).toHaveCount(1);
   await expect(alex.page.getByRole("status")).toHaveText(updatedText);
@@ -99,7 +99,7 @@ test("a remote capture appears in the open Inbox and not in the other person's",
 
   // The control: Sam's own capture updates Sam's Inbox, and Alex's stays as it was.
   const samLabel = uniqueLabel();
-  await captureRemotely(sam.page, { title: samLabel });
+  await captureRemotely(sam, { title: samLabel });
   await expect(rowsWith(sam.page, samLabel)).toHaveCount(1);
   await expect(rowsWith(alex.page, samLabel)).toHaveCount(0);
   expect(samWatch.frames).toHaveLength(2);
@@ -113,7 +113,7 @@ test("keeps the draft and the focus order from the keyboard alone", async ({
   await tabTo(alex.page, field(alex.page));
   await alex.page.keyboard.type(draft);
   const label = uniqueLabel();
-  await captureRemotely(alex.page, { title: label });
+  await captureRemotely(alex, { title: label });
   await expect(rowsWith(alex.page, label)).toHaveCount(1);
   await expect(field(alex.page)).toBeFocused();
   await expect(field(alex.page)).toHaveValue(draft);
@@ -135,7 +135,7 @@ test("at 320 px the draft, selection and focus stay and nothing overflows", asyn
   await openLiveInbox(alex);
   await typeDraftWithSelection(alex.page);
   const label = uniqueLabel();
-  await captureRemotely(alex.page, { title: label });
+  await captureRemotely(alex, { title: label });
   await expect(rowsWith(alex.page, label)).toHaveCount(1);
   await expectDraftUntouched(alex.page);
   await expectNoOverflow(alex.page);
@@ -148,9 +148,9 @@ test("a replayed capture shows one row and sends no second invalidation", async 
   const { alex } = pair;
   const watch = await openLiveInbox(alex);
   const label = uniqueLabel();
-  const { id } = await captureRemotely(alex.page, { title: label });
+  const { id } = await captureRemotely(alex, { title: label });
   await expect(rowsWith(alex.page, label)).toHaveCount(1);
-  await captureRemotely(alex.page, { title: label, id });
+  await captureRemotely(alex, { title: label, id });
   await alex.page.waitForTimeout(800);
   await expect(rowsWith(alex.page, label)).toHaveCount(1);
   expect(watch.frames).toHaveLength(2);
@@ -169,7 +169,7 @@ test("a focused twentieth row stays focused, and the new first page waits for fo
   await twentieth.focus();
 
   const label = uniqueLabel();
-  await captureRemotely(alex.page, { title: label });
+  await captureRemotely(alex, { title: label });
   await expect.poll(() => watch.reads.length).toBe(1);
   await alex.page.waitForTimeout(500);
   await expect(twentieth).toBeFocused();
@@ -196,7 +196,7 @@ test("a cursor page stays where it is and doesn't announce", async ({
   const readsBefore = watch.reads.length;
 
   const label = uniqueLabel();
-  await captureRemotely(alex.page, { title: label });
+  await captureRemotely(alex, { title: label });
   await expect.poll(() => watch.reads.length).toBe(readsBefore + 1);
   await alex.page.waitForTimeout(500);
   expect(alex.page.url()).toBe(address);
@@ -217,7 +217,7 @@ test("a capture during a dropped connection is caught up once on reconnecting", 
   const connections = watch.sockets.length;
   await dropSocket(alex.page, { refuse: false });
   const label = uniqueLabel();
-  await captureRemotely(alex.page, { title: label });
+  await captureRemotely(alex, { title: label });
   await expect(rowsWith(alex.page, label)).toHaveCount(1);
   // The new connection's first frame reported a newer version than the page had: one read.
   expect(watch.sockets).toHaveLength(connections + 1);
@@ -235,7 +235,7 @@ test("a refused reconnect keeps trying and still catches up exactly once", async
   const watch = await openLiveInbox(alex);
   await dropSocket(alex.page, { refuse: true });
   const label = uniqueLabel();
-  await captureRemotely(alex.page, { title: label });
+  await captureRemotely(alex, { title: label });
   // A refused handshake reads the Inbox, which is how the page finds out it missed a capture.
   await expect(rowsWith(alex.page, label)).toHaveCount(1);
   await allowSockets(alex.page);
@@ -252,13 +252,12 @@ test("a background read from an ended session shows the banner, keeps the draft 
   const watch = await openLiveInbox(alex);
   await markPage(alex.page);
   await typeDraftWithSelection(alex.page);
-  const origin = new URL(alex.page.url()).origin;
-  const second = await signInSecondSession(origin, alex.name);
+  const remote = await connectRemoteClient(alex);
   // The page loses its session with no sign-out signal of its own, while the object still has
   // it open: the next invalidation makes the page read the Inbox, and the read says it ended.
   await alex.context.clearCookies();
-  await captureRemotely(second, { title: uniqueLabel() });
-  await second.dispose();
+  await captureRemotely(remote, { title: uniqueLabel() });
+  await remote.dispose();
 
   const banner = alex.page
     .getByRole("alert")
@@ -289,7 +288,7 @@ test("a failing refresh retries, then offers Try again and keeps the page as it 
   });
   await typeDraftWithSelection(alex.page);
   const label = uniqueLabel();
-  await captureRemotely(alex.page, { title: label });
+  await captureRemotely(alex, { title: label });
 
   await expect(
     alex.page.getByText("Couldn’t update Inbox.", { exact: true }),

@@ -33,6 +33,5 @@ export default [
   route("auth/:provider/finish", "routes/authentication-finish.tsx"),
   route("sign-in/development", "routes/development-sign-in.tsx"),
   route("development/seed", "routes/development-seed.tsx"),
-  route("development/remote-capture", "routes/development-remote-capture.ts"),
   route("*", "routes/not-found.tsx"),
 ] satisfies RouteConfig;
