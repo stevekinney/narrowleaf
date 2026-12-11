@@ -58,7 +58,8 @@ A record's "Reopen when" line is a tripwire. If the work you're planning trips o
 | [0040](0040-agents-merge-into-project-branches-and-the-owner-merges-main.md)                    | Agents merge into project branches on their own, and only the owner merges into main                 | Accepted           |
 | [0041](0041-name-local-addresses-from-the-branch.md)                                            | Worktrunk, Portless and Pueue compose the local worktree lifecycle; the branch names the address     | Accepted           |
 | [0042](0042-adopt-the-development-user-on-named-local-hosts.md)                                 | Adopt the development user on loopback and named local hosts                                         | Accepted           |
-| [0043](0043-bind-oauth-consent-to-the-browser-and-serve-mcp-only-from-a-configured-resource.md) | Bind each OAuth consent to the browser that opened it, and serve MCP only from a configured resource | Accepted           |
+| [0043](0043-the-worktree-plugin-enforces-and-extends-the-session.md)                            | The worktree plugin enforces the repository's rules and extends what Claude can do                   | Proposed           |
+| [0044](0044-bind-oauth-consent-to-the-browser-and-serve-mcp-only-from-a-configured-resource.md) | Bind each OAuth consent to the browser that opened it, and serve MCP only from a configured resource | Accepted           |
 
 ## Settled from the old open list
 

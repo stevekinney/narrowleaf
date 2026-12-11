@@ -14,7 +14,7 @@ const https = "https://nl-84-local-tab.narrowleaf.localhost";
 type Shown = {
   fields: Record<string, unknown>;
   buttons: string[];
-  unavailable: string[];
+  absent: string[];
   heading: RegExp;
 };
 
@@ -22,27 +22,27 @@ type Shown = {
 const shown: Shown[] = [
   {
     fields: { state: "stopped" },
-    heading: /^State: Stopped$/,
+    heading: /^○ Stopped$/,
     buttons: ["local:start"],
-    unavailable: ["Stop", "Logs"],
+    absent: ["Stop", "Logs"],
   },
   {
     fields: { state: "queued", taskId: 4 },
-    heading: /^State: Queued$/,
+    heading: /^◐ Queued$/,
     buttons: ["local:stop", "local:logs"],
-    unavailable: ["Start"],
+    absent: ["Start"],
   },
   {
     fields: { state: "paused", taskId: 4, reason: "Paused in Pueue." },
-    heading: /^State: Paused$/,
+    heading: /^◐ Paused$/,
     buttons: ["local:stop", "local:logs"],
-    unavailable: ["Start"],
+    absent: ["Start"],
   },
   {
     fields: { state: "starting", taskId: 4 },
-    heading: /^State: Starting$/,
+    heading: /^◐ Starting$/,
     buttons: ["local:stop", "local:logs"],
-    unavailable: ["Start"],
+    absent: ["Start"],
   },
   {
     fields: {
@@ -51,9 +51,9 @@ const shown: Shown[] = [
       httpsUrl: https,
       loopbackUrl: "http://localhost:5173",
     },
-    heading: /^State: Ready$/,
+    heading: /^● Ready$/,
     buttons: ["local:stop", "local:logs"],
-    unavailable: ["Start"],
+    absent: ["Start"],
   },
   {
     fields: {
@@ -62,9 +62,9 @@ const shown: Shown[] = [
       taskEnded: true,
       reason: "The task ended: exit 1.",
     },
-    heading: /^State: Failed$/,
+    heading: /^● Failed$/,
     buttons: ["local:start", "local:stop", "local:logs"],
-    unavailable: [],
+    absent: [],
   },
   {
     fields: {
@@ -72,21 +72,21 @@ const shown: Shown[] = [
       taskId: 4,
       reason: "No route appeared inside the startup window.",
     },
-    heading: /^State: Failed$/,
+    heading: /^● Failed$/,
     buttons: ["local:stop", "local:logs"],
-    unavailable: ["Start"],
+    absent: ["Start"],
   },
   {
     fields: { state: "unavailable", reason: "Pueue isn't answering." },
-    heading: /^State: Unavailable$/,
+    heading: /^● Unavailable$/,
     buttons: [],
-    unavailable: ["Start", "Stop", "Logs"],
+    absent: ["Start", "Stop", "Logs"],
   },
   {
     fields: { state: "external", httpsUrl: https },
-    heading: /^State: Running outside Pueue$/,
+    heading: /^● Running outside Pueue$/,
     buttons: [],
-    unavailable: ["Start", "Stop", "Logs"],
+    absent: ["Start", "Stop", "Logs"],
   },
 ];
 
@@ -111,17 +111,26 @@ for (const surface of ["terminal", "desktop"] as const) {
         const isDrawn = (await ui.find({ type: "Button", key })) !== undefined;
         expect(isDrawn).toBe(row.buttons.includes(key));
       }
-      for (const name of row.unavailable) {
+      // An action that cannot run is not drawn at all, as a button or as an "unavailable" line.
+      for (const name of row.absent) {
         expect(
           await ui.find({ type: "Text", text: `${name} unavailable` }),
+        ).toBeUndefined();
+        expect(await ui.find({ type: "Button", text: name })).toBeUndefined();
+      }
+      // The bare HTTPS address is a link only for a verified route, and there is no Open app link.
+      expect(
+        await ui.find({ type: "Link", text: /^Open app/ }),
+      ).toBeUndefined();
+      const hasLink =
+        (await ui.find({ type: "Link", text: https })) !== undefined;
+      expect(hasLink).toBe(typeof row.fields["httpsUrl"] === "string");
+      if (typeof row.fields["loopbackUrl"] === "string") {
+        expect(await ui.find({ type: "Text", text: "loopback" })).toBeDefined();
+        expect(
+          await ui.find({ type: "Link", text: row.fields["loopbackUrl"] }),
         ).toBeDefined();
       }
-      // Open app is a link only for a verified route.
-      const hasOpen =
-        (await ui.find({ type: "Link", text: /^Open app/ })) !== undefined;
-      expect(hasOpen).toBe(
-        row.fields["state"] === "ready" || row.fields["state"] === "external",
-      );
       // Drawing and refreshing only ever read the status; nothing was started or stopped.
       expect(
         calls
@@ -133,7 +142,7 @@ for (const surface of ["terminal", "desktop"] as const) {
   }
 }
 
-test("Open app points at the verified HTTPS address", async ($, on) => {
+test("the HTTPS link points at the verified address", async ($, on) => {
   scriptHost(on, (argv) =>
     argv.join(" ") === statusCommand
       ? { stdout: statusJson({ state: "ready", taskId: 4, httpsUrl: https }) }
@@ -141,7 +150,7 @@ test("Open app points at the verified HTTPS address", async ($, on) => {
   );
   const ui = await $.ui.mount({ ...PANE, surface: "terminal" });
   await ui.press({ key: "refresh" });
-  const link = await ui.find({ type: "Link", text: /^Open app/ });
+  const link = await ui.find({ type: "Link", text: https });
   expect(link?.text).toContain(https);
   await ui.unmount();
 });
@@ -314,9 +323,15 @@ for (const [name, reply] of unusable) {
     await ui.press({ key: "refresh" });
 
     expect(await ui.find({ type: "Text", text: /Unavailable/ })).toBeDefined();
-    expect(await ui.find({ type: "Text", text: /^Reason: / })).toBeDefined();
     expect(
-      await ui.find({ type: "Text", text: /Source: this mod, not the CLI/ }),
+      await ui.find({ type: "Text", text: /^● Unavailable$/ }),
+    ).toBeDefined();
+    // The reason is drawn on its own line, and the pane says the mod, not the CLI, read it.
+    expect(
+      await ui.find({ type: "Text", text: /^The status command/ }),
+    ).toBeDefined();
+    expect(
+      await ui.find({ type: "Text", text: /Read by the plugin, not the CLI/ }),
     ).toBeDefined();
     for (const key of ["local:start", "local:stop", "local:logs"]) {
       expect(await ui.find({ type: "Button", key })).toBeUndefined();

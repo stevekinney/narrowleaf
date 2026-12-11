@@ -203,6 +203,8 @@ export type Dependencies = {
   wait?: (milliseconds: number) => Promise<void>;
   /** Where the start lock lives. Tests give each run its own folder. */
   lockDirectory?: string;
+  /** The environment a new task would inherit. Tests give a made-up one, never the real one. */
+  environment?: Record<string, string | undefined>;
 };
 
 export const defaultDependencies: Dependencies = {

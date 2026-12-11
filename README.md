@@ -73,6 +73,58 @@ Pushes to `main` run the checks and then deploy to production through GitHub Act
 
 Set `LINEAR_API_KEY` for your destination workspace, then run `bun run import:issues .linear/narrowleaf.json`. The importer asks for a destination team and shows what it will create before you confirm. [Import instructions](.linear/README.md)
 
+## How work moves from request to production
+
+Work enters Linear's Backlog, is groomed until it is Ready, and is then built, checked against its issue and merged. The agent merges into project branches, and only the owner merges into `main`. The rules are in [the delivery workflow](documentation/delivery-workflow.md) and [the definition of ready](documentation/definition-of-ready.md).
+
+### Intake to Ready
+
+```mermaid
+flowchart TD
+  intake["Intake<br/>owner's request"] --> plan["plan-work<br/>contract, project, issues"]
+  intake -.->|"a single issue"| backlog
+  plan --> backlog[("Backlog<br/>Linear")]
+  backlog --> groom["groom-backlog<br/>research, ask the owner"]
+  groom --> classify{"Classify size<br/>Jev proposes"}
+  classify -->|"fast"| fast["Fast path<br/>owner approves"]
+  classify -->|"full"| junior{{"Junior engineer<br/>up to 5 rounds"}}
+  junior -->|"questions answered in the issue"| junior
+  fast --> ready(["Ready<br/>the owner says so"])
+  junior -->|"passes"| ready
+
+  classDef skill fill:#eeedfe,stroke:#534ab7,color:#3c3489
+  classDef gate fill:#e1f5ee,stroke:#0f6e56,color:#085041
+  classDef state fill:#f1efe8,stroke:#5f5e5a,color:#444441
+  class plan,groom,classify,fast skill
+  class junior gate
+  class intake,backlog,ready state
+```
+
+### Ready to live
+
+```mermaid
+flowchart TD
+  ready(["Ready"]) --> pickup["Pickup check<br/>blocked? stale?"]
+  pickup --> build["Build<br/>branch, tests, checks"]
+  build --> stickler{{"Stickler<br/>max 3 rounds"}}
+  stickler -->|"departures"| build
+  stickler -->|"conforms"| pr["Pull request<br/>checks must pass"]
+  build -.->|"fast path skips Stickler"| pr
+  pr -->|"in a project"| agent["Agent merges<br/>into project branch"]
+  agent --> done["All issues Done<br/>open PR to main"]
+  done --> owner{{"Owner merges<br/>into main"}}
+  pr -->|"no project"| owner
+  owner --> live(["Live<br/>deploys on merge"])
+  owner -.->|"projects only"| retro["Retrospective<br/>if warranted"]
+
+  classDef skill fill:#eeedfe,stroke:#534ab7,color:#3c3489
+  classDef gate fill:#e1f5ee,stroke:#0f6e56,color:#085041
+  classDef state fill:#f1efe8,stroke:#5f5e5a,color:#444441
+  class pickup,build,agent,done,retro skill
+  class stickler,owner gate
+  class ready,pr,live state
+```
+
 ## Find your way around
 
 The application runs on one Cloudflare Worker. React Router renders the web app, and each person's data lives in their own SQLite Durable Object. [Worker architecture](documentation/decisions/0002-react-router-on-one-cloudflare-worker.md) · [Storage architecture](documentation/decisions/0004-durable-object-per-person.md) · [React Router documentation](https://reactrouter.com/)
