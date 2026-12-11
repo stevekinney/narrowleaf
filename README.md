@@ -71,7 +71,7 @@ Pushes to `main` run the checks and then deploy to production through GitHub Act
 
 ## Import the Narrowleaf Linear snapshot
 
-Set `LINEAR_API_KEY` for your destination workspace, then run `bun run import:issues .linear/narrowleaf.json`. The importer asks for a destination team and shows what it will create before you confirm. [Import instructions](.linear/README.md)
+Choose a snapshot, set `LINEAR_API_KEY` for your destination workspace, and run `bun run import:issues <path-to-file>`. The importer asks for a destination team and shows what it will create before you confirm. [Available snapshots and import instructions](.linear/README.md)
 
 ## Find your way around
 

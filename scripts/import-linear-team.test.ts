@@ -8,13 +8,16 @@ import {
 } from "./linear-import-plan.ts";
 import type { Destination, Operation } from "./linear-import-plan.ts";
 
-const snapshot = readSnapshot(
-  readFileSync(new URL("../.linear/narrowleaf.json", import.meta.url), "utf8"),
-);
+const snapshotNames = [
+  "post-steel-thread.json",
+  "workshop-final-snapshot.json",
+];
 const teamId = "destination-team";
 const projectStatuses = [
   { id: "destination-backlog", name: "Backlog", type: "backlog" },
   { id: "destination-completed", name: "Completed", type: "completed" },
+  { id: "destination-planned", name: "Planned", type: "planned" },
+  { id: "destination-started", name: "In Progress", type: "started" },
 ];
 
 function emptyDestination(): Destination {
@@ -59,7 +62,13 @@ function dependencies(operation: Operation): string[] {
   return ids;
 }
 
-describe("Narrowleaf Linear import", () => {
+describe.each(snapshotNames)("Import %s", (snapshotName) => {
+  const snapshot = readSnapshot(
+    readFileSync(
+      new URL(`../.linear/${snapshotName}`, import.meta.url),
+      "utf8",
+    ),
+  );
   it("plans every project, milestone, issue and relation with destination IDs in dependency order", () => {
     const operations = planImport(snapshot, emptyDestination());
     const instructions = new Map(

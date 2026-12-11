@@ -311,11 +311,11 @@ async function main(): Promise<void> {
     );
     return;
   }
-  if (positionals.length > 1) throw new Error("Provide one snapshot path.");
+  const [path] = positionals;
+  if (!path || positionals.length > 1)
+    throw new Error("Provide one snapshot path.");
   if (values.apply && !values.team)
     throw new Error("--apply requires the destination --team.");
-  const path =
-    positionals[0] ?? new URL("../.linear/narrowleaf.json", import.meta.url);
   const snapshot = readSnapshot(await readFile(path, "utf8"));
   printSnapshot(snapshot);
   if (values.team) {
