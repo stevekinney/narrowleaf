@@ -55,6 +55,17 @@ const refused: [string, string][] = [
   ["! gh pr merge 60", "Only the owner merges"],
   ["function f { pkill -f vite; }", "pkill -f vite"],
   ["if true\nthen\n  git push origin main\nfi", "Never push to `main`"],
+  ["timeout 5 pkill -f vite", "pkill -f vite"],
+  ["timeout --signal KILL 5s git push --force", "force-push"],
+  ["echo x | xargs pkill -f vite", "pkill -f vite"],
+  ["xargs -n 1 git commit --no-verify -m", "--no-verify"],
+  ["setsid pkill -f vite", "pkill -f vite"],
+  ["stdbuf -o L git push origin main", "Never push to `main`"],
+  ["watch -n 1 pkill -f vite", "pkill -f vite"],
+  ["find . -maxdepth 0 -exec pkill -f vite \\;", "pkill -f vite"],
+  ["find . -execdir git push --force {} +", "force-push"],
+  ["git -c alias.p='push --force' p", "force-push"],
+  ["git -c 'alias.k=!pkill -f vite' k", "pkill -f vite"],
 ];
 
 for (const [command, quoted] of refused) {
@@ -85,6 +96,9 @@ const allowed = [
   "git fetch origin main",
   "if git diff --quiet; then echo clean; fi",
   "for file in a b; do echo $file; done",
+  "timeout 5 git status",
+  "find . -name '*.ts' -exec grep -l vite {} +",
+  "git -c alias.st=status st",
   'FOO="pkill -f vite" echo hi',
   "env FOO=bar git status",
   "echo '$(pkill -f vite)'",

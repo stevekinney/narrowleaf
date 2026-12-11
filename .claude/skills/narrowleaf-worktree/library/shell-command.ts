@@ -13,18 +13,49 @@ export type Word = {
   bare: string;
 };
 
-// Programs that run the rest of the line as a command, with their options that take a value, so
-// `sudo -u root pkill …` is read as `pkill …`.
-const wrappers = new Map<string, string>([
-  ["sudo", "ugpCDhrtUT"],
-  ["command", ""],
-  ["env", "uCS"],
-  ["time", "o"],
-  ["nohup", ""],
-  ["exec", "a"],
-  ["nice", "n"],
-  ["builtin", ""],
+// Programs that run the rest of the line as a command, so `sudo -u root pkill …` is read as
+// `pkill …`. For each: the short options that take the next word as a value, the long options that
+// do, and how many operands come before the command (`timeout 5 pkill …`).
+type Wrapper = { values: string; longValues?: string[]; operands?: number };
+const wrappers = new Map<string, Wrapper>([
+  ["sudo", { values: "ugpCDhrtUT", longValues: ["--user", "--group"] }],
+  ["doas", { values: "uC" }],
+  ["command", { values: "" }],
+  ["env", { values: "uCS", longValues: ["--unset", "--chdir"] }],
+  ["time", { values: "o" }],
+  ["nohup", { values: "" }],
+  ["exec", { values: "a" }],
+  ["nice", { values: "n", longValues: ["--adjustment"] }],
+  ["builtin", { values: "" }],
+  ["setsid", { values: "" }],
+  ["stdbuf", { values: "ioe" }],
+  ["caffeinate", { values: "tw" }],
+  ["watch", { values: "nd", longValues: ["--interval"] }],
+  [
+    "timeout",
+    {
+      values: "sk",
+      longValues: ["--signal", "--kill-after"],
+      operands: 1,
+    },
+  ],
+  [
+    "xargs",
+    {
+      values: "InLPdEsa",
+      longValues: [
+        "--max-args",
+        "--max-lines",
+        "--max-procs",
+        "--delimiter",
+        "--arg-file",
+        "--max-chars",
+      ],
+    },
+  ],
 ]);
+// `find … -exec pkill … ;` runs the words between one of these and `;` or `+`.
+const findActions = new Set(["-exec", "-execdir", "-ok", "-okdir"]);
 const shells = new Set(["bash", "sh", "zsh", "dash"]);
 // Reserved words that can stand where a program goes: the program is the word after them, so
 // `if true; then pkill -f vite; fi` is read as running `pkill`.
@@ -278,19 +309,22 @@ const isAssignment = (word: Word): boolean =>
 function afterWrapperOptions(
   words: readonly Word[],
   start: number,
-  valueLetters: string,
+  wrapper: Wrapper,
 ): number {
   let index = start;
   while (index < words.length) {
     const text = words[index]?.text ?? "";
     if (text === "--") return index + 1;
-    if (!text.startsWith("-") || text === "-") return index;
-    // A short cluster ending in a letter that takes a value (`-u`, not `-uroot`) consumes the next word.
+    if (!text.startsWith("-") || text === "-") break;
+    // A short cluster ending in a letter that takes a value (`-u`, not `-uroot`) consumes the next
+    // word, and so does a long option that takes one, written without `=`.
     const last = text.at(-1) ?? "";
-    const takesNext = /^-[a-zA-Z]+$/.test(text) && valueLetters.includes(last);
+    const takesNext =
+      (/^-[a-zA-Z]+$/.test(text) && wrapper.values.includes(last)) ||
+      (wrapper.longValues ?? []).includes(text);
     index += takesNext ? 2 : 1;
   }
-  return index;
+  return index + (wrapper.operands ?? 0);
 }
 
 /** Drops leading `NAME=value` words and wrappers such as `sudo` or `env`, leaving the program first. */
@@ -299,12 +333,12 @@ function withoutPrefixes(words: Word[]): Word[] {
   while (index < words.length) {
     const word = words[index];
     if (word === undefined) break;
-    const valueLetters = wrappers.get(programOf([word]));
+    const wrapper = wrappers.get(programOf([word]));
     if (isAssignment(word) || reservedWords.has(word.text)) index += 1;
     // `function name { … }`: the name is not a program.
     else if (word.text === "function") index += 2;
-    else if (valueLetters !== undefined) {
-      index = afterWrapperOptions(words, index + 1, valueLetters);
+    else if (wrapper !== undefined) {
+      index = afterWrapperOptions(words, index + 1, wrapper);
     } else break;
   }
   return words.slice(index);
@@ -330,18 +364,60 @@ function nestedSource(words: Word[]): string | null {
   return flag === -1 ? null : (words[flag + 1]?.text ?? null);
 }
 
-/** Every simple command in the text, program first, looking inside `bash -c` and `eval`. */
+/** The commands `find … -exec … ;` runs, as words. */
+function findExecCommands(words: readonly Word[]): Word[][] {
+  if (programOf(words) !== "find") return [];
+  const commands: Word[][] = [];
+  let current: Word[] | null = null;
+  for (const word of words.slice(1)) {
+    if (current === null) {
+      if (findActions.has(word.text)) current = [];
+    } else if (word.text === ";" || word.text === "+") {
+      commands.push(current);
+      current = null;
+    } else current.push(word);
+  }
+  if (current !== null) commands.push(current);
+  return commands;
+}
+
+/**
+ * The text a `git -c alias.name=…` defines, as shell: `!cmd` runs `cmd`, anything else runs
+ * `git …`. The alias may be what the command goes on to call, so each one is read.
+ */
+function gitAliasSources(words: readonly Word[]): string[] {
+  if (programOf(words) !== "git") return [];
+  const sources: string[] = [];
+  words.forEach((word, position) => {
+    const setting = word.text === "-c" ? (words[position + 1]?.text ?? "") : "";
+    const value = /^alias\.[^=]+=(.*)$/s.exec(setting)?.[1];
+    if (value === undefined) return;
+    sources.push(value.startsWith("!") ? value.slice(1) : `git ${value}`);
+  });
+  return sources;
+}
+
+/** Adds one simple command and every command it runs in turn to `found`. */
+function addCommand(command: Word[], depth: number, found: Word[][]): void {
+  const words = withoutPrefixes(command);
+  if (words.length === 0) return;
+  found.push(words);
+  if (depth >= maximumDepth) return;
+  for (const inner of findExecCommands(words))
+    addCommand(inner, depth + 1, found);
+  const nested = nestedSource(words);
+  const sources = [
+    ...(nested === null ? [] : [nested]),
+    ...gitAliasSources(words),
+  ];
+  for (const source of sources) found.push(...shellCommands(source, depth + 1));
+}
+
+/** Every simple command in the text, program first, looking inside `bash -c`, `eval`, `find -exec`
+ * and git aliases. */
 export function shellCommands(source: string, depth = 0): Word[][] {
   const found: Word[][] = [];
-  for (const command of scan(source)) {
-    const words = withoutPrefixes(command);
-    if (words.length === 0) continue;
-    found.push(words);
-    const nested = nestedSource(words);
-    if (nested !== null && depth < maximumDepth) {
-      found.push(...shellCommands(nested, depth + 1));
-    }
-  }
+  for (const command of scan(source)) addCommand(command, depth, found);
   return found;
 }
 
