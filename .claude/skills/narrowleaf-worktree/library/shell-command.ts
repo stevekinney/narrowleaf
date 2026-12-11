@@ -84,6 +84,8 @@ type Scanner = {
   bare: string;
   hasWord: boolean;
   heredocs: { delimiter: string; isIndented: boolean; expands: boolean }[];
+  /** True after a redirection operator: the next word is its target, not part of the command. */
+  isRedirectTarget: boolean;
 };
 
 // Bash runs `$(…)` and backticks inside double quotes and unquoted heredocs, so their commands are
@@ -162,22 +164,29 @@ function substitutionsIn(source: string): string[] {
   return bodies;
 }
 
-function endWord(scanner: Scanner): void {
-  if (scanner.hasWord) {
-    scanner.words.push({
-      text: scanner.text,
-      isQuoted: scanner.isQuoted,
-      bare: scanner.bare,
-    });
-  }
+function clearWord(scanner: Scanner): void {
   scanner.text = "";
   scanner.isQuoted = false;
   scanner.bare = "";
   scanner.hasWord = false;
 }
 
+function endWord(scanner: Scanner): void {
+  if (scanner.hasWord && scanner.isRedirectTarget) {
+    scanner.isRedirectTarget = false;
+  } else if (scanner.hasWord) {
+    scanner.words.push({
+      text: scanner.text,
+      isQuoted: scanner.isQuoted,
+      bare: scanner.bare,
+    });
+  }
+  clearWord(scanner);
+}
+
 function endCommand(scanner: Scanner): void {
   endWord(scanner);
+  scanner.isRedirectTarget = false;
   if (scanner.words.length > 0) scanner.commands.push(scanner.words);
   scanner.words = [];
 }
@@ -240,6 +249,31 @@ function readHeredocStart(
   return index;
 }
 
+/**
+ * Reads a redirection starting at `<` or `>`: a heredoc, or an operator such as `>`, `2>>`, `>&`,
+ * `<>` or `<<<`. The file descriptor before it (`2` in `2>/dev/null`) and the target after it are
+ * not command words, so `2>/dev/null pkill -f vite` is read as `pkill -f vite`. A `<(…)` or `>(…)`
+ * has no target word: its `(` starts a command, which is read as usual.
+ */
+function readRedirection(
+  scanner: Scanner,
+  source: string,
+  start: number,
+): number {
+  if (source.startsWith("<<", start) && source[start + 2] !== "<") {
+    endWord(scanner);
+    return readHeredocStart(scanner, source, start + 2);
+  }
+  const isDescriptor =
+    !scanner.isQuoted && /^(?:\d+|\{[A-Za-z_]\w*\})$/.test(scanner.text);
+  if (isDescriptor) clearWord(scanner);
+  else endWord(scanner);
+  let index = start + 1;
+  while (index < start + 3 && /[<>&|]/.test(source[index] ?? "")) index += 1;
+  scanner.isRedirectTarget = true;
+  return index;
+}
+
 /** Skips the bodies of the heredocs opened on the line that just ended. */
 function skipHeredocBodies(scanner: Scanner, source: string, start: number) {
   let index = start;
@@ -268,6 +302,7 @@ function scan(source: string): Word[][] {
     bare: "",
     hasWord: false,
     heredocs: [],
+    isRedirectTarget: false,
   };
   let index = 0;
   while (index < source.length) {
@@ -281,9 +316,8 @@ function scan(source: string): Word[][] {
     } else if (character === "\n") {
       endCommand(scanner);
       index = skipHeredocBodies(scanner, source, index + 1);
-    } else if (source.startsWith("<<", index) && source[index + 2] !== "<") {
-      endWord(scanner);
-      index = readHeredocStart(scanner, source, index + 2);
+    } else if (character === "<" || character === ">") {
+      index = readRedirection(scanner, source, index);
     } else if (character === "#" && !scanner.hasWord) {
       while (index < source.length && source[index] !== "\n") index += 1;
     } else if (/[;&|()`]/.test(character)) {
