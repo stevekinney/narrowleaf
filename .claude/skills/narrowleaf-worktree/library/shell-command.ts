@@ -9,17 +9,21 @@ export type Word = {
    * prefixes: the shell strips quotes before the program sees them, so `"-f"` is still a flag.
    */
   isQuoted: boolean;
+  /** The word's leading characters up to its first quote or escape: `FOO=` in `FOO="bar"`. */
+  bare: string;
 };
 
-const wrappers = new Set([
-  "sudo",
-  "command",
-  "env",
-  "time",
-  "nohup",
-  "exec",
-  "nice",
-  "builtin",
+// Programs that run the rest of the line as a command, with their options that take a value, so
+// `sudo -u root pkill …` is read as `pkill …`.
+const wrappers = new Map<string, string>([
+  ["sudo", "ugpCDhrtUT"],
+  ["command", ""],
+  ["env", "uCS"],
+  ["time", "o"],
+  ["nohup", ""],
+  ["exec", "a"],
+  ["nice", "n"],
+  ["builtin", ""],
 ]);
 const shells = new Set(["bash", "sh", "zsh", "dash"]);
 const maximumDepth = 3;
@@ -29,16 +33,22 @@ type Scanner = {
   words: Word[];
   text: string;
   isQuoted: boolean;
+  bare: string;
   hasWord: boolean;
   heredocs: { delimiter: string; isIndented: boolean }[];
 };
 
 function endWord(scanner: Scanner): void {
   if (scanner.hasWord) {
-    scanner.words.push({ text: scanner.text, isQuoted: scanner.isQuoted });
+    scanner.words.push({
+      text: scanner.text,
+      isQuoted: scanner.isQuoted,
+      bare: scanner.bare,
+    });
   }
   scanner.text = "";
   scanner.isQuoted = false;
+  scanner.bare = "";
   scanner.hasWord = false;
 }
 
@@ -49,6 +59,7 @@ function endCommand(scanner: Scanner): void {
 }
 
 function addCharacter(scanner: Scanner, character: string): void {
+  if (!scanner.isQuoted) scanner.bare += character;
   scanner.text += character;
   scanner.hasWord = true;
 }
@@ -117,6 +128,7 @@ function scan(source: string): Word[][] {
     words: [],
     text: "",
     isQuoted: false,
+    bare: "",
     hasWord: false,
     heredocs: [],
   };
@@ -152,8 +164,28 @@ function scan(source: string): Word[][] {
   return scanner.commands;
 }
 
+/** `NAME=value`, where the name and `=` are unquoted; the value may be quoted, as in `FOO="bar"`. */
 const isAssignment = (word: Word): boolean =>
-  !word.isQuoted && /^[A-Za-z_][A-Za-z0-9_]*=/.test(word.text);
+  /^[A-Za-z_][A-Za-z0-9_]*=/.test(word.bare);
+
+/** The index after a wrapper's own options, such as `-u root` in `sudo -u root …`. */
+function afterWrapperOptions(
+  words: readonly Word[],
+  start: number,
+  valueLetters: string,
+): number {
+  let index = start;
+  while (index < words.length) {
+    const text = words[index]?.text ?? "";
+    if (text === "--") return index + 1;
+    if (!text.startsWith("-") || text === "-") return index;
+    // A short cluster ending in a letter that takes a value (`-u`, not `-uroot`) consumes the next word.
+    const last = text.at(-1) ?? "";
+    const takesNext = /^-[a-zA-Z]+$/.test(text) && valueLetters.includes(last);
+    index += takesNext ? 2 : 1;
+  }
+  return index;
+}
 
 /** Drops leading `NAME=value` words and wrappers such as `sudo` or `env`, leaving the program first. */
 function withoutPrefixes(words: Word[]): Word[] {
@@ -161,8 +193,11 @@ function withoutPrefixes(words: Word[]): Word[] {
   while (index < words.length) {
     const word = words[index];
     if (word === undefined) break;
-    if (isAssignment(word) || wrappers.has(word.text)) index += 1;
-    else break;
+    const valueLetters = wrappers.get(programOf([word]));
+    if (isAssignment(word)) index += 1;
+    else if (valueLetters !== undefined) {
+      index = afterWrapperOptions(words, index + 1, valueLetters);
+    } else break;
   }
   return words.slice(index);
 }

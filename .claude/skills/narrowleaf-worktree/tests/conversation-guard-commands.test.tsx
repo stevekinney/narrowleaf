@@ -29,6 +29,13 @@ const refused: [string, string][] = [
   ['git push "--force" origin topic', "force-push"],
   ['git "push" "-f"', "force-push"],
   ['bash "-c" "git push --force"', "force-push"],
+  ['FOO="bar" pkill -f vite', "pkill -f vite"],
+  ["CI='true' git commit --no-verify -m x", "--no-verify"],
+  ['A=1 B="two words" git push --force', "force-push"],
+  ["sudo -u root pkill -f vite", "pkill -f vite"],
+  ["env -i PATH=/bin pkill -f vite", "pkill -f vite"],
+  ["nice -n 5 git commit --no-verify", "--no-verify"],
+  ["/usr/bin/sudo -- git push -f", "force-push"],
 ];
 
 for (const [command, quoted] of refused) {
@@ -53,6 +60,8 @@ const allowed = [
   "pnpm run merge-into-project-branch 51",
   "git log --grep='git push --force'",
   "git push origin -- --force",
+  'FOO="pkill -f vite" echo hi',
+  "env FOO=bar git status",
   "cat <<'EOF'\ngit push --force\npkill -f vite\nEOF\ngit status",
 ];
 
