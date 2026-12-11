@@ -3,6 +3,7 @@ import { env as environment, exports } from "cloudflare:workers";
 import { expect, test, vi } from "vitest";
 import {
   callMcp,
+  callTool,
   connectClient,
   createSecurePerson,
   exchange,
@@ -135,6 +136,68 @@ test("disconnecting one approval leaves the other working", async () => {
   expect((await callMcp(other.accessToken, "tools/list")).status).toBe(200);
   const grants = await storeFor(person.ownerId).listMcpGrants();
   expect(grants.map((remaining) => remaining.clientName)).toEqual(["Codex"]);
+});
+
+test("with two grants of the same name, disconnecting one refuses its issued token's next capture and leaves the other working", async () => {
+  const person = await createSecurePerson();
+  const store = storeFor(person.ownerId);
+  const first = await connectClient({
+    cookie: person.cookie,
+    scopes: ["mcp:read", "mcp:capture"],
+    clientName: "Claude Code",
+  });
+  const [firstGrant] = await store.listMcpGrants();
+  const second = await connectClient({
+    cookie: person.cookie,
+    scopes: ["mcp:read", "mcp:capture"],
+    clientName: "Claude Code",
+  });
+  const grants = await store.listMcpGrants();
+  expect(grants.map((grant) => grant.clientName)).toEqual([
+    "Claude Code",
+    "Claude Code",
+  ]);
+  expect(firstGrant).toBeDefined();
+  expect(
+    (
+      await callTool(first.accessToken, "capture_to_inbox", {
+        id: crypto.randomUUID(),
+        title: "Before",
+      })
+    ).result?.isError,
+  ).toBeUndefined();
+
+  const disconnected = await disconnect(firstGrant?.id ?? "", {
+    cookie: person.cookie,
+  });
+  expect(disconnected.status).toBe(303);
+
+  // No waiting: the very next call with the token that was already issued is refused.
+  const versionBefore = await store.getVersion();
+  const totalBefore = (await store.listInbox({ cursor: null, limit: 5 })).total;
+  const refused = await callTool(first.accessToken, "capture_to_inbox", {
+    id: crypto.randomUUID(),
+    title: "After disconnect",
+  });
+  expect(refused.status).toBe(401);
+  expect(refused.result).toBeNull();
+  expect(await store.getVersion()).toBe(versionBefore);
+  expect((await store.listInbox({ cursor: null, limit: 5 })).total).toBe(
+    totalBefore,
+  );
+
+  const other = await callTool(second.accessToken, "capture_to_inbox", {
+    id: crypto.randomUUID(),
+    title: "Still allowed",
+  });
+  expect(other.status).toBe(200);
+  expect(other.result?.isError).toBeUndefined();
+  expect((await store.listInbox({ cursor: null, limit: 5 })).total).toBe(
+    totalBefore + 1,
+  );
+  const remaining = await store.listMcpGrants();
+  expect(remaining).toHaveLength(1);
+  expect(remaining[0]?.id).not.toBe(firstGrant?.id);
 });
 
 test("a repeated Disconnect gives the same answer and writes nothing", async () => {

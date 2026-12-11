@@ -308,3 +308,30 @@ test("a tool call that loses the race with a disconnect gets invalid_token and w
   expect(read.structuredContent).toMatchObject({ error: "invalid_token" });
   expect((await store.listInbox({ cursor: null, limit: 5 })).total).toBe(0);
 });
+
+test("initializes over Streamable HTTP and lists exactly the workshop tools", async () => {
+  const { client } = await connect();
+  const initialized = await callMcp(client.accessToken, "initialize", {
+    protocolVersion: "2025-06-18",
+    capabilities: {},
+    clientInfo: { name: "workerd-test", version: "1.0.0" },
+  });
+  expect(initialized.status).toBe(200);
+  const result = (
+    initialized.body as {
+      result: {
+        serverInfo: { name: string };
+        capabilities: { tools?: unknown };
+      };
+    }
+  ).result;
+  expect(result.serverInfo.name).toBe("narrowleaf");
+  expect(result.capabilities.tools).toBeDefined();
+  const { body } = await callMcp(client.accessToken, "tools/list");
+  const tools = (body as { result: { tools: { name: string }[] } }).result
+    .tools;
+  expect(tools.map((tool) => tool.name)).toEqual(
+    expect.arrayContaining(["list_inbox", "capture_to_inbox"]),
+  );
+  expect(tools).toHaveLength(2);
+});

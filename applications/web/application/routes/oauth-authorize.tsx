@@ -1,12 +1,18 @@
 import type { OAuthHelpers } from "@cloudflare/workers-oauth-provider";
 import { isUuid } from "@narrowleaf/domain/is-uuid";
-import type { McpScope } from "@narrowleaf/domain/mcp-scopes";
+import {
+  supportedScopesIn,
+  type McpScope,
+} from "@narrowleaf/domain/mcp-scopes";
 import { data, redirect, useActionData } from "react-router";
 import type { Route } from "./+types/oauth-authorize";
 import { ConsentError } from "../components/consent-error.tsx";
 import { ConsentForm } from "../components/consent-form.tsx";
 import { oauthContext, requestIdContext } from "../library/context.ts";
-import { callDurableObject } from "../library/durable-object-call.ts";
+import {
+  callDurableObject,
+  thrownStatus,
+} from "../library/durable-object-call.ts";
 import {
   hashBindingSecret,
   newBindingSecret,
@@ -24,6 +30,7 @@ import {
   authorizationTarget,
   clientNameFor,
   denialRedirect,
+  maximumClientNameLength,
   parseAuthorization,
   postedScopes,
 } from "../library/mcp/consent.ts";
@@ -34,6 +41,7 @@ type Context = Route.ActionArgs["context"];
 type Owner = ReturnType<typeof requireOwner>;
 
 const noStore = { "Cache-Control": "no-store" };
+const retryAfter = "5";
 
 export function meta() {
   return [{ title: "Connect · Narrowleaf" }];
@@ -73,31 +81,40 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const bindingHash = await hashBindingSecret(secret);
   if (bindingHash === null) throw notFound(context);
   const options = { requestId: context.get(requestIdContext) };
-  const [clientName, pending] = await Promise.all([
-    clientNameFor(oauth, parsed.authRequest.clientId),
-    callDurableObject(
-      () =>
-        user.createPendingConsent({
-          authorizationUrl: authorizationTarget(request),
-          bindingHash,
-        }),
-      options,
-    ),
-  ]);
-  return data(
-    {
-      view: "consent" as const,
-      clientName,
-      reference: pending.reference,
-      requested: parsed.requested,
-    },
-    {
-      headers: {
-        ...noStore,
-        "Set-Cookie": serializeBindingCookie(secret, request.url),
+  try {
+    const [clientName, pending] = await Promise.all([
+      clientNameFor(oauth, parsed.authRequest.clientId),
+      callDurableObject(
+        () =>
+          user.createPendingConsent({
+            authorizationUrl: authorizationTarget(request),
+            bindingHash,
+          }),
+        options,
+      ),
+    ]);
+    return data(
+      {
+        view: "consent" as const,
+        clientName,
+        reference: pending.reference,
+        requested: parsed.requested,
       },
-    },
-  );
+      {
+        headers: {
+          ...noStore,
+          "Set-Cookie": serializeBindingCookie(secret, request.url),
+        },
+      },
+    );
+  } catch (error) {
+    // Nothing was stored, so there is no screen to keep: say so on the consent error view.
+    if (thrownStatus(error) !== 503) throw error;
+    return data(
+      { view: "unavailable" as const },
+      { status: 503, headers: { ...noStore, "Retry-After": retryAfter } },
+    );
+  }
 }
 
 type ConsentInput = {
@@ -191,15 +208,16 @@ async function allow(
   }
 }
 
-/**
- * The reference, the browser binding cookie and this owner's store all have to agree. The stored
- * URL is parsed with the provider again before anything is granted, and the reference is used up
- * before a grant exists, on denial too.
- */
-export async function action({ request, context }: Route.ActionArgs) {
-  const oauth = requireOauth(context);
-  const owner = requireOwner(context, request);
-  const form = await request.formData();
+type Answer = {
+  oauth: OAuthHelpers;
+  owner: Owner;
+  context: Context;
+  request: Request;
+  form: FormData;
+};
+
+/** The reference, the browser binding cookie and the stored request, each checked before a decision is acted on. */
+async function answer({ oauth, owner, context, request, form }: Answer) {
   const reference = form.get("reference");
   const secret = readBindingSecret(request);
   const bindingHash = secret === null ? null : await hashBindingSecret(secret);
@@ -229,11 +247,72 @@ export async function action({ request, context }: Route.ActionArgs) {
   }
 }
 
+/**
+ * A store that is only temporarily unavailable leaves the pending consent as it was (a call that
+ * didn't finish consumed nothing), so the same screen is shown again with the person's selection.
+ * That screen is rebuilt from the posted form, for display only: the grant path never reads these
+ * fields and parses the stored request again.
+ */
+function unavailableScreen(form: FormData) {
+  const reference = form.get("reference");
+  const clientName = form.get("clientName");
+  const requested = supportedScopesIn(
+    form
+      .getAll("requested")
+      .filter((value): value is string => typeof value === "string"),
+  );
+  if (
+    typeof reference !== "string" ||
+    !isUuid(reference) ||
+    typeof clientName !== "string" ||
+    requested.length === 0
+  ) {
+    return data(
+      { view: "unavailable" as const },
+      { status: 503, headers: { ...noStore, "Retry-After": retryAfter } },
+    );
+  }
+  const screen = {
+    clientName: clientName.slice(0, maximumClientNameLength),
+    reference,
+    requested,
+  };
+  const selected = postedScopes(form).chosen.filter((scope) =>
+    requested.includes(scope),
+  );
+  return data(
+    { view: "failed" as const, selected, screen },
+    { status: 503, headers: { ...noStore, "Retry-After": retryAfter } },
+  );
+}
+
+/**
+ * The reference, the browser binding cookie and this owner's store all have to agree. The stored
+ * URL is parsed with the provider again before anything is granted, and the reference is used up
+ * before a grant exists, on denial too.
+ */
+export async function action({ request, context }: Route.ActionArgs) {
+  const oauth = requireOauth(context);
+  const owner = requireOwner(context, request);
+  const form = await request.formData();
+  try {
+    return await answer({ oauth, owner, context, request, form });
+  } catch (error) {
+    if (thrownStatus(error) !== 503) throw error;
+    return unavailableScreen(form);
+  }
+}
+
 export default function Authorize({ loaderData }: Route.ComponentProps) {
   const actionData = useActionData<typeof action>();
   if (actionData?.view === "stale") {
     return (
       <ConsentError heading="Can’t connect" message={staleConsentMessage} />
+    );
+  }
+  if (actionData?.view === "unavailable") {
+    return (
+      <ConsentError heading="Can’t connect" message={connectFailedMessage} />
     );
   }
   if (actionData !== undefined) {
@@ -252,6 +331,11 @@ export default function Authorize({ loaderData }: Route.ComponentProps) {
   if (loaderData.view === "invalid") {
     return (
       <ConsentError heading="Can’t connect" message={invalidRequestMessage} />
+    );
+  }
+  if (loaderData.view === "unavailable") {
+    return (
+      <ConsentError heading="Can’t connect" message={connectFailedMessage} />
     );
   }
   return (

@@ -72,6 +72,8 @@ minimumReleaseAgeExclude:
   - "@cloudflare/vitest-plugin@1.11.0"
   - lucide-react@1.89.0
 
+# The OAuth provider ships agent skills. Without this line pnpm 12 lists them as "awaiting approval"
+# on every install; declining keeps them out of the repository.
 permissions:
   "@cloudflare/workers-oauth-provider":
     skills: false

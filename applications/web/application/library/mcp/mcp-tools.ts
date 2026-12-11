@@ -1,7 +1,7 @@
 import { McpServer, type CallToolResult } from "@modelcontextprotocol/server";
 import type { User } from "@narrowleaf/storage/user";
 import { z } from "zod";
-import { callDurableObject } from "../durable-object-call.ts";
+import { callDurableObject, thrownStatus } from "../durable-object-call.ts";
 import {
   taskForClient,
   toolFailure,
@@ -21,17 +21,6 @@ const statusLabels: Record<number, ToolFailure> = {
   403: { error: "insufficient_scope", status: 403 },
 };
 
-function statusOfThrown(thrown: unknown): number {
-  if (thrown instanceof Response) return thrown.status;
-  if (typeof thrown !== "object" || thrown === null) return 500;
-  const init: unknown = Reflect.get(thrown, "init");
-  const status: unknown =
-    typeof init === "object" && init !== null
-      ? Reflect.get(init, "status")
-      : undefined;
-  return typeof status === "number" ? status : 500;
-}
-
 /** A Durable Object call, with a timeout or overload as `unavailable` and anything else as `unexpected`. */
 async function guarded<Result>(
   access: ToolAccess,
@@ -43,7 +32,7 @@ async function guarded<Result>(
     });
     return { result };
   } catch (thrown) {
-    const unavailable = statusOfThrown(thrown) === 503;
+    const unavailable = thrownStatus(thrown) === 503;
     const failure: ToolFailure = unavailable
       ? { error: "unavailable", status: 503 }
       : { error: "unexpected", status: 500 };

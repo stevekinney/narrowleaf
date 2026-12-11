@@ -10,7 +10,7 @@ import {
   type McpScope,
 } from "@narrowleaf/domain/mcp-scopes";
 
-const maximumClientNameLength = 100;
+export const maximumClientNameLength = 100;
 const unnamedClient = "An unnamed application";
 
 export type ParsedAuthorization =

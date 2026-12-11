@@ -1,3 +1,4 @@
+import { runInDurableObject } from "cloudflare:test";
 import { env as environment, exports } from "cloudflare:workers";
 import { expect, test } from "vitest";
 import {
@@ -302,4 +303,63 @@ test("two approvals for the same client are separate grants", async () => {
   const grants = await storeFor(person.ownerId).listMcpGrants();
   expect(grants).toHaveLength(2);
   expect(new Set(grants.map((grant) => grant.id)).size).toBe(2);
+});
+
+function pendingCount(ownerId: string): Promise<number> {
+  return runInDurableObject(
+    storeFor(ownerId),
+    (_instance, state) =>
+      state.storage.sql
+        .exec<{ total: number }>(
+          "SELECT count(*) AS total FROM mcp_pending_consents",
+        )
+        .one().total,
+  );
+}
+
+test("Deny works with both permissions cleared: access_denied, no code, no grant, and the reference is used up", async () => {
+  const { person, consent } = await startConsent();
+  expect(await pendingCount(person.ownerId)).toBe(1);
+  const response = await submitConsent(consent, {
+    decision: "deny",
+    scopes: [],
+  });
+  expect(response.status).toBe(302);
+  const query = queryOf(response);
+  expect(query.get("error")).toBe("access_denied");
+  expect(query.get("state")).toBe("state-123");
+  expect(query.get("code")).toBeNull();
+  expect(await storeFor(person.ownerId).listMcpGrants()).toEqual([]);
+  expect(await pendingCount(person.ownerId)).toBe(0);
+  const again = await submitConsent(consent, {
+    decision: "allow",
+    scopes: ["mcp:read"],
+  });
+  expect(again.status).toBe(400);
+  expect(again.headers.get("Location")).toBeNull();
+});
+
+test("an expired reference shows the no-longer-active message and issues no code or grant", async () => {
+  const { person, consent } = await startConsent();
+  await runInDurableObject(storeFor(person.ownerId), (_instance, state) => {
+    state.storage.sql.exec(
+      "UPDATE mcp_pending_consents SET expires_at = ?",
+      Date.now() - 1000,
+    );
+  });
+  for (const decision of ["allow", "deny"] as const) {
+    const response = await submitConsent(consent, {
+      decision,
+      scopes: ["mcp:read"],
+    });
+    expect(response.status).toBe(400);
+    expect(response.headers.get("Location")).toBeNull();
+    const html = await response.text();
+    expect(html).toContain(
+      "This connection request is no longer active. Start again in your client.",
+    );
+    expect(html).toContain('role="alert"');
+    expect(html).not.toContain("code=");
+  }
+  expect(await storeFor(person.ownerId).listMcpGrants()).toEqual([]);
 });

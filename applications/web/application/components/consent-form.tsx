@@ -79,6 +79,11 @@ export function ConsentForm({
       </h1>
       <Form method="post" action="/authorize" className="flex flex-col gap-5">
         <input type="hidden" name="reference" value={reference} />
+        {/* Only so a temporarily failed submission can show this screen again. */}
+        <input type="hidden" name="clientName" value={clientName} />
+        {requested.map((scope) => (
+          <input key={scope} type="hidden" name="requested" value={scope} />
+        ))}
         <fieldset
           ref={group}
           aria-describedby={error === null ? undefined : errorId}
