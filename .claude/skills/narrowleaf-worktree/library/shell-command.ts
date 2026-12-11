@@ -276,6 +276,10 @@ function readQuoted(
       index = found.next;
       continue;
     }
+    if (mark === '"' && source.startsWith("\\\n", index)) {
+      index += 2;
+      continue;
+    }
     if (mark === '"' && source[index] === "\\" && index + 1 < source.length) {
       index += 1;
     }
@@ -385,6 +389,9 @@ function scan(source: string): Word[][] {
     const character = source[index] ?? "";
     if (character === "'" || character === '"') {
       index = readQuoted(scanner, source, index + 1, character);
+    } else if (source.startsWith("\\\n", index)) {
+      // A line continuation: Bash removes both characters, so they make no word.
+      index += 2;
     } else if (character === "\\") {
       scanner.isQuoted = true;
       addCharacter(scanner, source[index + 1] ?? "");

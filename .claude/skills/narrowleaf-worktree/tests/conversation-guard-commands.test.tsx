@@ -82,6 +82,10 @@ const refused: [string, string][] = [
   ["bash <<< 'pkill -f vite'", "pkill -f vite"],
   ["echo 'git push origin main' | sh", "Never push to `main`"],
   ["printf 'echo hi\\npkill -f vite\\n' | bash", "pkill -f vite"],
+  ["git \\\n push origin HEAD:main", "Never push to `main`"],
+  ["pkill \\\n  -f \\\n  vite", "pkill -f vite"],
+  ["git commit -m x \\\n--no-verify", "--no-verify"],
+  ['bash -c "git push \\\n--force"', "force-push"],
 ];
 
 for (const [command, quoted] of refused) {
