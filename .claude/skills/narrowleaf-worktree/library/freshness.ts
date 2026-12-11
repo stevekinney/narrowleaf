@@ -4,6 +4,15 @@ export const staleAfterMilliseconds = 5 * 60_000;
 
 export type Age = { text: string; isStale: boolean };
 
+/** "just now", "12 s ago", "3 min ago": the age alone, with no timestamp. */
+export function ageWords(observedAt: number, now: number): string {
+  const seconds = Math.round(Math.max(0, now - observedAt) / 1000);
+  if (seconds < 5) return "just now";
+  if (seconds < 60) return `${String(seconds)} s ago`;
+  if (seconds < 3600) return `${String(Math.round(seconds / 60))} min ago`;
+  return `${String(Math.round(seconds / 3600))} h ago`;
+}
+
 export function describeAge(
   observedAt: number | null,
   now: number,

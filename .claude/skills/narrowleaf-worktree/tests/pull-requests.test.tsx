@@ -213,26 +213,21 @@ test("rows show the head’s checks, unresolved threads, the Linear issue and no
     await ui.find({ type: "Link", text: /#12 NL-84: connect the Local pane/ }),
   ).toBeDefined();
   expect(
-    await ui.find({ type: "Text", text: /Checks at sha-12: failing \(lint\)/ }),
+    await ui.find({ type: "Text", text: "example/narrowleaf" }),
   ).toBeDefined();
   expect(
-    await ui.find({ type: "Text", text: /Checks at sha-13: passing/ }),
+    await ui.find({ type: "Text", text: "checks failing: lint" }),
   ).toBeDefined();
+  expect(await ui.find({ type: "Text", text: "checks passing" })).toBeDefined();
   expect(
-    (await ui.findAll({ type: "Text", text: /Review threads: 2 unresolved/ }))
-      .length,
+    (await ui.findAll({ type: "Text", text: /2 unresolved threads$/ })).length,
   ).toBe(2);
+  expect(await ui.find({ type: "Text", text: /NL-84 Backlog$/ })).toBeDefined();
+  expect(await ui.find({ type: "Text", text: /NL-84\?/ })).toBeUndefined();
+  // No Cloudflare evidence matches either head, so no preview fact is drawn at all.
   expect(
-    await ui.find({ type: "Text", text: /Issue: NL-84 \(Backlog\)/ }),
-  ).toBeDefined();
-  expect(
-    (
-      await ui.findAll({
-        type: "Text",
-        text: /Preview: no evidence for this revision/,
-      })
-    ).length,
-  ).toBe(2);
+    await ui.find({ type: "Text", text: /preview smoke/ }),
+  ).toBeUndefined();
   // Read-only: GETs and one GraphQL query; nothing that writes.
   for (const line of requests) {
     expect(line).not.toMatch(/-X|--method|POST|PUT|PATCH|DELETE|merge/i);
@@ -250,9 +245,11 @@ test("an unfinished thread count shows Counting, never a number as final", async
   await ui.press({ key: "tab:pull-requests" });
 
   expect(
-    await ui.find({ type: "Text", text: /Review threads: Counting/ }),
+    await ui.find({ type: "Text", text: "counting threads…" }),
   ).toBeDefined();
-  expect(await ui.find({ type: "Text", text: /unresolved$/ })).toBeUndefined();
+  expect(
+    await ui.find({ type: "Text", text: /unresolved thread/ }),
+  ).toBeUndefined();
   await ui.unmount();
 });
 
@@ -268,8 +265,11 @@ test("threads on a second page are counted", async ($, on) => {
   const ui = await $.ui.mount({ ...PANE, surface: "terminal" });
   await ui.press({ key: "tab:pull-requests" });
   expect(
-    await ui.find({ type: "Text", text: /Review threads: 3 unresolved/ }),
+    await ui.find({ type: "Text", text: /3 unresolved threads$/ }),
   ).toBeDefined();
+  expect(
+    await ui.find({ type: "Text", text: "counting threads…" }),
+  ).toBeUndefined();
   await ui.unmount();
 });
 
@@ -288,29 +288,24 @@ test("checks for an old head are shown as stale once the head moves", async ($, 
   }));
   const ui = await $.ui.mount({ ...PANE, surface: "terminal" });
   await ui.press({ key: "tab:pull-requests" });
-  expect(
-    await ui.find({ type: "Text", text: /Checks at sha-old: passing/ }),
-  ).toBeDefined();
+  expect(await ui.find({ type: "Text", text: "checks passing" })).toBeDefined();
 
   head = "sha-new";
   isReadable = false;
   await ui.press({ key: "refresh" });
 
   expect(
-    await ui.find({
-      type: "Text",
-      text: /Checks: stale, they describe sha-old, not the head sha-new/,
-    }),
+    await ui.find({ type: "Text", text: "checks are for an older commit" }),
   ).toBeDefined();
   expect(
-    await ui.find({ type: "Text", text: /Checks at sha-old: passing/ }),
+    await ui.find({ type: "Text", text: "checks passing" }),
   ).toBeUndefined();
   await ui.unmount();
 });
 
 test("a failed re-read keeps the snapshot, says so, and does not advance its time", async ($, on) => {
   let isReadable = true;
-  githubHost(on, () => ({
+  const { clock } = githubHost(on, () => ({
     list: listReply([pull(12, "sha-12")]),
     checks: () =>
       isReadable
@@ -322,22 +317,18 @@ test("a failed re-read keeps the snapshot, says so, and does not advance its tim
   }));
   const ui = await $.ui.mount({ ...PANE, surface: "terminal" });
   await ui.press({ key: "tab:pull-requests" });
-  expect(
-    await ui.find({ type: "Text", text: /Checks at sha-12: passing/ }),
-  ).toBeDefined();
-  const first = await ui.find({ type: "Text", text: /^Snapshot / });
+  expect(await ui.find({ type: "Text", text: "checks passing" })).toBeDefined();
+  expect(await ui.find({ type: "Text", text: "just now" })).toBeDefined();
 
   isReadable = false;
+  await clock.advance(60_000);
   await ui.press({ key: "refresh" });
 
   expect(
-    await ui.find({
-      type: "Text",
-      text: /Checks: last read failed \(Checks could not be read\.\); these are an older snapshot/,
-    }),
+    await ui.find({ type: "Text", text: "checks: last read failed" }),
   ).toBeDefined();
   expect(
-    await ui.find({ type: "Text", text: /Checks at sha-12: passing/ }),
+    await ui.find({ type: "Text", text: "checks passing" }),
   ).toBeUndefined();
   expect(
     await ui.find({
@@ -345,8 +336,9 @@ test("a failed re-read keeps the snapshot, says so, and does not advance its tim
       text: /1 of 1 rows could not be re-read/,
     }),
   ).toBeDefined();
-  const second = await ui.find({ type: "Text", text: /^Snapshot / });
-  expect(second?.text).toBe(first?.text);
+  // The snapshot's own time did not move: a minute later it reads a minute old.
+  expect(await ui.find({ type: "Text", text: "1 min ago" })).toBeDefined();
+  expect(await ui.find({ type: "Text", text: "just now" })).toBeUndefined();
   await ui.unmount();
 });
 
@@ -362,7 +354,7 @@ test("a 304 keeps the list but checks and threads are read again", async ($, on)
   const ui = await $.ui.mount({ ...PANE, surface: "terminal" });
   await ui.press({ key: "tab:pull-requests" });
   expect(
-    await ui.find({ type: "Text", text: /Review threads: 1 unresolved/ }),
+    await ui.find({ type: "Text", text: /1 unresolved thread$/ }),
   ).toBeDefined();
 
   isUnchanged = true;
@@ -374,7 +366,7 @@ test("a 304 keeps the list but checks and threads are read again", async ($, on)
   expect(lists[1]).toContain('If-None-Match: W/"list-1"');
   expect(await ui.find({ type: "Link", text: /#12/ })).toBeDefined();
   expect(
-    await ui.find({ type: "Text", text: /Review threads: 3 unresolved/ }),
+    await ui.find({ type: "Text", text: /3 unresolved threads$/ }),
   ).toBeDefined();
   expect(requests.filter((line) => line.includes("check-runs")).length).toBe(2);
   await ui.unmount();
@@ -382,7 +374,7 @@ test("a 304 keeps the list but checks and threads are read again", async ($, on)
 
 test("throttling keeps the dated snapshot and says so", async ($, on) => {
   let isThrottled = false;
-  githubHost(on, () => ({
+  const { clock } = githubHost(on, () => ({
     list: isThrottled
       ? {
           exitCode: 1,
@@ -397,6 +389,7 @@ test("throttling keeps the dated snapshot and says so", async ($, on) => {
   const ui = await $.ui.mount({ ...PANE, surface: "terminal" });
   await ui.press({ key: "tab:pull-requests" });
   isThrottled = true;
+  await clock.advance(30_000);
   await ui.press({ key: "refresh" });
 
   expect(await ui.find({ type: "Link", text: /#12/ })).toBeDefined();
@@ -407,7 +400,7 @@ test("throttling keeps the dated snapshot and says so", async ($, on) => {
     }),
   ).toBeDefined();
   expect(
-    await ui.find({ type: "Text", text: /^Snapshot 2026-12-09T12:00:05/ }),
+    await ui.find({ type: "Text", text: "snapshot, 30 s ago" }),
   ).toBeDefined();
   await ui.unmount();
 });

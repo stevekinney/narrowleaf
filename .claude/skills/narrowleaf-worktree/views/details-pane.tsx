@@ -45,21 +45,24 @@ const tabs: readonly { name: TabName; label: string; hotkey: string }[] = [
 
 type TabRow = { active: TabName; context: Context };
 
-// The active tab is marked with text, not only the primary look.
+// Tabs on the left, the one action on the right, so Refresh doesn't read as a fifth tab. The active
+// tab is the filled one: the primary look changes its fill and its text, not only its hue.
 function tabRow($: Engine, ui: Ui, row: TabRow) {
   const { Box, Button } = ui;
   const { active, context } = row;
   return (
-    <Box flexDirection="row" gap={1}>
-      {tabs.map((entry) => (
-        <Button
-          key={`tab:${entry.name}`}
-          label={entry.name === active ? `* ${entry.label}` : entry.label}
-          hotkey={entry.hotkey}
-          variant={entry.name === active ? "primary" : "secondary"}
-          onPress={() => showTab($, entry.name, context)}
-        />
-      ))}
+    <Box flexDirection="row" justifyContent="space-between" gap={1}>
+      <Box flexDirection="row" gap={1}>
+        {tabs.map((entry) => (
+          <Button
+            key={`tab:${entry.name}`}
+            label={entry.label}
+            hotkey={entry.hotkey}
+            variant={entry.name === active ? "primary" : "secondary"}
+            onPress={() => showTab($, entry.name, context)}
+          />
+        ))}
+      </Box>
       <Button
         key="refresh"
         label="Refresh"
@@ -152,16 +155,12 @@ function activeBody($: Engine, ui: Ui, row: TabRow) {
 }
 
 export async function detailsPane($: Engine, ui: Ui, context: Context) {
-  const { Box, Text } = ui;
+  const { Box } = ui;
   const row = { active: await readTab($), context };
   return (
-    <Box flexDirection="column">
-      <Text weight="semibold">Narrowleaf worktree</Text>
+    <Box flexDirection="column" gap={1}>
       {tabRow($, ui, row)}
-      <Box flexDirection="column" marginTop={1}>
-        {await activeBody($, ui, row)}
-      </Box>
-      <Text dimColor>Esc returns to the prompt.</Text>
+      {await activeBody($, ui, row)}
     </Box>
   );
 }

@@ -1,0 +1,68 @@
+import { expect, test } from "claude-code/testing";
+
+import {
+  refusalFor,
+  registerGuardCommands,
+} from "../hooks/conversation/guard-commands";
+
+const refused: [string, string][] = [
+  ["pkill -f vite", "pkill -f vite"],
+  ['pkill -f "react-router dev"', "react-router dev"],
+  ["sudo pkill -9 -f vite", "Never `pkill -f vite`"],
+  ["git commit -m wip --no-verify", "--no-verify"],
+  ["git -C /tmp push --no-verify", "--no-verify"],
+  ["git commit -nm wip", "--no-verify"],
+  ["pnpm run lint && git commit --no-verify -m x", "--no-verify"],
+  ["gh pr merge 51 --squash", "Only the owner merges"],
+  ["gh --repo a/b pr merge 51", "Only the owner merges"],
+  ["git push --force origin main", "force-push"],
+  ["git push -f", "force-push"],
+  ["git push -fu origin topic", "force-push"],
+  ["git push origin topic --force-with-lease", "force-push"],
+  ["git push origin +topic", "force-push"],
+  ['bash -c "git push --force"', "force-push"],
+  ["echo $(pkill -f vite)", "pkill -f vite"],
+];
+
+for (const [command, quoted] of refused) {
+  test(`refuses ${command}`, () => {
+    expect(refusalFor(command)).toContain(quoted);
+  });
+}
+
+const allowed = [
+  'echo "--no-verify"',
+  "git commit -m 'never use --no-verify'",
+  "git commit -am wip",
+  "git commit -m wip",
+  "git push origin topic",
+  "git push -u origin topic",
+  "git push --dry-run -n",
+  "pkill -f something-else",
+  "pkill vite-sibling",
+  "node scripts/worktree-dev.ts stop",
+  "gh pr view 51",
+  "gh pr create --title merge",
+  "pnpm run merge-into-project-branch 51",
+  "git log --grep='git push --force'",
+  "cat <<'EOF'\ngit push --force\npkill -f vite\nEOF\ngit status",
+];
+
+for (const command of allowed) {
+  test(`lets through ${JSON.stringify(command)}`, () => {
+    expect(refusalFor(command)).toBeNull();
+  });
+}
+
+test("a tool call that breaks a rule comes back denied with the rule quoted", async ($, on) => {
+  // The first hook registered is the one nearest the caller, so the guard goes before the stand-in
+  // for the tool.
+  registerGuardCommands(on, {});
+  on("tool.call", () => ({ result: { stdout: "ran" }, text: "ran" }));
+
+  const denied = await $.tool.call({ tool: "Bash", command: "gh pr merge 51" });
+  expect(JSON.stringify(denied)).toContain("Only the owner merges into `main`");
+
+  const passed = await $.tool.call({ tool: "Bash", command: "git status" });
+  expect(JSON.stringify(passed)).not.toContain("narrowleaf-worktree refused");
+});

@@ -36,32 +36,31 @@ function trimmed(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
-/** The account, Worker and environment the person selected, or what is still missing. */
+/** The Worker each environment deploys to, as applications/web/wrangler.jsonc names them. */
+export const workerForEnvironment = {
+  production: "narrowleaf",
+  preview: "narrowleaf-preview",
+} as const;
+
+/**
+ * What to read: production's Worker unless the options say otherwise. The account is optional:
+ * wrangler reads the one it is signed in to. Only an environment that is neither name is missing.
+ */
 export function readConfiguration(
   options: CloudflareOptions,
 ): { configuration: CloudflareConfiguration } | { missing: string[] } {
   const account = trimmed(options.cloudflareAccount);
-  const worker = trimmed(options.cloudflareWorker);
-  const environment = trimmed(options.cloudflareEnvironment).toLowerCase();
-  const missing: string[] = [];
-  if (account === "") missing.push("account");
-  if (worker === "") missing.push("Worker");
+  const chosen = trimmed(options.cloudflareEnvironment).toLowerCase();
+  const environment = chosen === "" ? "production" : chosen;
   if (environment !== "preview" && environment !== "production") {
-    missing.push("environment (preview or production)");
+    return { missing: ["environment (preview or production)"] };
   }
-  if (
-    missing.length > 0 ||
-    (environment !== "preview" && environment !== "production")
-  ) {
-    return { missing };
-  }
+  const worker =
+    trimmed(options.cloudflareWorker) || workerForEnvironment[environment];
   return { configuration: { account, worker, environment } };
 }
 
-/**
- * No reader is wired in this build: the machine has a Cloudflare API key but no API token, and the
- * Cloudflare MCP server needs authorising. This source says so instead of guessing.
- */
+/** A source with no reader behind it, for a build or test that has none. It says so instead of guessing. */
 export const unwiredCloudflareSource: CloudflareSource = {
   read: () =>
     Promise.resolve({
@@ -175,10 +174,6 @@ const statusText: Record<CloudflareView["status"], string> = {
   error: "Could not read; showing the last snapshot",
 };
 
-// Selecting a target is not enough yet: say so, instead of sending the person to /config for nothing.
-const unwiredHint =
-  "No read-only Cloudflare reader is wired yet (NL-86), so selecting a target will not show versions.";
-
 /** The words the Cloudflare tab draws. Unmatched evidence reads "unknown", never "pass". */
 export function describeCloudflare(
   view: CloudflareView,
@@ -195,7 +190,6 @@ export function describeCloudflare(
     lines.rows.push(
       `Select the ${view.missing.join(", ") || "Cloudflare target"} in /config.`,
     );
-    lines.rows.push(unwiredHint);
   }
   if (view.message !== null) lines.rows.push(view.message);
   if (view.snapshot === null) return lines;
