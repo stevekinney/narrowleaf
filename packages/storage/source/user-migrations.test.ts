@@ -109,7 +109,7 @@ describe("the first upgrade (next_actions)", () => {
       applyMigrations(state.storage, userMigrations, options);
 
       expect(snapshot(state.storage)).toEqual(before);
-      expect(schemaVersion(state.storage)).toBe(2);
+      expect(schemaVersion(state.storage)).toBe(3);
       expect(rows(state.storage, "next_actions")).toEqual([]);
       const metadata = rows(state.storage, "metadata");
       expect(metadata).toEqual([{ id: 1, version: 7 }]);
@@ -127,7 +127,7 @@ describe("the first upgrade (next_actions)", () => {
 
       expect(schema(state.storage)).toEqual(upgradedSchema);
       expect(snapshot(state.storage)).toEqual(upgradedRows);
-      expect(schemaVersion(state.storage)).toBe(2);
+      expect(schemaVersion(state.storage)).toBe(3);
     });
   });
 
@@ -141,7 +141,7 @@ describe("the first upgrade (next_actions)", () => {
     await runInDurableObject(freshProbe(), (_instance, state) => {
       applyMigrations(state.storage, userMigrations, options);
       expect(schema(state.storage)).toEqual(upgraded);
-      expect(schemaVersion(state.storage)).toBe(2);
+      expect(schemaVersion(state.storage)).toBe(3);
     });
   });
 
@@ -220,7 +220,7 @@ describe("the first upgrade (next_actions)", () => {
       }).toThrow();
 
       expect(schema(state.storage)).toEqual(upgradedSchema);
-      expect(schemaVersion(state.storage)).toBe(2);
+      expect(schemaVersion(state.storage)).toBe(3);
       const lines = log.mock.calls
         .map((call) => String(call[0]))
         .filter((line) => line.includes("migration_failed"));
@@ -228,9 +228,81 @@ describe("the first upgrade (next_actions)", () => {
       const parsed = JSON.parse(lines[0] ?? "{}") as Record<string, unknown>;
       expect(parsed["event"]).toBe("migration_failed");
       expect(parsed["className"]).toBe("MigrationProbe");
-      expect(parsed["step"]).toBe(3);
+      expect(parsed["step"]).toBe(4);
       expect(parsed["requestId"]).toBeNull();
       expect(typeof parsed["message"]).toBe("string");
+    });
+  });
+});
+
+describe("the second upgrade (MCP grants)", () => {
+  const throughNextActions = userMigrations.slice(0, 2);
+
+  function columnNames(storage: DurableObjectStorage, table: string) {
+    return storage.sql
+      .exec<{ name: string }>(`SELECT name FROM pragma_table_info('${table}')`)
+      .toArray()
+      .map((column) => column.name);
+  }
+
+  it("adds empty grant and pending-consent tables and changes no existing row or the data version", async () => {
+    await runInDurableObject(freshProbe(), (_instance, state) => {
+      seedPopulatedVersionOne(state.storage);
+      applyMigrations(state.storage, throughNextActions, options);
+      expect(schemaVersion(state.storage)).toBe(2);
+      const before = snapshot(state.storage);
+
+      applyMigrations(state.storage, userMigrations, options);
+
+      expect(snapshot(state.storage)).toEqual(before);
+      expect(schemaVersion(state.storage)).toBe(3);
+      expect(rows(state.storage, "mcp_grants")).toEqual([]);
+      expect(rows(state.storage, "mcp_pending_consents")).toEqual([]);
+      expect(rows(state.storage, "metadata")).toEqual([{ id: 1, version: 7 }]);
+      expect(columnNames(state.storage, "mcp_grants")).toEqual([
+        "id",
+        "client_name",
+        "scopes",
+        "created_at",
+        "revoked_at",
+        "provider_grant_id",
+      ]);
+      expect(columnNames(state.storage, "mcp_pending_consents")).toEqual([
+        "id",
+        "binding_hash",
+        "authorization_url",
+        "created_at",
+        "expires_at",
+      ]);
+    });
+  });
+
+  it("replays to the same schema and rows, and matches a fresh object", async () => {
+    let upgraded: unknown[] = [];
+    await runInDurableObject(freshProbe(), (_instance, state) => {
+      seedPopulatedVersionOne(state.storage);
+      applyMigrations(state.storage, userMigrations, options);
+      upgraded = schema(state.storage);
+      const upgradedRows = snapshot(state.storage);
+      applyMigrations(state.storage, userMigrations, options);
+      expect(schema(state.storage)).toEqual(upgraded);
+      expect(snapshot(state.storage)).toEqual(upgradedRows);
+    });
+    await runInDurableObject(freshProbe(), (_instance, state) => {
+      applyMigrations(state.storage, userMigrations, options);
+      expect(schema(state.storage)).toEqual(upgraded);
+    });
+  });
+
+  it("indexes active grants only", async () => {
+    await runInDurableObject(freshProbe(), (_instance, state) => {
+      applyMigrations(state.storage, userMigrations, options);
+      const indexes = state.storage.sql
+        .exec<{ name: string }>(
+          "SELECT name FROM pragma_index_list('mcp_grants') WHERE origin = 'c'",
+        )
+        .toArray();
+      expect(indexes.map((index) => index.name)).toEqual(["mcp_grants_active"]);
     });
   });
 });

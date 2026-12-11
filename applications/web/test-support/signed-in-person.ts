@@ -6,6 +6,7 @@ import {
   directoryStub,
   userForId,
 } from "../application/library/authentication/sign-in.ts";
+import { serializeSessionCookie } from "../application/library/session-cookie.ts";
 import {
   cloudflareContext,
   requestIdContext,
@@ -71,16 +72,25 @@ async function addSeededPasskeys(
 }
 
 /**
- * Signs a new person in and returns their id and a `Cookie` header value for `http://example.com/`.
+ * Signs a new person in and returns their id and a `Cookie` header value for `http://example.com/`,
+ * or for `origin` (the MCP tests use `https://example.com`, whose cookie has a different name).
  * `passkeys` adds that many passkeys, oldest first, and `passkeyIds` lists their credential ids.
  */
 export async function createSignedInPerson(
-  options: { displayName?: string; passkeys?: number } = {},
-): Promise<{ ownerId: string; cookie: string; passkeyIds: string[] }> {
+  options: { displayName?: string; passkeys?: number; origin?: string } = {},
+): Promise<{
+  ownerId: string;
+  cookie: string;
+  sessionId: string;
+  passkeyIds: string[];
+}> {
   const result = await completeSignIn(
     developmentIdentity(options.displayName),
     testContext(),
-    { request: new Request("http://example.com/"), returnPath: null },
+    {
+      request: new Request(`${options.origin ?? "http://example.com"}/`),
+      returnPath: null,
+    },
   );
   if ("error" in result) throw new Error(result.error);
   const cookie = result.setCookie.split(";")[0];
@@ -89,5 +99,30 @@ export async function createSignedInPerson(
     result.ownerId,
     options.passkeys ?? 0,
   );
-  return { ownerId: result.ownerId, cookie, passkeyIds };
+  return {
+    ownerId: result.ownerId,
+    cookie,
+    sessionId: sessionIdOf(cookie),
+    passkeyIds,
+  };
+}
+
+/** The session id in a `name=userId.sessionId.secret` cookie. */
+function sessionIdOf(cookie: string): string {
+  const value = cookie.slice(cookie.indexOf("=") + 1);
+  return value.split(".")[1] ?? "";
+}
+
+/** A second, separate session for a person who already has one: its `Cookie` header value and id. */
+export async function addSession(
+  ownerId: string,
+  origin: string,
+): Promise<{ cookie: string; sessionId: string }> {
+  const session = await userForId(environment, ownerId).createSession();
+  const cookie = serializeSessionCookie(
+    { userId: ownerId, ...session },
+    `${origin}/`,
+  ).split(";")[0];
+  if (cookie === undefined) throw new Error("no cookie");
+  return { cookie, sessionId: sessionIdOf(cookie) };
 }

@@ -16,6 +16,9 @@ export default defineProject({
         bindings: {
           NARROWLEAF_DEV_USER: "",
           NARROWLEAF_INVITE_CODE: "narrowleaf-vitest",
+          // MCP is on in tests, served at https://example.com/mcp. Requests to other origins
+          // (http://example.com, which most route tests use) reach React Router alone.
+          MCP_RESOURCE_URL: "https://example.com/mcp",
         },
       },
     }),
@@ -32,13 +35,19 @@ export default defineProject({
         ssr: {
           enabled: true,
           include: [
+            "@cloudflare/workers-oauth-provider",
+            "@narrowleaf/components > @base-ui/react/alert-dialog",
             "@narrowleaf/components > @base-ui/react/menu",
             "@simplewebauthn/server",
             "react-router",
+            "zod",
           ],
         },
       },
     },
+    // The first request in each file loads the whole Worker, which now includes the OAuth provider.
+    // With a hundred files starting at once that can pass the 5 s default on a busy machine.
+    testTimeout: 20_000,
     include: ["**/*.test.{ts,tsx}"],
     exclude: ["node_modules/**", "build/**", ".wrangler/**"],
   },

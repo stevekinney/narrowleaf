@@ -43,6 +43,9 @@ describe("applyMigrations", () => {
         className: "MigrationProbe",
       });
       expect(names(state.storage)).toEqual([
+        "mcp_grants",
+        "mcp_grants_active",
+        "mcp_pending_consents",
         "metadata",
         "next_actions",
         "next_actions_done",
@@ -56,7 +59,7 @@ describe("applyMigrations", () => {
         "tasks_inbox",
         "write_limit",
       ]);
-      expect(schemaVersion(state.storage)).toBe(2);
+      expect(schemaVersion(state.storage)).toBe(3);
       const rows = state.storage.sql
         .exec<{ version: number }>("SELECT version FROM metadata")
         .toArray();
@@ -89,7 +92,7 @@ describe("applyMigrations", () => {
         .exec<{ version: number }>("SELECT version FROM metadata")
         .toArray();
       expect(rows).toEqual([{ version: 0 }]);
-      expect(schemaVersion(state.storage)).toBe(2);
+      expect(schemaVersion(state.storage)).toBe(3);
     });
   });
 

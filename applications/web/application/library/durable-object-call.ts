@@ -15,6 +15,16 @@ function isThrownResponse(error: unknown): boolean {
   );
 }
 
+/** The status a thrown response or `data()` carries, or `null` for anything else. */
+export function thrownStatus(error: unknown): number | null {
+  if (error instanceof Response) return error.status;
+  if (typeof error !== "object" || error === null) return null;
+  const init: unknown = Reflect.get(error, "init");
+  if (typeof init !== "object" || init === null) return null;
+  const status: unknown = Reflect.get(init, "status");
+  return typeof status === "number" ? status : null;
+}
+
 function hasFlag(error: unknown, flag: string): boolean {
   return (
     typeof error === "object" &&

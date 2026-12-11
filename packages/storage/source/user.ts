@@ -5,7 +5,23 @@ import { normalizeDisplayName } from "@narrowleaf/domain/normalize-display-name"
 import { normalizeTitle } from "@narrowleaf/domain/normalize-title";
 import type { DoneItem, Task } from "@narrowleaf/domain/task";
 import { normalizeTimeZone } from "@narrowleaf/domain/time-zone";
+import type { McpScope } from "@narrowleaf/domain/mcp-scopes";
 import { listDonePage } from "./list-done.ts";
+import {
+  consumePending,
+  createPending,
+  findGrant,
+  insertGrant,
+  isLinkedAndActive,
+  linkProviderGrant,
+  listActiveGrants,
+  peekPending,
+  refuseGrant,
+  revokeGrant,
+  type GrantRefusal,
+  type LinkResult,
+  type McpGrant,
+} from "./mcp-grants.ts";
 import { applyMigrations } from "./migrations.ts";
 import {
   clarifyCapture,
@@ -450,6 +466,89 @@ export class User extends DurableObject<unknown> {
     return listDonePage(this.ctx.storage.sql, options);
   }
 
+  createPendingConsent(input: {
+    authorizationUrl: string;
+    bindingHash: string;
+  }) {
+    return this.inTransaction((sql, bump) =>
+      createPending(sql, bump, { ...input, now: Date.now() }),
+    );
+  }
+
+  /** The live consent for this reference and browser; nothing changes. */
+  peekPendingConsent(reference: string, bindingHash: string) {
+    const now = Date.now();
+    return peekPending(this.ctx.storage.sql, { reference, bindingHash, now });
+  }
+
+  /** Uses the consent up, so a repeat finds none (a denial does this). */
+  consumePendingConsent(reference: string, bindingHash: string) {
+    return this.inTransaction((sql, bump) =>
+      consumePending(sql, bump, { reference, bindingHash, now: Date.now() }),
+    );
+  }
+
+  /** Uses the consent up and makes the grant in one step, so a consumed reference never grants. */
+  approvePendingConsent(
+    reference: string,
+    bindingHash: string,
+    grant: { clientName: string; scopes: McpScope[] },
+  ): { authorizationUrl: string; grantId: string } | null {
+    if (grant.scopes.length === 0) return null; // A grant needs a scope; the reference stays live.
+    return this.inTransaction((sql, bump) => {
+      const now = Date.now();
+      const found = consumePending(sql, bump, { reference, bindingHash, now });
+      if (found === null) return null;
+      const grantId = insertGrant(sql, { ...grant, now });
+      return { authorizationUrl: found.authorizationUrl, grantId };
+    });
+  }
+
+  /** Approvals that haven't been disconnected, newest first. */
+  listMcpGrants(): McpGrant[] {
+    return listActiveGrants(this.ctx.storage.sql);
+  }
+
+  getMcpGrant(id: string) {
+    return findGrant(this.ctx.storage.sql, id);
+  }
+
+  /** Owner-scoped and repeatable: unknown is `null`, and a second revoke changes nothing. */
+  revokeMcpGrant(id: string) {
+    return this.inTransaction((sql, bump) =>
+      revokeGrant(sql, bump, { id, now: Date.now() }),
+    );
+  }
+
+  linkMcpProviderGrant(id: string, providerGrantId: string): LinkResult {
+    return this.inTransaction((sql, bump) =>
+      linkProviderGrant(sql, bump, { id, providerGrantId }),
+    );
+  }
+
+  isMcpGrantLinked(id: string, providerGrantId: string): boolean {
+    return isLinkedAndActive(this.ctx.storage.sql, { id, providerGrantId });
+  }
+
+  /** The grant check and the read share this one synchronous call. */
+  listInboxForGrant(
+    grantId: string,
+    options: { cursor: string | null; limit: number },
+  ) {
+    const refusal = refuseGrant(this.ctx.storage.sql, grantId, "mcp:read");
+    return refusal ?? this.listInbox(options);
+  }
+
+  /** The grant check and the capture share this one synchronous call, and a refusal writes nothing. */
+  captureForGrant(
+    grantId: string,
+    id: string,
+    title: string,
+  ): CaptureResult | GrantRefusal {
+    const refusal = refuseGrant(this.ctx.storage.sql, grantId, "mcp:capture");
+    return refusal ?? this.captureToInbox(id, title);
+  }
+
   getVersion(): number {
     return this.ctx.storage.sql
       .exec<{ version: number }>("SELECT version FROM metadata WHERE id = 1")
@@ -479,6 +578,15 @@ export class User extends DurableObject<unknown> {
       passkey.name,
       now,
       passkey.lastUsedAt,
+    );
+  }
+
+  private inTransaction<Result>(
+    work: (sql: SqlStorage, bump: () => number) => Result,
+  ): Result {
+    const storage = this.ctx.storage;
+    return storage.transactionSync(() =>
+      work(storage.sql, () => this.bumpVersion()),
     );
   }
 

@@ -22,6 +22,7 @@ export default defineConfig({
   // the first request, re-optimizes and reloads the page mid-test.
   optimizeDeps: {
     include: [
+      "@narrowleaf/components > @base-ui/react/alert-dialog",
       "@narrowleaf/components > @base-ui/react/button",
       "@narrowleaf/components > @base-ui/react/input",
       "@narrowleaf/components > @base-ui/react/menu",

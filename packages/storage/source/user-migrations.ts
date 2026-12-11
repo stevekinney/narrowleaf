@@ -59,4 +59,30 @@ export const userMigrations: MigrationStep[] = [
       "CREATE INDEX next_actions_done ON next_actions (completed_at DESC, id) WHERE completed_at IS NOT NULL",
     ],
   },
+  // Connected MCP clients and the consent requests waiting on a person
+  // (documentation/decisions/0034-scope-and-revoke-mcp-client-grants.md). Additive: the grant id
+  // is ours and opaque, `provider_grant_id` links the OAuth provider's own grant after the first
+  // token exchange, and a revoked row stays so the next call can be told apart from an unknown one.
+  // A pending consent holds only the validated authorization URL and a hash of the browser's
+  // binding secret; it is deleted when it is used or expires.
+  {
+    statements: [
+      `CREATE TABLE mcp_grants (
+        id TEXT PRIMARY KEY,
+        client_name TEXT NOT NULL,
+        scopes TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        revoked_at INTEGER,
+        provider_grant_id TEXT
+      )`,
+      "CREATE INDEX mcp_grants_active ON mcp_grants (created_at DESC, id) WHERE revoked_at IS NULL",
+      `CREATE TABLE mcp_pending_consents (
+        id TEXT PRIMARY KEY,
+        binding_hash TEXT NOT NULL,
+        authorization_url TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        expires_at INTEGER NOT NULL
+      )`,
+    ],
+  },
 ];
