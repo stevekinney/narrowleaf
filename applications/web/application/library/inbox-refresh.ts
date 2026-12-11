@@ -76,6 +76,8 @@ class Controller implements InboxRefresh {
   private failures = 0;
   private waiting: TimerHandle | null = null;
   private failed = false;
+  /** A read that was asked for with no newer version behind it keeps being asked for when it fails. */
+  private forced = false;
 
   private readonly options: InboxRefreshOptions;
 
@@ -99,6 +101,7 @@ class Controller implements InboxRefresh {
     if (this.pending <= this.known && !this.running) {
       this.cancelWait();
       this.failures = 0;
+      this.forced = false;
       this.setFailed(false);
     }
   };
@@ -140,7 +143,7 @@ class Controller implements InboxRefresh {
     }
     this.waiting = this.timers.set(() => {
       this.waiting = null;
-      this.run(false);
+      this.run(this.forced);
     }, delay);
   }
 
@@ -157,6 +160,7 @@ class Controller implements InboxRefresh {
     }
     this.known = Math.max(this.known, result.version);
     this.failures = 0;
+    this.forced = false;
     this.setFailed(false);
     if (this.pending > this.known) this.run(false);
   }
@@ -164,6 +168,7 @@ class Controller implements InboxRefresh {
   private run(force: boolean): void {
     if (this.stopped || this.running || this.waiting !== null) return;
     if (!force && this.pending <= this.known) return;
+    if (force) this.forced = true;
     this.running = true;
     void Promise.resolve()
       .then(this.options.read)

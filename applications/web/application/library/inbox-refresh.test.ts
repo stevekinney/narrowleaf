@@ -217,6 +217,32 @@ test("check reads once even when no version is newer", async () => {
   expect(reader.calls).toHaveLength(1);
 });
 
+test("a check that fails is retried on the same schedule and ends in the manual retry", async () => {
+  const { clock, reader, refresh, failures } = start(5);
+  refresh.check();
+  await clock.flush();
+  await reader.answer(unavailable);
+  await clock.advance(1000);
+  expect(reader.calls).toEqual([0, 1000]);
+  await reader.answer(unavailable);
+  await clock.advance(2000);
+  expect(reader.calls).toEqual([0, 1000, 3000]);
+  expect(failures).toEqual([]);
+  await reader.answer(unavailable);
+  expect(failures).toEqual([true]);
+});
+
+test("a check that finally reads clears the forced retry", async () => {
+  const { clock, reader, refresh } = start(5);
+  refresh.check();
+  await clock.flush();
+  await reader.answer(unavailable);
+  await clock.advance(1000);
+  await reader.answer({ kind: "data", version: 5 });
+  await clock.advance(60_000);
+  expect(reader.calls).toEqual([0, 1000]);
+});
+
 test("stopping cancels a read that is waiting to retry", async () => {
   const { clock, reader, refresh } = start(5);
   refresh.notify(6);
