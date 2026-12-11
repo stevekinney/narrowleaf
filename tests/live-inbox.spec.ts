@@ -215,9 +215,12 @@ test("a capture during a dropped connection is caught up once on reconnecting", 
   const watch = await openLiveInbox(alex);
   await markPage(alex.page);
   const connections = watch.sockets.length;
+  // Connecting a client takes a moment, so do it while the socket is still up.
+  const remote = await connectRemoteClient(alex);
   await dropSocket(alex.page, { refuse: false });
   const label = uniqueLabel();
-  await captureRemotely(alex, { title: label });
+  await captureRemotely(remote, { title: label });
+  await remote.dispose();
   await expect(rowsWith(alex.page, label)).toHaveCount(1);
   // The new connection's first frame reported a newer version than the page had: one read.
   expect(watch.sockets).toHaveLength(connections + 1);
@@ -233,9 +236,11 @@ test("a refused reconnect keeps trying and still catches up exactly once", async
 }) => {
   const { alex } = pair;
   const watch = await openLiveInbox(alex);
+  const remote = await connectRemoteClient(alex);
   await dropSocket(alex.page, { refuse: true });
   const label = uniqueLabel();
-  await captureRemotely(alex, { title: label });
+  await captureRemotely(remote, { title: label });
+  await remote.dispose();
   // A refused handshake reads the Inbox, which is how the page finds out it missed a capture.
   await expect(rowsWith(alex.page, label)).toHaveCount(1);
   await allowSockets(alex.page);
