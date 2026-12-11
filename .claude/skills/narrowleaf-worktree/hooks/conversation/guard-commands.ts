@@ -99,6 +99,29 @@ function forcePushes(words: Word[]): boolean {
   return isForced || hasForcedRef;
 }
 
+/** A refspec's destination: `main` in `main`, `HEAD:main`, `+topic:refs/heads/main` or `:main`. */
+function destinationOf(refspec: string): string {
+  const withoutForce = refspec.replace(/^\+/, "");
+  const colon = withoutForce.lastIndexOf(":");
+  return colon === -1 ? withoutForce : withoutForce.slice(colon + 1);
+}
+
+/** `git push <remote> <refspec>…` whose refspec lands on `main`, or `--all`/`--mirror`, which can. */
+function pushesToMain(words: Word[]): boolean {
+  const git = gitCommand(words);
+  if (git === null || git.subcommand !== "push") return false;
+  const flags = flagsOf(git.rest);
+  if (flags.includes("--mirror") || flags.includes("--all")) return true;
+  // The first operand is the remote; the rest are refspecs.
+  const refspecs = argumentsOf(git.rest).slice(1);
+  return refspecs.some((word) =>
+    ["main", "refs/heads/main"].includes(destinationOf(word.text)),
+  );
+}
+
+const pushesToMainOrForces = (words: Word[]): boolean =>
+  pushesToMain(words) || forcePushes(words);
+
 export const rules: readonly Rule[] = [
   {
     quote:
@@ -120,8 +143,9 @@ export const rules: readonly Rule[] = [
   },
   {
     quote: "Never push to `main` or force-push a project branch.",
-    instead: "Push normally; if the push is rejected, rebase or merge first.",
-    matches: forcePushes,
+    instead:
+      "Push your own branch and open a pull request into `main`; if a push is rejected, merge first instead of forcing.",
+    matches: pushesToMainOrForces,
   },
 ];
 

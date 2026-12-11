@@ -41,6 +41,13 @@ const refused: [string, string][] = [
   ['echo "done: `git push --force`"', "force-push"],
   ['echo "$(git commit -m "x" --no-verify)"', "--no-verify"],
   ["cat <<EOF\n$(pkill -f vite)\nEOF", "pkill -f vite"],
+  ["git push origin main", "Never push to `main`"],
+  ["git push origin HEAD:refs/heads/main", "Never push to `main`"],
+  ["git push -u origin topic:main", "Never push to `main`"],
+  ["git push origin :main", "Never push to `main`"],
+  ["git push origin topic main", "Never push to `main`"],
+  ["git push --all origin", "Never push to `main`"],
+  ["git push --mirror origin", "Never push to `main`"],
 ];
 
 for (const [command, quoted] of refused) {
@@ -65,6 +72,10 @@ const allowed = [
   "pnpm run merge-into-project-branch 51",
   "git log --grep='git push --force'",
   "git push origin -- --force",
+  "git push origin main:topic",
+  "git push origin refs/heads/topic:refs/heads/main-notes",
+  "git push origin maintenance",
+  "git fetch origin main",
   'FOO="pkill -f vite" echo hi',
   "env FOO=bar git status",
   "echo '$(pkill -f vite)'",
