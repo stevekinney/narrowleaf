@@ -40,10 +40,12 @@
           { "name": "DIRECTORY", "class_name": "Directory" },
         ],
       },
-      // Provisioned on first deploy; set MCP_RESOURCE_URL to the production `/mcp` URL before
-      // turning MCP on there (documentation/mcp-deployment.md).
+      // OAUTH_KV was provisioned on first deploy. MCP is on in production, served only at this
+      // URL (documentation/mcp-deployment.md).
       "kv_namespaces": [{ "binding": "OAUTH_KV" }],
-      "vars": { "MCP_RESOURCE_URL": "" },
+      "vars": {
+        "MCP_RESOURCE_URL": "https://narrowleaf.lostgradient.workers.dev/mcp",
+      },
       "ratelimits": [
         {
           "name": "SIGN_IN_RATE_LIMITER",
