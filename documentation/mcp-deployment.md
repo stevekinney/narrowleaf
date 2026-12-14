@@ -18,7 +18,7 @@ Every environment (default, `production`, `preview`, `end-to-end`) declares the 
 | `OAUTH_KV`         | KV namespace | The OAuth provider's registered clients, grants, authorization codes and tokens. One namespace per environment, never shared.         |
 | `MCP_RESOURCE_URL` | Plain `var`  | The canonical https URL of `/mcp` for the environment, for example `https://narrowleaf.example.com/mcp`. No trailing slash, no query. |
 
-`MCP_RESOURCE_URL` is empty in the file for every environment, and an empty value turns MCP off everywhere except a loopback origin (`localhost`, `127.0.0.1` or a `*.localhost` name). Nothing is served at `/mcp`, `/authorize`, `/oauth/*` or `/.well-known/oauth-*` on a deployed Worker until the variable is set, and a request whose origin is not the origin of the configured URL is also not served by the provider. Setting it is a deliberate step per environment.
+`MCP_RESOURCE_URL` is set only for production, to `https://narrowleaf.lostgradient.workers.dev/mcp`. It is empty for every other environment, and an empty value turns MCP off everywhere except a loopback origin (`localhost`, `127.0.0.1` or a `*.localhost` name). Nothing is served at `/mcp`, `/authorize`, `/oauth/*` or `/.well-known/oauth-*` on a deployed Worker until the variable is set, and a request whose origin is not the origin of the configured URL is also not served by the provider. Setting it is a deliberate step per environment.
 
 The variable is not a secret and the Worker needs no OAuth secret: the provider keeps its own encryption keys in KV.
 
